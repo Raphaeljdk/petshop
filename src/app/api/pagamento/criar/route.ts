@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getClienteLogado } from '@/lib/auth-helpers'
+import { getClienteLogado,getUsuarioLogado } from '@/lib/auth-helpers'
 import { AuthError, readAuthBody } from '@/lib/auth-http'
 import { getOuCriarConfigPagamento } from '@/lib/mercado-pago'
 import {
@@ -13,6 +13,8 @@ import {
 import type { MetodoPagamento, PagamentoCriarResposta } from '@/lib/types'
 import { applyPaymentSaleState } from '@/lib/payment-sale-state'
 import { cancelExpiredPendingSale } from '@/lib/pending-sales'
+
+import {orderConfereComanda} from '@/lib/comanda-pagamento-policy'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,14 +30,10 @@ export const dynamic = 'force-dynamic'
  */
 export async function POST(req: NextRequest) {
   try {
-    const cliente = await getClienteLogado()
-    if (!cliente) {
-      return NextResponse.json(
-        { error: 'Cliente não autenticado' },
-        { status: 401 }
-      )
-    }
-
+    const usuario=await getUsuarioLogado()
+    const equipe=usuario?.role==='ADMIN'||usuario?.role==='KANBAN'
+    const cliente=equipe?null:await getClienteLogado()
+    if(!equipe&&!cliente)return NextResponse.json({error:'Cliente não autenticado'},{status:401})
     const body = await readAuthBody(req)
     const {
       vendaId,
@@ -66,14 +64,15 @@ export async function POST(req: NextRequest) {
 
     const venda = await db.venda.findUnique({
       where: { id: vendaId },
-      include: { itens: { include: { produto: true } } },
+      include: { itens: { include: { produto: true } }, bookingPagamento:{select:{id:true,status:true}},cliente:{select:{email:true}},comandaProcesso:{select:{comandaFechadaEm:true,status:true}} },
     })
 
     if (!venda) {
       return NextResponse.json({ error: 'Venda não encontrada' }, { status: 404 })
     }
 
-    if (venda.clienteId && venda.clienteId !== cliente.id) {
+    if(equipe&&(!venda.comandaProcessoId||!venda.comandaProcesso||venda.comandaProcesso.comandaFechadaEm||venda.comandaProcesso.status==='cancelado'||!['pix','cartao'].includes(metodo)||boleto||!venda.clienteId))return NextResponse.json({error:'A equipe só pode cobrar uma comanda válida via PIX ou cartão.'},{status:403})
+    if (!equipe && venda.clienteId !== cliente?.id) {
       return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
     }
 
@@ -131,6 +130,7 @@ export async function POST(req: NextRequest) {
 
     const config = await getOuCriarConfigPagamento()
 
+    if((venda.comandaProcessoId||venda.bookingPagamento)&&((venda.bookingPagamento&&venda.bookingPagamento.status!=='confirmado')||config.mercadoPagoSandbox||!(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())||(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())?.startsWith('TEST-')))return NextResponse.json({error:'Pagamento real da comanda ou agendamento indisponível.'},{status:409})
     if (metodo === 'pix' && !config.pixAtivo) {
       return NextResponse.json({ error: 'PIX desativado' }, { status: 400 })
     }
@@ -143,6 +143,11 @@ export async function POST(req: NextRequest) {
 
     const valorRestante = Math.round((venda.total - venda.creditoPresenteCentavos / 100) * 100) / 100
     if (valorRestante <= 0) return NextResponse.json({ error:'Venda já coberta por vale-presente; não gere outra cobrança.' },{status:409})
+    // Reserva o canal online antes de chamar o gateway externo, impedindo conciliação POS concorrente.
+    if(venda.comandaProcessoId||venda.bookingPagamento){
+      const claim=await db.venda.updateMany({where:{id:venda.id,status:'pendente',posPagamentoId:null},data:{pagamentoOnlineIniciadoEm:new Date()}})
+      if(claim.count!==1)return NextResponse.json({error:'Venda já conciliada ou indisponível para cobrança.'},{status:409})
+    }
     const resultado = await criarOrderMercadoPago(
       {
         vendaId: venda.id,
@@ -151,14 +156,17 @@ export async function POST(req: NextRequest) {
         payerEmail:
           card?.payer?.email ||
           boleto?.email ||
-          cliente.email,
+          (equipe?venda.cliente?.email:cliente?.email),
         card,
         boleto,
         attemptKey: venda.mercadoPagoId || 'initial',
+        singleInvoice: Boolean(venda.bookingPagamento||venda.comandaProcessoId),
       },
       config
     )
 
+    if((venda.comandaProcessoId||venda.bookingPagamento)&&resultado.simulado)return NextResponse.json({error:'Pagamento simulado não é aceito para comandas ou agendamentos.'},{status:409})
+    if((venda.comandaProcessoId||venda.bookingPagamento)&&!orderConfereComanda(resultado.raw,venda))return NextResponse.json({error:'Order não conciliada com o valor da comanda. Não tente nova cobrança; consulte a equipe.'},{status:409})
     const statusMap = resultado.simulado
       ? {
           mercadoPagoStatus: 'pending',

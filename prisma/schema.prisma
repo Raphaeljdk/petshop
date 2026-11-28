@@ -28,6 +28,7 @@ model User {
 
 model Cliente {
   id        String   @id @default(cuid())
+  numeroCliente Int @unique @default(autoincrement())
   nome      String
   telefone  String
   cpfCnpj   String?  @unique
@@ -91,6 +92,16 @@ model Processo {
   pet Pet @relation(fields: [petId], references: [id], onDelete: Cascade)
   notificacoes Notificacao[]
   ficha AtendimentoFicha?
+  agendamentoId String? @unique
+  agendamento Agendamento? @relation(fields: [agendamentoId], references: [id], onDelete: Restrict)
+  bookingRequestId String? @unique
+  bookingRequest BookingRequest? @relation(fields: [bookingRequestId], references: [id], onDelete: Restrict)
+  comandaPrincipalVendaId String? @unique
+  comandaPrincipalVenda Venda? @relation("ComandaPrincipalVenda",fields:[comandaPrincipalVendaId],references:[id],onDelete:Restrict)
+  comandaFechadaEm DateTime?
+  comandaFechadaPorId String?
+  comandaExtras ComandaServicoExtra[]
+  comandaVendas Venda[] @relation("ComandaVenda")
 }
 
 model Agendamento {
@@ -100,6 +111,7 @@ model Agendamento {
   servico   String
   categoria String @default("Gerais")
   dataHora  DateTime
+  duracaoMinutos Int?
   status    String   @default("agendado")
   observacoes String?
   profissionalId String?
@@ -108,6 +120,8 @@ model Agendamento {
   profissional ProfissionalAgenda? @relation(fields: [profissionalId], references: [id], onDelete: SetNull)
   pet     Pet     @relation(fields: [petId], references: [id], onDelete: Cascade)
   cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  processo Processo?
+  bookingRequest BookingRequest?
   @@index([dataHora, status])
   @@index([profissionalId, dataHora])
 }
@@ -181,6 +195,13 @@ model Produto {
 
 model Venda {
   id         String   @id @default(cuid())
+  comandaProcessoId String?
+  comandaCompraKey String? @unique
+  comandaProcesso Processo? @relation("ComandaVenda", fields: [comandaProcessoId], references: [id], onDelete: Restrict)
+  comandaExtra ComandaServicoExtra? @relation("ComandaExtraVenda")
+  comandaExtrasGrupo ComandaServicoExtra[] @relation("ComandaExtraGrupoVenda")
+  comandaPrincipal Processo? @relation("ComandaPrincipalVenda")
+  bookingPagamento BookingRequest? @relation("BookingPagamento")
   clienteId String?
   total      Float
   creditoPresenteCentavos Int @default(0)
@@ -202,6 +223,10 @@ model Venda {
   prazoEntrega    String?
   codigoRastreio  String?
   statusEntrega   String?  @default("pendente")
+  posPagamentoId String?
+  posPagoCentavos Int?
+  pagamentoOnlineIniciadoEm DateTime?
+  posPagamento ComandaPagamentoPOS? @relation(fields:[posPagamentoId],references:[id],onDelete:Restrict)
   mercadoPagoId String?
   mercadoPagoStatus String?
   mercadoPagoPaymentUrl String?
@@ -222,6 +247,7 @@ model Venda {
   presenteUsado PortalGiftRedemption?
 
   @@index([cupomId])
+  @@index([comandaProcessoId])
 }
 
 model ItemVenda {
@@ -427,6 +453,19 @@ model ProductReview {
 
 model BookingRequest {
   id String @id @default(cuid())
+  agendamentoId String? @unique
+  agendamento Agendamento? @relation(fields:[agendamentoId],references:[id],onDelete:Restrict)
+  gravataFoto String? @db.Text
+  gravataNome String? @db.VarChar(80)
+  gravataIdeia String? @db.VarChar(400)
+  gravataPrecoCentavos Int @default(0)
+  servicoPrecoCentavos Int?
+  pagamentoOnlineObrigatorio Boolean @default(false)
+  pagamentoVendaId String? @unique
+  pagamentoVenda Venda? @relation("BookingPagamento", fields: [pagamentoVendaId], references: [id], onDelete: Restrict)
+  gravataWhatsStatus String @default("aguardando_pagamento")
+  gravataWhatsId String?
+  gravataWhatsEnviadoEm DateTime?
   clienteId String
   petKey String
   petName String
@@ -440,6 +479,7 @@ model BookingRequest {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  processo Processo?
   @@unique([clienteId, petKey, desiredAt])
   @@index([status, desiredAt])
 }
@@ -646,6 +686,7 @@ model ServicoEsteticoConfig {
   nome String? @db.VarChar(80) // serviços personalizados; itens padrão usam o catálogo estático
   precoCentavos Int?
   precosPorRaca Json @default("[]")
+  gruposPorte Json @default("[]")
   duracaoMinutos Int?
   regrasPreco String? @db.Text
   observacoes String? @db.Text
@@ -1002,4 +1043,65 @@ model ProdutoImagem {
   conteudo  Bytes    @db.ByteA
   tipo      String
   createdAt DateTime @default(now())
+}
+
+// Escala diária dos serviços públicos. Ausência de escala significa não ofertar online.
+model AgendaServicoDia {
+  dia String @id @db.VarChar(10)
+  servicos Json @default("[]")
+  atualizadoPorId String
+  updatedAt DateTime @updatedAt
+}
+
+// Comanda identificada pelo atendimento existente; extras conservam preço e aceite.
+model ComandaServicoExtra {
+  id String @id @default(cuid())
+  processoId String
+  chaveServico String
+  nome String
+  precoCentavos Int
+  duracaoMinutos Int
+  motivo String?
+  origem String
+  status String @default("aguardando_tutor")
+  solicitadoPorId String
+  aceitoPorId String?
+  respondidoEm DateTime?
+  equipePorId String?
+  equipeEm DateTime?
+  realizadoEm DateTime?
+  vendaId String? @unique
+  grupoVendaId String?
+  grupoVenda Venda? @relation("ComandaExtraGrupoVenda", fields: [grupoVendaId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  processo Processo @relation(fields: [processoId], references: [id], onDelete: Restrict)
+  venda Venda? @relation("ComandaExtraVenda", fields: [vendaId], references: [id], onDelete: Restrict)
+  @@index([processoId, status])
+  @@index([grupoVendaId])
+}
+
+model AgendaEscalaSemanal {
+  diaSemana Int @id
+  inicio String @db.VarChar(5)
+  fim String @db.VarChar(5)
+  servicos Json @default("[]")
+  turnos Json @default("[]")
+  atualizadoPorId String
+  updatedAt DateTime @updatedAt
+}
+
+model ComandaPagamentoPOS {
+ id String @id @default(cuid())
+ processoId String
+ registradoPorId String
+ adquirente String @db.VarChar(80)
+ terminal String @db.VarChar(80)
+ referencia String @db.VarChar(100)
+ metodo String @db.VarChar(20)
+ totalCentavos Int
+ registradoEm DateTime @default(now())
+ vendas Venda[]
+ @@unique([adquirente,terminal,referencia])
+ @@index([processoId])
 }

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getClienteLogado } from '@/lib/auth-helpers'
+import { getClienteLogado,getUsuarioLogado } from '@/lib/auth-helpers'
 import { getOuCriarConfigPagamento } from '@/lib/mercado-pago'
 import {
   consultarOrderMercadoPago,
@@ -9,6 +9,8 @@ import {
 import { importarVendaNoSiggma } from '@/lib/siggma/orders'
 import { applyPaymentSaleState } from '@/lib/payment-sale-state'
 import { cancelExpiredPendingSale, pendingSaleExpiresAt } from '@/lib/pending-sales'
+
+import {orderConfereComanda} from '@/lib/comanda-pagamento-policy'
 
 export const dynamic = 'force-dynamic'
 
@@ -20,8 +22,10 @@ export const dynamic = 'force-dynamic'
  */
 export async function GET(req: NextRequest) {
   try {
-    const cliente = await getClienteLogado()
-    if (!cliente) {
+    const usuario=await getUsuarioLogado()
+    const equipe=usuario?.role==='ADMIN'||usuario?.role==='KANBAN'
+    const cliente=equipe?null:await getClienteLogado()
+    if (!equipe&&!cliente) {
       return NextResponse.json(
         { error: 'Cliente não autenticado' },
         { status: 401 }
@@ -45,6 +49,8 @@ export async function GET(req: NextRequest) {
         clienteId: true,
         status: true,
         total: true,
+        comandaProcessoId:true,
+        creditoPresenteCentavos:true,
         mercadoPagoId: true,
         mercadoPagoStatus: true,
         mercadoPagoPaymentUrl: true,
@@ -59,7 +65,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Venda não encontrada' }, { status: 404 })
     }
 
-    if (venda.clienteId && venda.clienteId !== cliente.id) {
+    if (equipe?!venda.comandaProcessoId:venda.clienteId!==cliente?.id) {
       return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
     }
 
@@ -71,6 +77,8 @@ export async function GET(req: NextRequest) {
           clienteId: true,
           status: true,
           total: true,
+        comandaProcessoId:true,
+        creditoPresenteCentavos:true,
           mercadoPagoId: true,
           mercadoPagoStatus: true,
           mercadoPagoPaymentUrl: true,
@@ -97,6 +105,8 @@ export async function GET(req: NextRequest) {
       try {
         const config = await getOuCriarConfigPagamento()
         const order = await consultarOrderMercadoPago(orderId, config)
+        const agendamento=await db.bookingRequest.findUnique({where:{pagamentoVendaId:venda.id},select:{id:true}})
+        if((venda.comandaProcessoId||agendamento)&&!orderConfereComanda(order.raw,venda))throw Error('Order divergente; conciliação necessária.')
         const statusMap = mapearOrderParaVenda(order.status, order.statusDetail)
 
         const atualizado = await applyPaymentSaleState(venda.id, {
@@ -145,7 +155,6 @@ export async function GET(req: NextRequest) {
         : null,
       aprovado:
         venda.mercadoPagoStatus === 'approved' ||
-        venda.mercadoPagoStatus === 'authorized' ||
         venda.status === 'concluida',
       rejeitado:
         venda.mercadoPagoStatus === 'rejected' ||
