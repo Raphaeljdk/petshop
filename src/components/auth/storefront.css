@@ -660,6 +660,11 @@
   object-fit: contain;
   mix-blend-mode: multiply;
 }
+.mp-brand .mp-brand-mark {
+  width: min(130px, 94%);
+  height: 62px;
+  object-fit: contain;
+}
 .mp-brand svg {
   width: 25px;
   color: #aa5111;

@@ -14,6 +14,16 @@ import {
 } from 'lucide-react'
 import { findKongClassicImage, SEM_MARCA } from '@/lib/product-brands'
 import type { ShopGroup, ShopProduct } from '@/lib/storefront-catalog'
+const referenceMarks = new Map([
+  ['Alecrim Pet', 'alecrim'],
+  ['Arm & Hammer', 'arm-hammer'],
+  ['Bonito pra Cachorro', 'bonito'],
+  ['Great Pet', 'great-pet'],
+  ['Zee.Dog', 'zeedog'],
+])
+function markFor(brand: string) {
+  return /^zee[ .-]?dog$/i.test(brand) ? 'zeedog' : referenceMarks.get(brand)
+}
 export function CategoryNav({
   groups,
   offers,
@@ -99,7 +109,9 @@ export function BrandNav({
       brands.set(name, product.imageUrl)
   }
   if (brands.has('Kong')) brands.set('Kong', findKongClassicImage(products))
-  const list = [...brands.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const list = [...brands.keys()].sort((a, b) =>
+    Number(Boolean(markFor(b))) - Number(Boolean(markFor(a))) || a.localeCompare(b, 'pt-BR'),
+  )
   function scroll(direction: number) {
     const el = track.current
     if (!el) return
@@ -139,7 +151,16 @@ export function BrandNav({
         <div className={all ? 'mp-brands expanded' : 'mp-brands carousel'} ref={track}>
           {list.map((b) => (
             <button key={b} className="mp-brand" onClick={() => onSelect(b)}>
-              {brands.get(b) ? (
+              {markFor(b) ? (
+                <img
+                  className="mp-brand-mark"
+                  src={'/images/vitrine/marcas/' + markFor(b) + '.webp'}
+                  alt=""
+                  loading="lazy"
+                  width="134"
+                  height="70"
+                />
+              ) : brands.get(b) ? (
                 <img
                   src={brands.get(b)!}
                   alt=""
@@ -154,7 +175,7 @@ export function BrandNav({
               ) : (
                 <Package />
               )}
-              <strong>{b}</strong>
+              <strong className={markFor(b) ? 'sr-only' : undefined}>{b}</strong>
             </button>
           ))}
         </div>
