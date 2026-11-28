@@ -139,7 +139,7 @@ export function GoogleReviews() {
                 <Card className="review-slide-card h-full border-border/70 py-0">
                   <CardContent className="flex min-h-[250px] h-full flex-col p-5 sm:p-6">
                     <div className="mb-3 flex items-center justify-between gap-3">
-                      <div className="flex gap-0.5" aria-label={`${review.rating} de 5 estrelas`}>
+                      <div className="flex gap-0.5" role="img" aria-label={`${review.rating} de 5 estrelas`}>
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
                             key={star}
@@ -187,7 +187,7 @@ export function GoogleReviews() {
                         ) : (
                           <p className="truncate text-sm font-semibold">{review.authorName}</p>
                         )}
-                        <p className="text-xs text-muted-foreground">Avaliação verificada no Google</p>
+                        <p className="text-xs text-muted-foreground">Avaliação publicada no Google</p>
                       </div>
                     </div>
                   </CardContent>
@@ -220,7 +220,7 @@ export function GoogleReviews() {
       </div>
 
       <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-        <div className="flex items-center gap-1.5" aria-label="Navegação das avaliações">
+        <div className="flex items-center gap-1.5" role="group" aria-label="Navegação das avaliações">
           {scrollSnaps.map((_, index) => (
             <button
               key={index}

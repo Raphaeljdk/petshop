@@ -18,7 +18,6 @@ import {
   Search,
   ArrowUpDown,
 } from 'lucide-react'
-import { useAuth } from '@/components/providers/AuthProvider'
 import { trackStoreEvent } from '@/lib/storefront-events'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -93,9 +92,6 @@ export function ClientStore({
   onCartUiChange,
 }: ClientStoreProps) {
   const { preferences, ready } = useExperience()
-  const { sessao }=useAuth()
-  const cartKey=sessao.user?.id?'matilha:carrinho:'+sessao.user.id:null
-  const [cartLoaded,setCartLoaded]=useState(false)
   const [favoritesOnly, setFavoritesOnly] = useState(false)
   const consumed = useRef(false)
   useEffect(() => {
@@ -181,35 +177,6 @@ export function ClientStore({
     if(p)setSelectedProduct(p)
     else toast.info('Este produto não está disponível na loja.')
   },[initialProduct,produtos,loading,loadError])
-
-  useEffect(()=>{
-    if(cartLoaded || loading || loadError || !cartKey)return
-    if(!repeatItems?.length && !consumed.current){
-      try{
-        const saved:unknown=JSON.parse(sessionStorage.getItem(cartKey)||'[]')
-        if(Array.isArray(saved)){
-          const variants=produtos.flatMap(p=>p.variantes?.length?p.variantes:[p])
-          const current=new Map(variants.map(p=>[p.id,p]))
-          const items:CarrinhoItem[]=[]
-          for(const entry of saved.slice(0,100)){
-            const p=current.get(entry?.id)
-            if(!p || !Number.isSafeInteger(entry?.quantity) || entry.quantity<1)continue
-            const quantity=Math.min(entry.quantity,p.estoqueIlimitado?99:p.estoque)
-            if(quantity>0)items.push({produto:p,quantidade:quantity})
-          }
-          if(items.length)setCarrinho(items)
-        }
-      }catch{/* A conta pode usar a loja com armazenamento bloqueado. */}
-    }
-    setCartLoaded(true)
-  },[cartLoaded,loading,loadError,cartKey,produtos,repeatItems])
-  useEffect(()=>{
-    if(!cartLoaded || !cartKey)return
-    try{
-      if(vendaEmPagamento || !carrinho.length)sessionStorage.removeItem(cartKey)
-      else sessionStorage.setItem(cartKey,JSON.stringify(carrinho.map(i=>({id:i.produto.id,quantity:i.quantidade}))))
-    }catch{}
-  },[cartLoaded,cartKey,carrinho,vendaEmPagamento])
 
   const marcas = useMemo(
     () => [...new Set([...produtos.map(getProductBrand), MARCA_PERSONALIZAVEIS])]

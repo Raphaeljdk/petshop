@@ -2,18 +2,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, House, Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
-import { AccountExperience } from '@/components/auth/AccountExperience'
+import dynamic from 'next/dynamic'
 import type { AccountMode, AccountRole } from '@/components/auth/AccountForm'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { DraggableWhatsAppHelp } from '@/components/cliente-portal/DraggableWhatsAppHelp'
 import { ClientBlog } from '@/components/cliente-portal/ClientBlog'
-import { ProductDetailsDialog } from '@/components/products/ProductDetailsDialog'
+import { StoreMenu } from '@/components/landing/StoreMenu'
 import { PublicProducts, type ShopFilter } from '@/components/landing/PublicProducts'
 import { CategoryNav, BrandNav } from '@/components/landing/ShopNavigation'
 import { SpaBanner, StoreHero } from '@/components/landing/StoreHero'
 import { Campaigns, CareDetails, PlansRibbon } from '@/components/landing/StoreCare'
 import { StoreFooter, Wordmark } from '@/components/landing/StoreFooter'
+import { useStoreEntrances } from '@/components/landing/StoreMotion'
 import { useStoreFeed } from '@/components/landing/useStoreFeed'
 import { available, catalogGroups, type Shelf, type ShopProduct } from '@/lib/storefront-catalog'
 import { activeSeason, seasonalCampaigns, type ShopInfo } from '@/lib/storefront-content'
@@ -21,6 +22,13 @@ import { rememberIntent, type ShopIntent } from '@/lib/storefront-intent'
 import { SEM_MARCA } from '@/lib/product-brands'
 import './storefront.css'
 
+const AccountExperience = dynamic(() =>
+  import('@/components/auth/AccountExperience').then((m) => m.AccountExperience),
+)
+const ProductDetailsDialog = dynamic(() =>
+  import('@/components/products/ProductDetailsDialog').then((m) => m.ProductDetailsDialog),
+)
+const noIds: string[] = []
 const empty: ShopProduct[] = []
 const nav = [
   ['Loja', 'produtos'],
@@ -41,7 +49,7 @@ function moveTo(id: string, focus = false) {
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
   })
 }
-export function AuthScreen() {
+export function AuthScreen({ initialProductId }: { initialProductId?: string } = {}) {
   const { sessao, loading } = useAuth()
   const catalog = useStoreFeed<ShopProduct[]>('/api/public/produtos')
   const info = useStoreFeed<ShopInfo>('/api/public/vitrine')
@@ -50,6 +58,7 @@ export function AuthScreen() {
     [catalog.data],
   )
   const groups = useMemo(() => catalogGroups(products), [products])
+  const [viewed, setViewed] = useState<string[]>([])
   const categoryIds = useMemo(() => new Set(groups.map((g) => g.id)), [groups])
   const [filter, setFilter] = useState<ShopFilter>({ shelf: 'catalogo' })
   const [revision, setRevision] = useState(0)
@@ -62,10 +71,28 @@ export function AuthScreen() {
   const [role, setRole] = useState<AccountRole>('CLIENTE')
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
+  useStoreEntrances(paused)
   const [activeNav, setActiveNav] = useState('inicio')
   const trigger = useRef<HTMLElement | null>(null)
   const requested = useRef(false)
   const started = useRef(false)
+  useEffect(() => {
+    try {
+      const ids = JSON.parse(sessionStorage.getItem('matilha:vitrine:visualizados:v1') || '[]')
+      if (Array.isArray(ids)) setViewed(ids.filter((id) => typeof id === 'string').slice(0, 12))
+    } catch {}
+  }, [])
+  const productId = product?.id
+  useEffect(() => {
+    if (!productId) return
+    setViewed((prev) => {
+      const next = [productId, ...prev.filter((id) => id !== productId)].slice(0, 12)
+      try {
+        sessionStorage.setItem('matilha:vitrine:visualizados:v1', JSON.stringify(next))
+      } catch {}
+      return next
+    })
+  }, [productId])
   const isClient = sessao.user?.role === 'CLIENTE'
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -83,6 +110,8 @@ export function AuthScreen() {
       'marcas',
       'blog',
       'depoimentos',
+      'nossa-historia',
+      'contato',
     ]) {
       const el = document.getElementById(id)
       if (el) observer.observe(el)
@@ -105,13 +134,13 @@ export function AuthScreen() {
     return () => controller.abort()
   }, [isClient, sessao.user?.id])
   useEffect(() => {
-    if (!loading && sessao.autenticado && requested.current && location.pathname === '/loja')
+    if (!loading && sessao.autenticado && requested.current && location.pathname.startsWith('/loja'))
       location.assign('/')
   }, [loading, sessao.autenticado])
   useEffect(() => {
     if (started.current || catalog.status === 'loading') return
     const params = new URLSearchParams(location.search)
-    const id = params.get('produto'),
+    const id = initialProductId || params.get('produto'),
       campaign = params.get('campanha')
     if (id && catalog.status === 'error') return
     started.current = true
@@ -132,7 +161,7 @@ export function AuthScreen() {
         moveTo('produtos', true)
       }
     }
-  }, [catalog.status, catalog.data])
+  }, [catalog.status, catalog.data, initialProductId])
   function account(
     intent: ShopIntent = { destination: 'perfil' },
     m: AccountMode = 'login',
@@ -213,9 +242,7 @@ export function AuthScreen() {
               <button
                 key={id}
                 aria-current={
-                  id === activeNav || (id === 'produtos' && activeNav === 'inicio')
-                    ? 'location'
-                    : undefined
+                  id === activeNav || (id === 'produtos' && activeNav === 'inicio') ? 'location' : undefined
                 }
                 onClick={() => navTo(id)}
               >
@@ -224,6 +251,12 @@ export function AuthScreen() {
             ))}
           </nav>
           <div className="mp-tools">
+            <StoreMenu
+              navigate={navTo}
+              register={
+                !sessao.autenticado ? () => account({ destination: 'perfil' }, 'cadastro') : undefined
+              }
+            />
             {!sessao.autenticado && (
               <button
                 className="mp-register"
@@ -252,6 +285,8 @@ export function AuthScreen() {
           onBook={book}
           onSpa={() => moveTo('servicos', true)}
           categories={categoryIds}
+          productFor={(slot) => products.find((p) => p.id === info.data?.mascotProducts?.[slot])}
+          onProduct={setProduct}
         />
         <div className="mp-wrap mp-body">
           <CategoryNav
@@ -269,7 +304,10 @@ export function AuthScreen() {
           <Campaigns info={info.data} onShop={shop} />
           <PublicProducts
             key={revision}
-            products={products}
+            products={Array.isArray(catalog.data) ? catalog.data : empty}
+            viewed={viewed}
+            featured={info.data?.featured || noIds}
+            onSignIn={() => account({ destination: 'loja' })}
             groups={groups}
             filter={filter}
             onFilter={setFilter}
@@ -332,21 +370,23 @@ export function AuthScreen() {
         </button>
       </nav>
       <DraggableWhatsAppHelp publicStore />
-      <ProductDetailsDialog
-        initialVariant={initialVariant}
-        product={product}
-        open={!!product}
-        related={related}
-        onRelated={setProduct}
-        onOpenChange={(v) => {
-          if (!v) {
-            setProduct(null)
-            setInitialVariant(undefined)
-          }
-        }}
-        onLoginToBuy={(id) => account({ destination: 'loja', id: id || product?.id })}
-        buyLabel={isClient ? 'Comprar na minha conta' : undefined}
-      />
+      {product && (
+        <ProductDetailsDialog
+          initialVariant={initialVariant}
+          product={product}
+          open={!!product}
+          related={related}
+          onRelated={setProduct}
+          onOpenChange={(v) => {
+            if (!v) {
+              setProduct(null)
+              setInitialVariant(undefined)
+            }
+          }}
+          onLoginToBuy={(id) => account({ destination: 'loja', id: id || product?.id })}
+          buyLabel={isClient ? 'Comprar na minha conta' : undefined}
+        />
+      )}
       <Dialog
         open={dialog}
         onOpenChange={(v) => {
@@ -368,16 +408,14 @@ export function AuthScreen() {
           }}
         >
           <DialogTitle className="sr-only">Acesso à Matilha Prado</DialogTitle>
-          <DialogDescription className="sr-only">
-            Entre ou crie sua conta para continuar.
-          </DialogDescription>
+          <DialogDescription className="sr-only">Entre ou crie sua conta para continuar.</DialogDescription>
           <AccountExperience
             key={mode + role}
             initialMode={mode}
             initialRole={role}
             onSuccess={() => {
               setDialog(false)
-              if (location.pathname === '/loja') location.assign('/')
+              if (location.pathname.startsWith('/loja')) location.assign('/')
             }}
             onBusyChange={setBusy}
           />

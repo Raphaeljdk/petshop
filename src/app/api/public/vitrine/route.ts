@@ -75,17 +75,36 @@ export async function GET() {
       ? plans.value.map((plan) => {
           const label = equivalent[plan.id]
           const range =
-            typeof label === 'string' && services.status === 'fulfilled'
-              ? services.value[label]
-              : undefined
+            typeof label === 'string' && services.status === 'fulfilled' ? services.value[label] : undefined
           if (!range || range.min !== range.max || plan.sessions <= 0) return plan
           const unit = range.min
           const savingsCents = Math.round(unit * 100) * plan.sessions - plan.priceCents
           return savingsCents > 0 ? { ...plan, savingsCents, comparedService: label } : plan
         })
       : null
+  let mascotProducts: Record<string, string> = {}
+  try {
+    const configured = JSON.parse(process.env.MATILHA_MASCOTE_PRODUTOS || '{}')
+    mascotProducts = Object.fromEntries(
+      Object.entries(configured).filter(
+        ([slot, id]) =>
+          ['osso', 'frasco', 'corda', 'tigela', 'acessorios'].includes(slot) &&
+          typeof id === 'string' &&
+          id.length <= 160,
+      ),
+    ) as Record<string, string>
+  } catch {}
   return NextResponse.json(
     {
+      mascotProducts,
+      featured: [
+        ...new Set(
+          (process.env.MATILHA_PRODUTOS_DESTAQUE || '')
+            .split(',')
+            .map((id) => id.trim())
+            .filter(Boolean),
+        ),
+      ].slice(0, 24),
       plans: publicPlans,
       coupons: coupons.status === 'fulfilled' ? coupons.value : null,
       services: services.status === 'fulfilled' ? services.value : null,

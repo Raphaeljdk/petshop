@@ -1,7 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
-  Armchair,
+  ChevronLeft,
   Cat,
   ChevronRight,
   Dog,
@@ -12,7 +12,7 @@ import {
   Sparkles,
   Store,
 } from 'lucide-react'
-import { findKongClassicImage, MARCA_PERSONALIZAVEIS, SEM_MARCA } from '@/lib/product-brands'
+import { findKongClassicImage, SEM_MARCA } from '@/lib/product-brands'
 import type { ShopGroup, ShopProduct } from '@/lib/storefront-catalog'
 export function CategoryNav({
   groups,
@@ -91,6 +91,7 @@ export function BrandNav({
   onSelect: (b: string) => void
 }) {
   const [all, setAll] = useState(false)
+  const track = useRef<HTMLDivElement>(null)
   const brands = new Map<string, string | null>()
   for (const product of products) {
     const name = product.marca
@@ -99,7 +100,21 @@ export function BrandNav({
   }
   if (brands.has('Kong')) brands.set('Kong', findKongClassicImage(products))
   const list = [...brands.keys()].sort((a, b) => a.localeCompare(b, 'pt-BR'))
-  const show = all ? list : list.slice(0, 5)
+  function scroll(direction: number) {
+    const el = track.current
+    if (!el) return
+    const end = el.scrollWidth - el.clientWidth
+    const next =
+      direction > 0 && el.scrollLeft >= end - 2
+        ? 0
+        : direction < 0 && el.scrollLeft < 2
+          ? end
+          : el.scrollLeft + direction * el.clientWidth * 0.8
+    el.scrollTo({
+      left: next,
+      behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    })
+  }
   return (
     <section id="marcas" className="mp-section" aria-labelledby="brands-title">
       <div className="mp-heading">
@@ -115,33 +130,38 @@ export function BrandNav({
           </button>
         )}
       </div>
-      <div className="mp-brands">
-        {show.map((b) => (
-          <button key={b} className="mp-brand" onClick={() => onSelect(b)}>
-            {brands.get(b) ? (
-              <img
-                src={brands.get(b)!}
-                alt=""
-                loading="lazy"
-                width="46"
-                height="46"
-                onError={(e) => {
-                  e.currentTarget.hidden = true
-                }}
-                referrerPolicy="no-referrer"
-              />
-            ) : (
-              <Package />
-            )}
-            <strong>{b}</strong>
+      <div className="mp-brand-frame">
+        {!all && list.length > 1 && (
+          <button className="mp-brand-arrow" aria-label="Marcas anteriores" onClick={() => scroll(-1)}>
+            <ChevronLeft />
           </button>
-        ))}
-        {!brands.has(MARCA_PERSONALIZAVEIS) && (
-          <span className="mp-brand mp-coming">
-            <Armchair />
-            <strong>Matilha Prado Personalizáveis</strong>
-            <small>Em breve</small>
-          </span>
+        )}
+        <div className={all ? 'mp-brands expanded' : 'mp-brands carousel'} ref={track}>
+          {list.map((b) => (
+            <button key={b} className="mp-brand" onClick={() => onSelect(b)}>
+              {brands.get(b) ? (
+                <img
+                  src={brands.get(b)!}
+                  alt=""
+                  loading="lazy"
+                  width="46"
+                  height="46"
+                  onError={(e) => {
+                    e.currentTarget.hidden = true
+                  }}
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <Package />
+              )}
+              <strong>{b}</strong>
+            </button>
+          ))}
+        </div>
+        {!all && list.length > 1 && (
+          <button className="mp-brand-arrow" aria-label="Próximas marcas" onClick={() => scroll(1)}>
+            <ChevronRight />
+          </button>
         )}
       </div>
     </section>

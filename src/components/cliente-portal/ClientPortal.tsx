@@ -207,7 +207,6 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
       {/* Conteúdo */}
       <main id="client-content" tabIndex={-1} className="flex-1 w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-8">
         <div className="tab-transition" key={tab}>
-          {tab==='inicio' && intent?.destination==='perfil' && <section aria-label="Meu perfil" className="mb-5 rounded-2xl border bg-card p-5"><h1 className="text-xl font-bold">Meu perfil</h1><p>{nome}</p><p className="text-sm text-muted-foreground">{user.email}</p>{cliente?.telefone&&<p className="text-sm">{cliente.telefone}</p>}</section>}
           {tab === 'inicio' && <InstallAppCard compact className="mb-6" />}
           {tab === 'inicio' && (
             <ClientHome

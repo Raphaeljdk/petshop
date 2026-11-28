@@ -2,8 +2,11 @@
 
 import { useMemo, useRef, useState } from 'react'
 import { ChevronRight, Heart, Package, Search, ShoppingBag, SlidersHorizontal, Tag } from 'lucide-react'
-import { SEM_MARCA } from '@/lib/product-brands'
+import { SEM_MARCA, MARCA_PERSONALIZAVEIS } from '@/lib/product-brands'
 import {
+  available,
+  storefrontCollections,
+  variationValues,
   hasOffer,
   makeSearchIndex,
   money,
@@ -16,12 +19,23 @@ import {
   type ShopSort,
 } from '@/lib/storefront-catalog'
 
-export type ShopFilter = { shelf: Shelf; brand?: string; category?: string }
+export type ShopFilter = {
+  shelf: Shelf
+  brand?: string
+  category?: string
+  variation?: string
+  availability?: 'todos' | 'esgotados'
+}
 export const shelfLabels: Record<Shelf, string> = {
   catalogo: 'Todos os produtos',
   'mais-vendidos': 'Mais vendidos',
   novidades: 'Novidades',
   ofertas: 'Ofertas da semana',
+  destaques: 'Destaques',
+  recomendados: 'Recomendados',
+  personalizaveis: 'Personalizáveis',
+  favoritos: 'Meus favoritos',
+  visualizados: 'Últimos visualizados',
 }
 type Props = {
   products: ShopProduct[]
@@ -34,6 +48,9 @@ type Props = {
   favorites: Set<string> | null
   onFavorite: (p: ShopProduct) => void
   favoriteBusy: boolean
+  viewed: string[]
+  featured: string[]
+  onSignIn: () => void
 }
 const recentKey = 'matilha:buscas:v1'
 function readRecent(): string[] {
@@ -55,6 +72,9 @@ export function PublicProducts({
   favorites,
   onFavorite,
   favoriteBusy,
+  viewed,
+  featured,
+  onSignIn,
 }: Props) {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<ShopSort>('relevancia')
@@ -64,15 +84,45 @@ export function PublicProducts({
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set())
   const input = useRef<HTMLInputElement>(null)
   const group = groups.find((g) => g.id === filter.category)
+  const collections = useMemo(
+    () => storefrontCollections(products, viewed, featured, favorites),
+    [products, viewed, featured, favorites],
+  )
+  const ordered = filter.shelf in collections ? collections[filter.shelf as keyof typeof collections] : null
+  const brands = useMemo(
+    () =>
+      [
+        ...new Set(products.map((p) => p.marca).filter((b): b is string => Boolean(b && b !== SEM_MARCA))),
+      ].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+    [products],
+  )
+  const variations = useMemo(
+    () =>
+      [...new Set(products.flatMap((p) => variationValues(p, !filter.availability)))].sort((a, b) =>
+        a.localeCompare(b, 'pt-BR'),
+      ),
+    [products, filter.availability],
+  )
   const base = useMemo(
     () =>
-      products.filter(
-        (p) =>
+      products.filter((p) => {
+        if (filter.availability === 'esgotados' ? available(p) : !filter.availability && !available(p))
+          return false
+        if (ordered && !ordered.includes(p.id)) return false
+        if (
+          filter.shelf === 'personalizaveis' &&
+          p.marca !== MARCA_PERSONALIZAVEIS &&
+          !groups.find((g) => g.id === 'personalizaveis')?.match(p)
+        )
+          return false
+        return (
           (!filter.brand || p.marca === filter.brand) &&
           (!group || group.match(p)) &&
-          onShelf(p, filter.shelf),
-      ),
-    [products, group, filter],
+          (!filter.variation || variationValues(p, !filter.availability).includes(filter.variation)) &&
+          onShelf(p, filter.shelf)
+        )
+      }),
+    [products, group, groups, filter, ordered],
   )
   const index = useMemo(() => makeSearchIndex(base), [base])
   const matches = useMemo(() => {
@@ -83,9 +133,11 @@ export function PublicProducts({
     )
     if (!query && sort === 'relevancia' && filter.shelf === 'mais-vendidos')
       rows.sort((a, b) => a.bestSellerRank! - b.bestSellerRank!)
+    if (!query && sort === 'relevancia' && ordered)
+      rows.sort((a, b) => ordered.indexOf(a.id) - ordered.indexOf(b.id))
     return rows
-  }, [index, query, sort, filter.shelf])
-  const allIndex = useMemo(() => makeSearchIndex(products), [products])
+  }, [index, query, sort, filter.shelf, ordered])
+  const allIndex = index
   const suggestions = useMemo(
     () =>
       query.trim()
@@ -201,15 +253,84 @@ export function PublicProducts({
           </select>
         </label>
       </div>
-      {(filter.category || filter.brand) && (
+      <details className="mp-facet-panel">
+        <summary>
+          <SlidersHorizontal size={16} /> Filtrar produtos
+        </summary>
+        <div className="mp-facets">
+          <label>
+            Disponibilidade
+            <select
+              value={filter.availability || 'estoque'}
+              onChange={(e) =>
+                onFilter({
+                  ...filter,
+                  availability:
+                    e.target.value === 'estoque' ? undefined : (e.target.value as 'todos' | 'esgotados'),
+                })
+              }
+            >
+              <option value="estoque">Em estoque</option>
+              <option value="todos">Todas as disponibilidades</option>
+              <option value="esgotados">Esgotados</option>
+            </select>
+          </label>
+          <label>
+            Marca
+            <select
+              value={filter.brand || ''}
+              onChange={(e) => onFilter({ ...filter, brand: e.target.value || undefined })}
+            >
+              <option value="">Todas as marcas</option>
+              {brands.map((b) => (
+                <option key={b}>{b}</option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Categoria
+            <select
+              value={filter.category || ''}
+              onChange={(e) => onFilter({ ...filter, category: e.target.value || undefined })}
+            >
+              <option value="">Todas as categorias</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cor, tamanho ou modelo
+            <select
+              value={filter.variation || ''}
+              onChange={(e) => onFilter({ ...filter, variation: e.target.value || undefined })}
+            >
+              <option value="">Todas as variações</option>
+              {variations.map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </details>
+      {(filter.category || filter.brand || filter.variation || filter.availability) && (
         <button className="mp-chip" aria-label="Limpar filtro" onClick={clear}>
-          {group?.label || filter.brand} ×
+          {[group?.label, filter.brand, filter.variation, filter.availability && 'Disponibilidade']
+            .filter(Boolean)
+            .join(' · ')}{' '}
+          ×
         </button>
       )}
       {status === 'loading' ? (
-        <p role="status" className="mp-state">
-          Carregando a vitrine…
-        </p>
+        <div className="mp-skeleton" role="status">
+          <span className="sr-only">Carregando a vitrine…</span>
+          <i />
+          <i />
+          <i />
+          <i />
+        </div>
       ) : status === 'error' ? (
         <div className="mp-state" role="status">
           <p>O catálogo está temporariamente indisponível.</p>
@@ -220,7 +341,14 @@ export function PublicProducts({
       ) : (
         <>
           <p className="mp-count" role="status">
-            {matches.length} {matches.length === 1 ? 'produto disponível' : 'produtos disponíveis'}
+            {matches.length}{' '}
+            {filter.availability
+              ? matches.length === 1
+                ? 'produto'
+                : 'produtos'
+              : matches.length === 1
+                ? 'produto disponível'
+                : 'produtos disponíveis'}
             {filter.shelf === 'mais-vendidos'
               ? ' · vendas concluídas nos últimos 30 dias'
               : filter.shelf === 'novidades'
@@ -230,16 +358,25 @@ export function PublicProducts({
           {!matches.length && (
             <div className="mp-state">
               <Package />
+              {filter.shelf === 'favoritos' && favorites === null && (
+                <button className="mp-text-link" onClick={onSignIn}>
+                  Entrar para ver favoritos
+                </button>
+              )}
               <p>
-                {query
-                  ? 'Nenhum produto encontrado. Tente uma marca ou uma palavra mais curta.'
-                  : filter.shelf === 'ofertas'
-                    ? 'Nenhuma oferta disponível agora.'
-                    : filter.shelf === 'mais-vendidos'
-                      ? 'Ainda não há vendas com estoque disponível para este ranking.'
-                      : filter.shelf === 'novidades'
-                        ? 'Nenhuma novidade com estoque nos últimos 30 dias.'
-                        : 'Nenhum produto em estoque para esta seleção.'}
+                {filter.shelf === 'visualizados' && !query
+                  ? 'Os produtos que você abrir nesta visita aparecem aqui.'
+                  : filter.shelf === 'favoritos' && !query
+                    ? 'Os favoritos disponíveis da sua conta aparecem aqui.'
+                    : query
+                      ? 'Nenhum produto encontrado. Tente uma marca ou uma palavra mais curta.'
+                      : filter.shelf === 'ofertas'
+                        ? 'Nenhuma oferta disponível agora.'
+                        : filter.shelf === 'mais-vendidos'
+                          ? 'Ainda não há vendas com estoque disponível para este ranking.'
+                          : filter.shelf === 'novidades'
+                            ? 'Nenhuma novidade com estoque nos últimos 30 dias.'
+                            : 'Nenhum produto em estoque para esta seleção.'}
               </p>
               {(query || filter.shelf !== 'catalogo' || group || filter.brand) && (
                 <button className="mp-text-link" onClick={clear}>
@@ -288,7 +425,11 @@ export function PublicProducts({
                       {hasOffer(p) && <del>{money(p.preco)}</del>} <b>{money(price(p))}</b>
                     </span>
                     <small>
-                      {p.variantes?.length ? p.variantes.length + ' variações' : 'Disponível'}
+                      {!available(p)
+                        ? 'Esgotado'
+                        : p.variantes?.length
+                          ? p.variantes.length + ' variações'
+                          : 'Disponível'}
                     </small>
                   </span>
                 </button>

@@ -132,7 +132,7 @@ export function DraggableWhatsAppHelp({publicStore=false}:{publicStore?:boolean}
   if (!position) return null
 
   return (
-    <div className="fixed z-40 md:hidden" style={{ left: position.x, top: position.y, width: HELP_SIZE, height: HELP_SIZE }}>
+    <div className={publicStore?"fixed z-40 md:hidden":"fixed z-50 md:hidden"} style={{ left: position.x, top: position.y, width: HELP_SIZE, height: HELP_SIZE }}>
       <a
         href={publicStore?matilhaWhatsAppUrl('Olá! Vim pela vitrine da Matilha Prado.'):DEFAULT_LINK}
         target="_blank"

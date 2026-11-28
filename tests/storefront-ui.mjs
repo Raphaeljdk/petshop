@@ -30,6 +30,7 @@ const products = [
   preco,
   precoPromo,
   estoque: i === 4 ? 0 : 3,
+  corLabel: i === 1 ? 'Azul' : null,
   imageUrl: i === 2 ? '/imagem-qa-indisponivel.webp' : '/images/vitrine/corda.webp',
   createdAt: i < 2 ? now : '2020-01-01T12:00:00.000Z',
   bestSellerRank: i === 1 ? 1 : undefined,
@@ -69,6 +70,7 @@ try {
   })
   console.log('Navegador', engine, browser.version())
   const ctx = await browser.newContext({
+    hasTouch: true,
     viewport: { width: 1280, height: 900 },
     reducedMotion: 'reduce',
     deviceScaleFactor: 1,
@@ -182,13 +184,15 @@ try {
   )
   assert.ok(images.every(Boolean))
   pass('imagens do Husky, banho e objetos carregadas')
-  for (const width of [320, 390, 768, 1280]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 })
     await page.evaluate(() => document.fonts.ready)
     assert.ok(
       await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
       'overflow a ' + width,
     )
+    const cart = await page.locator('.mp-header button[aria-label="Abrir carrinho"]').boundingBox()
+    assert.ok(cart && cart.x + cart.width <= width, 'Carrinho visível em ' + width)
     if (width < 768) {
       const bounds = await page.locator('.mp-bottom').boundingBox()
       const help = await page.getByRole('link', { name: /arraste para reposicionar/ }).boundingBox()
@@ -213,7 +217,7 @@ try {
       assert.ok(distance < 0.055, 'diferença visual ' + width + ' = ' + distance.toFixed(4))
     }
   }
-  pass('320, 390, 768 e 1280 px; regressão visual do hero no celular e desktop')
+  pass('320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px; regressão visual do hero no celular e desktop')
   assert.equal(await count(), 4)
   await btn('Mais vendidos').click()
   assert.equal(await count(), 1)
@@ -238,19 +242,36 @@ try {
   await page.getByLabel('Ordenar produtos').selectOption('menor')
   assert.match(await page.locator('.mp-product strong').first().innerText(), /Corda/)
   assert.equal(reads, startReads)
+  await btn('Destaques').click()
+  assert.equal(await count(), 1)
+  await btn('Recomendados').click()
+  assert.equal(await count(), 1)
+  await btn('Todos os produtos').click()
+  const facets = page.locator('.mp-facet-panel')
+  await facets.locator('summary').click()
+  await facets.getByLabel('Disponibilidade').selectOption('esgotados')
+  assert.equal(await count(), 1)
+  await facets.getByLabel('Disponibilidade').selectOption('estoque')
+  await facets.getByLabel('Cor, tamanho ou modelo').selectOption('Azul')
+  assert.equal(await count(), 1)
+  await facets.getByLabel('Cor, tamanho ou modelo').selectOption('')
+  await facets.locator('summary').click()
   pass('estoque, coleções, busca por erro de digitação, recentes e ordenação sem nova consulta')
   await page.locator('#categorias').getByRole('button', { name: 'Brinquedos', exact: true }).click()
   assert.equal(await count(), 2)
   await page.locator('#marcas').getByRole('button', { name: 'Segunda marca', exact: true }).click()
   assert.equal(await count(), 2)
   await page.getByRole('button', { name: 'Limpar filtro' }).click()
-  await page.locator('.mp-product-grid').getByRole('button', { name: /Corda para gatos/ }).click()
+  await page
+    .locator('.mp-product-grid')
+    .getByRole('button', { name: /Corda para gatos/ })
+    .click()
   await page.getByRole('dialog').waitFor()
   assert.match(
     decodeURIComponent(
       await page.getByRole('link', { name: 'Compartilhar no WhatsApp' }).getAttribute('href'),
     ),
-    /\/loja\?produto=corda/,
+    /\/loja\/produto\/corda/,
   )
   await btn('Torre para gatos').click()
   await page.keyboard.press('Escape')
@@ -258,12 +279,18 @@ try {
   await btn('Preferências de privacidade').click()
   await page.getByLabel(/Medição de uso/).check()
   await btn('Salvar preferências').click()
-  await page.locator('.mp-product-grid').getByRole('button', { name: /Corda para gatos/ }).click()
+  await page
+    .locator('.mp-product-grid')
+    .getByRole('button', { name: /Corda para gatos/ })
+    .click()
   await page.waitForFunction(() => window.shopEvents.length === 1)
   const detail = await page.evaluate(() => window.shopEvents[0])
   assert.deepEqual(detail.data.items, [{ item_id: 'corda' }])
   assert.deepEqual(detail.consent, { analytics: true, ads: false })
   await page.keyboard.press('Escape')
+  await btn('Últimos visualizados').click()
+  assert.ok((await count()) >= 1)
+  await btn('Todos os produtos').click()
   pass('filtros, visualização rápida, relacionados, compartilhamento e consentimento')
   await btn('Comparar planos').click()
   await page.getByRole('table').waitFor()
@@ -274,7 +301,12 @@ try {
   await page.getByRole('dialog').waitFor()
   await page.keyboard.press('Escape')
   const blog = page.locator('#blog')
-  for (const title of ['O primeiro banho do pet', 'Como organizar os itens de higiene do pet', 'O que conferir ao repor o alimento', 'Como apresentar um brinquedo novo']) {
+  for (const title of [
+    'O primeiro banho do pet',
+    'Como organizar os itens de higiene do pet',
+    'O que conferir ao repor o alimento',
+    'Como apresentar um brinquedo novo',
+  ]) {
     await blog.getByRole('button', { name: 'Ler guia ' + title, exact: true }).click()
     await blog.getByRole('article').getByRole('heading', { name: title }).waitFor()
     await blog.getByRole('button', { name: 'Voltar ao blog' }).click()
@@ -310,6 +342,30 @@ try {
   await btn('Abrir carrinho').click()
   await page.locator('.cart-sheet').waitFor()
   pass('link direto, favorito salvo na conta, agendamento e carrinho autenticados')
+  signed = false
+  await ctx.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { configurable: true, get: () => 8 })
+    Object.defineProperty(navigator, 'deviceMemory', { configurable: true, get: () => 8 })
+  })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto(base + '/loja')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.locator('.mp-hero[data-motion="true"]').waitFor()
+  await page.locator('.mp-greet').tap()
+  await page.locator('.mp-stage[data-reaction="carinho"]').waitFor()
+  await page.locator('#contato').scrollIntoViewIfNeeded()
+  await page.waitForFunction(() => document.getElementById('inicio')?.dataset.motion === 'false')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.locator('.mp-hero[data-static="true"]').waitFor({ state: 'attached' })
+  await page.locator('.mp-home-link').scrollIntoViewIfNeeded()
+  await page.getByLabel('Menu de seções').focus()
+  await page.keyboard.press('Enter')
+  await page
+    .getByRole('navigation', { name: 'Todas as seções' })
+    .getByRole('link', { name: 'Blog', exact: true })
+    .click()
+  await page.waitForFunction(() => document.activeElement?.id === 'blog')
+  pass('toque no Husky, pausa fora da tela, movimento reduzido e teclado')
   assert.deepEqual(errors, [])
   pass('sem exceções não tratadas no navegador')
   await ctx.close()

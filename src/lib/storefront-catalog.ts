@@ -2,7 +2,16 @@ import type { ProductPreview } from '@/components/products/ProductDetailsDialog'
 import { MARCA_PERSONALIZAVEIS, SEM_MARCA } from './product-brands'
 
 export type ShopProduct = ProductPreview & { createdAt?: string | null; bestSellerRank?: number }
-export type Shelf = 'catalogo' | 'novidades' | 'ofertas' | 'mais-vendidos'
+export type Shelf =
+  | 'catalogo'
+  | 'novidades'
+  | 'ofertas'
+  | 'mais-vendidos'
+  | 'destaques'
+  | 'recomendados'
+  | 'personalizaveis'
+  | 'favoritos'
+  | 'visualizados'
 export type ShopSort = 'relevancia' | 'menor' | 'maior' | 'novidades'
 export type ShopGroup = {
   id: string
@@ -53,10 +62,10 @@ export const shopGroups: ShopGroup[] = [
   },
   {
     id: 'acessorios',
-    label: 'Roupas e acessórios',
+    label: 'Acessórios',
     art: 'acessorios',
     match: inCategory(
-      /\b(roupas?|acessorios?|vestuario|coleiras?|peitorais?|guias?|vestidos?|camas?|casas|pet apparel|animal carrier|pet bed mat|animal cage|animal stair)\b/,
+      /\b(acessorios?|coleiras?|peitorais?|guias?|camas?|casas|animal carrier|pet bed mat|animal cage|animal stair)\b/,
     ),
   },
   {
@@ -64,6 +73,11 @@ export const shopGroups: ShopGroup[] = [
     label: 'Saúde e bem-estar',
     art: 'bem-estar',
     match: inCategory(/\b(saude|bem estar|farmacia|suplementos?)\b/),
+  },
+  {
+    id: 'roupas',
+    label: 'Roupas',
+    match: inCategory(/\b(roupas?|vestuario|vestidos?|camisetas?|casacos?|pet apparel)\b/),
   },
   {
     id: 'petiscos',
@@ -78,8 +92,7 @@ export const shopGroups: ShopGroup[] = [
   {
     id: 'personalizaveis',
     label: 'Personalizáveis',
-    match: (p) =>
-      p.marca === MARCA_PERSONALIZAVEIS || /\bpersonalizaveis\b/.test(normalize(p.categoria)),
+    match: (p) => p.marca === MARCA_PERSONALIZAVEIS || /\bpersonalizaveis\b/.test(normalize(p.categoria)),
   },
 ]
 
@@ -148,8 +161,7 @@ export function searchCatalog(index: ReturnType<typeof makeSearchIndex>, query: 
     .sort((a, b) => {
       if (sort === 'menor' || sort === 'maior')
         return (price(a.product) - price(b.product)) * (sort === 'menor' ? 1 : -1)
-      if (sort === 'novidades')
-        return (b.product.createdAt || '').localeCompare(a.product.createdAt || '')
+      if (sort === 'novidades') return (b.product.createdAt || '').localeCompare(a.product.createdAt || '')
       return b.score - a.score || a.product.nome.localeCompare(b.product.nome, 'pt-BR')
     })
     .map((row) => row.product)
@@ -162,4 +174,54 @@ export function onShelf(p: ShopProduct, shelf: Shelf, now = Date.now()) {
     return age >= 0 && age <= 30 * 86400000
   }
   return true
+}
+
+export function variationValues(product: ShopProduct, inStock = true) {
+  const items = product.variantes?.length ? product.variantes : [product]
+  return [
+    ...new Set(
+      items
+        .filter((p) => !inStock || available(p))
+        .flatMap((p) =>
+          [p.corLabel, p.modeloLabel, p.variacaoLabel].filter((v): v is string => Boolean(v?.trim())),
+        ),
+    ),
+  ]
+}
+export function storefrontCollections(
+  products: ShopProduct[],
+  seen: string[],
+  featured: string[],
+  favorites: Set<string> | null,
+) {
+  const stock = products.filter(available)
+  const byId = new Map(stock.map((p) => [p.id, p]))
+  const viewed = seen.map((id) => byId.get(id)).filter((p): p is ShopProduct => Boolean(p))
+  const ranks = stock.filter((p) => p.bestSellerRank).sort((a, b) => a.bestSellerRank! - b.bestSellerRank!)
+  const selected = featured.filter((id) => byId.has(id))
+  const affinity = stock
+    .map((p) => ({
+      p,
+      score: viewed.reduce(
+        (s, v, i) =>
+          s +
+          ((p.categoria === v.categoria ? 2 : 0) +
+            (p.marca && p.marca !== SEM_MARCA && p.marca === v.marca ? 1 : 0)) /
+            (1 + i),
+        0,
+      ),
+    }))
+    .filter((x) => x.score > 0 && !seen.includes(x.p.id))
+    .sort((a, b) => b.score - a.score)
+  return {
+    destaques: selected.length ? selected : ranks.map((p) => p.id),
+    recomendados: [
+      ...new Set([
+        ...affinity.map((x) => x.p.id),
+        ...ranks.filter((p) => !seen.includes(p.id)).map((p) => p.id),
+      ]),
+    ].slice(0, 12),
+    visualizados: viewed.map((p) => p.id),
+    favoritos: [...(favorites ?? [])],
+  }
 }

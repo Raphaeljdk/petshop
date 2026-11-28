@@ -598,7 +598,7 @@ export function ProductDetailsDialog({
                 </Button>
               )}
 
-              <Button asChild variant="outline" className="mt-3 min-h-11 w-full"><a rel="noreferrer" href={'https://wa.me/?text='+encodeURIComponent((current?.nome || product.nome)+' '+(typeof window==='undefined'?'':window.location.origin)+'/loja?produto='+encodeURIComponent(current?.id||product.id))}><MessageCircle/>Compartilhar no WhatsApp</a></Button>
+              <Button asChild variant="outline" className="mt-3 min-h-11 w-full"><a rel="noreferrer" href={'https://wa.me/?text='+encodeURIComponent((current?.nome || product.nome)+' '+(typeof window==='undefined'?'':window.location.origin)+'/loja/produto/'+encodeURIComponent(current?.id||product.id))}><MessageCircle/>Compartilhar no WhatsApp</a></Button>
 
               {current?.marketplaceUrl && (
                 <Button asChild variant="outline" className="mt-3 h-11 w-full min-w-0 justify-center px-3 font-medium">

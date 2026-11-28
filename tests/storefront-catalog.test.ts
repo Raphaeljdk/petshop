@@ -5,6 +5,8 @@ import {
   makeSearchIndex,
   onShelf,
   searchCatalog,
+  storefrontCollections,
+  variationValues,
   type ShopProduct,
 } from '../src/lib/storefront-catalog'
 const make = (
@@ -55,4 +57,19 @@ test('busca por nome, marca e categoria tolera um erro e preserva ordenação nu
   expect(searchCatalog(index, 'brinqueods', 'relevancia').map((x) => x.id)).toEqual(['b'])
   expect(searchCatalog(index, 'kong', 'menor').map((x) => x.id)).toEqual(['a', 'b'])
   expect(searchCatalog(index, 'escóva', 'relevancia')[0]?.id).toBe('a')
+})
+
+test('coleções usam estoque, histórico e favoritos reais', () => {
+  const a = make('a', 'Brinquedos', 'Corda', { bestSellerRank: 1, corLabel: 'Azul' }),
+    b = make('b', 'Brinquedos', 'Bola'),
+    c = make('c', 'Higiene', 'Shampoo', { estoque: 0 })
+  const q = storefrontCollections([a, b, c], ['a', 'c'], ['b', 'c'], new Set(['b']))
+  expect(q.destaques).toEqual(['b'])
+  expect(q.visualizados).toEqual(['a'])
+  expect(q.recomendados).toEqual(['b'])
+  expect(q.favoritos).toEqual(['b'])
+  expect(variationValues({ ...a, variantes: [a, { ...b, estoque: 0, corLabel: 'Preto' }] })).toEqual([
+    'Azul',
+  ])
+  expect(storefrontCollections([a, b], [], [], null).destaques).toEqual(['a'])
 })

@@ -1,5 +1,5 @@
 'use client'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   CalendarDays,
   ChevronRight,
@@ -12,7 +12,7 @@ import {
   Truck,
 } from 'lucide-react'
 import { useStoreMotion } from './StoreMotion'
-import type { Shelf } from '@/lib/storefront-catalog'
+import type { Shelf, ShopProduct } from '@/lib/storefront-catalog'
 const art = '/images/vitrine/'
 const props = [
   { image: 'osso', label: 'Ver petiscos', category: 'petiscos' },
@@ -53,6 +53,8 @@ export function StoreHero({
   onBook,
   onSpa,
   categories,
+  productFor,
+  onProduct,
 }: {
   paused: boolean
   onPause: () => void
@@ -60,20 +62,40 @@ export function StoreHero({
   onBook: () => void
   onSpa: () => void
   categories: Set<string>
+  productFor: (slot: string) => ShopProduct | undefined
+  onProduct: (p: ShopProduct) => void
 }) {
   const frame = useStoreMotion<HTMLElement>(paused)
   const [slide, setSlide] = useState(0)
   const [reaction, setReaction] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const objects =
+    slide === 1
+      ? props.map((p) =>
+          p.image === 'osso' ? { image: 'acessorios', category: 'acessorios', label: 'Ver acessórios' } : p,
+        )
+      : props
+  function greet() {
+    if (frame.current?.dataset.motion !== 'true') return
+    clearTimeout(timer.current)
+    setReaction('carinho')
+    timer.current = setTimeout(() => setReaction(null), 850)
+  }
   const current = slides[slide]
   function follow(e: PointerEvent<HTMLElement>) {
     const node = stage.current
     if (!node || frame.current?.dataset.motion !== 'true' || e.pointerType !== 'mouse') return
     const box = e.currentTarget.getBoundingClientRect()
+    node.style.setProperty('--tilt', ((e.clientX - box.left) / box.width - 0.5) * 1.4 + 'deg')
+    node.style.setProperty('--light-x', Math.round((100 * (e.clientX - box.left)) / box.width) + '%')
     node.style.setProperty('--look-x', ((e.clientX - box.left) / box.width - 0.5) * 12 + 'px')
     node.style.setProperty('--look-y', ((e.clientY - box.top) / box.height - 0.5) * 7 + 'px')
   }
   function reset() {
+    stage.current?.style.removeProperty('--tilt')
+    stage.current?.style.removeProperty('--light-x')
     stage.current?.style.removeProperty('--look-x')
     stage.current?.style.removeProperty('--look-y')
     setReaction(null)
@@ -88,7 +110,7 @@ export function StoreHero({
       onPointerLeave={reset}
     >
       <div className="mp-wrap mp-hero-grid">
-        <div className="mp-hero-copy">
+        <div className="mp-hero-copy" key={current.label}>
           <div className="mp-label">
             <PawPrint fill="currentColor" />
             {current.label}
@@ -127,6 +149,12 @@ export function StoreHero({
         </div>
         <div className="mp-stage" ref={stage} data-reaction={reaction || ''}>
           <div className="mp-orbit" aria-hidden="true" />
+          <div className="mp-sparks" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </div>
           <div className="mp-plinth" aria-hidden="true" />
           <div className="mp-husky-look">
             <div className="mp-husky-welcome">
@@ -140,27 +168,33 @@ export function StoreHero({
                   alt="Mascote husky da Matilha Prado, de olhos azuis e bandana preta com a pata laranja"
                   fetchPriority="high"
                 />
-                <i className="mp-ear left" aria-hidden="true" />
-                <i className="mp-ear right" aria-hidden="true" />
-                <i className="mp-lid left" aria-hidden="true" />
-                <i className="mp-lid right" aria-hidden="true" />
+                <i className="mp-chest" aria-hidden="true" />
+                <span className="mp-features" aria-hidden="true">
+                  <i className="mp-head" />
+                  <i className="mp-ear left" aria-hidden="true" />
+                  <i className="mp-ear right" aria-hidden="true" />
+                  <i className="mp-lid left" aria-hidden="true" />
+                  <i className="mp-lid right" aria-hidden="true" />
+                </span>
               </div>
             </div>
           </div>
-          {props.map((p) =>
-            categories.has(p.category) ? (
+          <button type="button" className="mp-greet" onClick={greet} aria-label="Fazer carinho no Husky" />
+          {objects.map((p) => {
+            const linked = productFor(p.image)
+            return linked || categories.has(p.category) ? (
               <button
                 type="button"
                 key={p.image}
                 className={'mp-prop ' + p.image}
-                aria-label={p.label}
+                aria-label={linked ? 'Ver ' + linked.nome : p.label}
                 onFocus={() => setReaction(p.image)}
                 onBlur={reset}
                 onPointerEnter={() => setReaction(p.image)}
                 onPointerLeave={() => setReaction(null)}
-                onClick={() => onShop('catalogo', p.category)}
+                onClick={() => (linked ? onProduct(linked) : onShop('catalogo', p.category))}
               >
-                <img src={art + p.image + '.webp'} alt="" width="160" height="160" />
+                <img src={linked?.imageUrl || art + p.image + '.webp'} alt="" width="160" height="160" />
               </button>
             ) : (
               <span
@@ -172,8 +206,8 @@ export function StoreHero({
               >
                 <img src={art + p.image + '.webp'} alt="" width="160" height="160" />
               </span>
-            ),
-          )}
+            )
+          })}
         </div>
         <div className="mp-slide-nav" aria-label="Escolher destaque">
           {slides.map((s, i) => (

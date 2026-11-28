@@ -82,8 +82,8 @@ export function CareDetails({
           <details className="mp-faq">
             <summary>Como escolho a modalidade de tosa?</summary>
             <p>
-              Informe a raça, a pelagem e o resultado desejado. A equipe confirma a modalidade, o valor e
-              a duração antes do atendimento.
+              Informe a raça, a pelagem e o resultado desejado. A equipe confirma a modalidade, o valor e a
+              duração antes do atendimento.
             </p>
           </details>
           <details className="mp-faq">
@@ -96,8 +96,8 @@ export function CareDetails({
           <details className="mp-faq">
             <summary>Como acompanho os banhos de um plano?</summary>
             <p>
-              Na sua conta, abra Meus Pets para consultar o plano, os atendimentos utilizados e o saldo
-              de sessões.
+              Na sua conta, abra Meus Pets para consultar o plano, os atendimentos utilizados e o saldo de
+              sessões.
             </p>
           </details>
         </div>
@@ -110,11 +110,7 @@ export function CareDetails({
             <p>Escolha pelo número de sessões, validade e valor.</p>
           </div>
           {plans && plans.length > 1 && (
-            <button
-              className="mp-text-link"
-              onClick={() => setCompare(!compare)}
-              aria-expanded={compare}
-            >
+            <button className="mp-text-link" onClick={() => setCompare(!compare)} aria-expanded={compare}>
               {compare ? 'Fechar comparação' : 'Comparar planos'}
               <ChevronRight />
             </button>
@@ -134,12 +130,7 @@ export function CareDetails({
         ) : (
           <>
             {compare && (
-              <div
-                className="mp-table-wrap"
-                tabIndex={0}
-                role="region"
-                aria-label="Comparação de planos"
-              >
+              <div className="mp-table-wrap" tabIndex={0} role="region" aria-label="Comparação de planos">
                 <table>
                   <caption>Comparação dos planos disponíveis</caption>
                   <thead>
@@ -158,9 +149,7 @@ export function CareDetails({
                         <td>{p.sessions}</td>
                         <td>{p.durationDays} dias</td>
                         <td>{money(p.priceCents / 100)}</td>
-                        <td>
-                          {p.sessions > 0 ? money(p.priceCents / 100 / p.sessions) : 'Sob consulta'}
-                        </td>
+                        <td>{p.sessions > 0 ? money(p.priceCents / 100 / p.sessions) : 'Sob consulta'}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -191,8 +180,8 @@ export function CareDetails({
               ))}
             </div>
             <p className="mp-note">
-              Escolha o pet na sua conta. A equipe analisa a solicitação e as opções de pagamento
-              aparecem no portal conforme a disponibilidade.
+              Escolha o pet na sua conta. A equipe analisa a solicitação e as opções de pagamento aparecem
+              no portal conforme a disponibilidade.
             </p>
           </>
         )}
@@ -246,8 +235,8 @@ export function Campaigns({
         <div className="mp-coupon" key={c.codigo}>
           <Ticket />
           <div>
-            <strong>{c.codigo}</strong> ·{' '}
-            {c.tipoDesconto === 'percentual' ? c.valor + '%' : money(c.valor)} de desconto
+            <strong>{c.codigo}</strong> · {c.tipoDesconto === 'percentual' ? c.valor + '%' : money(c.valor)}{' '}
+            de desconto
             {c.descricao && <p>{c.descricao}</p>}
             <small>
               {c.valorMinimo > 0 ? 'Pedido mínimo de ' + money(c.valorMinimo) + '. ' : ''}

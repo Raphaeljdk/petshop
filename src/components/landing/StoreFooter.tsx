@@ -51,9 +51,8 @@ export function StoreFooter({
         </div>
         <div>
           <p>
-            Aleksander e Karine construíram a Matilha Prado com as próprias mãos. O nome reúne o
-            sobrenome da família e a matilha que inspirou a loja, com os huskies Ragnar e Gyda e a pit
-            bull Kira.
+            Aleksander e Karine construíram a Matilha Prado com as próprias mãos. O nome reúne o sobrenome
+            da família e a matilha que inspirou a loja, com os huskies Ragnar e Gyda e a pit bull Kira.
           </p>
           <p>
             Desde 21 de outubro de 2024, a família recebe os pets de Santana para o banho, a tosa e os

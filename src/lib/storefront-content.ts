@@ -17,6 +17,8 @@ export type PublicCoupon = {
   fimEm: string | null
 }
 export type ShopInfo = {
+  featured?: string[]
+  mascotProducts?: Record<string, string>
   plans: CarePlan[] | null
   coupons: PublicCoupon[] | null
   services: Record<string, { min: number; max: number }> | null
