@@ -57,6 +57,7 @@ type ProductDetailsDialogProps = {
   onAddToCart?: (product: ProductPreview, quantity: number) => void
   onLoginToBuy?: (id?:string) => void
   buyLabel?:string
+  storefront?: boolean
   related?:ProductPreview[]
   onRelated?:(p:ProductPreview)=>void
   initialVariant?:string
@@ -70,7 +71,7 @@ export function ProductDetailsDialog({
   open,
   onOpenChange,
   onAddToCart,
-  onLoginToBuy, buyLabel, related, onRelated, initialVariant,
+  onLoginToBuy, buyLabel, related, onRelated, initialVariant, storefront = false,
 }: ProductDetailsDialogProps) {
   const [details, setDetails] = useState<ProductDetails | null>(null)
   const [loading, setLoading] = useState(false)
@@ -105,7 +106,8 @@ export function ProductDetailsDialog({
       imagens: target.imageUrl ? [target.imageUrl] : [],
     })
     // Busca as fotos, descrição e link do anúncio da variação escolhida.
-    void fetch('/api/public/produtos/' + encodeURIComponent(target.id), {
+    const url = '/api/public/produtos/' + encodeURIComponent(target.id) + (storefront ? '?vitrine=1' : '')
+    void fetch(url, {
       cache: 'no-store',
       signal: controller.signal,
     })
@@ -131,7 +133,7 @@ export function ProductDetailsDialog({
       active = false
       controller.abort()
     }
-  }, [open, product, selectedVariantId])
+  }, [open, product, selectedVariantId, storefront])
 
   const realVariants = product?.variantes?.length
     ? product.variantes

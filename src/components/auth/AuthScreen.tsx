@@ -373,6 +373,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
       <DraggableWhatsAppHelp publicStore />
       {product && (
         <ProductDetailsDialog
+          storefront
           initialVariant={initialVariant}
           product={product}
           open={!!product}
