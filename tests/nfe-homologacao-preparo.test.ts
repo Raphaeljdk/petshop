@@ -43,7 +43,7 @@ test('produto ou regras ausentes mantêm o emissor bloqueado',()=>{
  })
  assert.equal(r.produto,null)
  assert.equal(r.liberadoParaTransmitir,false)
- assert.ok(r.pendencias.some(x=>x.includes('Produto')))
+ assert.ok(r.pendencias.some(x=>x.includes('não encontrado no catálogo')))
  assert.ok(r.pendencias.some(x=>x.includes('contador')))
  assert.ok(r.pendencias.some(x=>x.includes('A1')))
 })
