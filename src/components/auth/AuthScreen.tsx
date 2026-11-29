@@ -13,7 +13,7 @@ import { PublicProducts, type ShopFilter } from '@/components/landing/PublicProd
 import { CategoryNav, BrandNav } from '@/components/landing/ShopNavigation'
 import { SpaBanner, StoreHero } from '@/components/landing/StoreHero'
 import { Campaigns, CareDetails, PlansRibbon } from '@/components/landing/StoreCare'
-import { StoreFooter, Wordmark } from '@/components/landing/StoreFooter'
+import { StoreFooter } from '@/components/landing/StoreFooter'
 import { useStoreEntrances } from '@/components/landing/StoreMotion'
 import { useStoreFeed } from '@/components/landing/useStoreFeed'
 import { available, catalogGroups, type Shelf, type ShopProduct } from '@/lib/storefront-catalog'
@@ -235,7 +235,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
       <header className="mp-header">
         <div className="mp-wrap">
           <a className="mp-home-link" href="#inicio" aria-label="Matilha Prado, início">
-            <Wordmark />
+            <img className="mp-official-logo" src="/images/vitrine/logo-oficial.webp" alt="Matilha Prado" width="150" height="196" />
           </a>
           <nav className="mp-nav" aria-label="Navegação principal">
             {nav.map(([name, id]) => (

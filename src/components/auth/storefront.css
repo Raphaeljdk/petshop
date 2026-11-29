@@ -64,6 +64,15 @@
   justify-content: space-between;
   gap: 18px;
 }
+.mp-official-logo {
+  display: block;
+  height: 64px;
+  width: auto;
+  border-radius: 7px;
+}
+@media (max-width: 767px) {
+  .mp-official-logo { height: 51px; }
+}
 .mp-home-link,
 .mp-wordmark {
   display: inline-flex;

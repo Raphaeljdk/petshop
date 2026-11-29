@@ -187,6 +187,9 @@ try {
     ),
   )
   assert.ok(images.every(Boolean))
+  const logo = page.locator('header .mp-home-link img[alt="Matilha Prado"]')
+  assert.ok(await logo.evaluate(async (img) => { await img.decode(); return img.naturalHeight >= 150 }))
+
   pass('imagens do Husky, banho e objetos carregadas')
   for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 })
