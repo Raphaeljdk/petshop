@@ -7,10 +7,6 @@ import {
   zettaProductStock,
 } from '@/lib/zetta-products'
 import { mercadoLivreAccessToken } from '@/lib/mercado-livre'
-import {
-  mercadoLivreCategoryNames,
-  mercadoLivreItemDetails,
-} from '@/lib/mercado-livre-items'
 import { legacyProductById } from '@/lib/product-compat'
 import { isServiceProduct, officialStockFromSources } from '@/lib/product-stock'
 import { getProductBrand, SEM_MARCA } from '@/lib/product-brands'
@@ -118,6 +114,7 @@ export async function GET(
       : {}
     if (local.mlItemId && !local.zettaProCod) {
       try {
+        const { mercadoLivreCategoryNames, mercadoLivreItemDetails } = await import('@/lib/mercado-livre-items')
         const { token } = await mercadoLivreAccessToken()
         const official = await mercadoLivreItemDetails(local.mlItemId, token)
         const categoryNames = await mercadoLivreCategoryNames(
