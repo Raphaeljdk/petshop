@@ -86,6 +86,10 @@ try {
       reads++
       if (mode === 'erro') return route.fulfill({ status: 503, json: { error: 'indisponível' } })
       if (mode === 'lento') await new Promise((r) => setTimeout(r, 850))
+      if (mode === 'marcas') {
+        const brands = ['Alecrim Pet', 'Arm & Hammer', 'Bonito pra Cachorro', 'Great Pet', 'Kong', 'Jambo Pet']
+        return route.fulfill({ json: brands.map((marca, i) => ({ ...products[0], id: 'marca-' + i, marca })) })
+      }
       return route.fulfill({ json: mode === 'vazio' ? products.filter((p) => !p.estoque) : products })
     }
     if (path === '/api/auth/me')
@@ -324,6 +328,7 @@ try {
   await page.goto(base + '/loja', { waitUntil: 'domcontentloaded' })
   await page.getByRole('heading', { name: /Cuidado completo/ }).waitFor()
   await page.locator('.mp-product').first().waitFor()
+  assert.equal(await page.locator('#categorias [aria-busy]').getAttribute('aria-busy'), 'false')
   pass('erro de API, nova tentativa, estoque zerado e catálogo lento')
   signed = true
   mode = 'normal'
@@ -366,6 +371,19 @@ try {
     .click()
   await page.waitForFunction(() => document.activeElement?.id === 'blog')
   pass('toque no Husky, pausa fora da tela, movimento reduzido e teclado')
+  mode = 'marcas'
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(base + '/loja')
+  const brands = page.locator('#marcas')
+  await brands.getByRole('button', { name: 'Great Pet', exact: true }).waitFor({ state: 'attached' })
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'Marcas em ' + width)
+  }
+  await brands.getByRole('button', { name: 'Próximas marcas' }).click()
+  await brands.getByRole('button', { name: 'Great Pet', exact: true }).click()
+  assert.equal(await count(), 1)
+  pass('logos do catálogo permanecem acessíveis e a rolagem fica dentro do carrossel')
   assert.deepEqual(errors, [])
   pass('sem exceções não tratadas no navegador')
   await ctx.close()

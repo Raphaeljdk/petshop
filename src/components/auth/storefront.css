@@ -623,11 +623,25 @@
   gap: 6px;
 }
 .mp-tile {
-  min-height: 124px;
+  min-height: 142px;
   font-size: clamp(14px, 1.4vw, 19px);
   font-weight: 780;
   line-height: 1.15;
   text-align: center;
+}
+.mp-tile-loading::before,
+.mp-tile-loading::after {
+  content: '';
+  background: #eee4d8;
+  border-radius: 8px;
+}
+.mp-tile-loading::before {
+  width: 42%;
+  height: 42px;
+}
+.mp-tile-loading::after {
+  width: 60%;
+  height: 12px;
 }
 .mp-tile:first-child {
   border: 1.5px solid #da791e;
@@ -1429,7 +1443,7 @@
     padding: 8px;
   }
   .mp-tile {
-    min-height: 101px;
+    min-height: 104px;
     font-size: 13px;
   }
   .mp-tile img {

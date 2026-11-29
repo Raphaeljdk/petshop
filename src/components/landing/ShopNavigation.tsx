@@ -26,19 +26,21 @@ function markFor(brand: string) {
 }
 export function CategoryNav({
   groups,
+  loading,
   offers,
   onSelect,
   onServices,
   onOffers,
 }: {
   groups: ShopGroup[]
+  loading: boolean
   offers: boolean
   onSelect: (id: string) => void
   onServices: () => void
   onOffers: () => void
 }) {
   const [all, setAll] = useState(false)
-  const top = all ? groups : groups.slice(0, 5)
+  const top = loading ? [] : all ? groups : groups.slice(0, 5)
   return (
     <section className="mp-section" id="categorias" aria-labelledby="category-title">
       <div className="mp-heading">
@@ -54,7 +56,11 @@ export function CategoryNav({
           </button>
         )}
       </div>
-      <div className="mp-tiles">
+      <div className="mp-tiles" aria-busy={loading}>
+        {loading &&
+          Array.from({ length: 6 }, (_, index) => (
+            <span key={index} className="mp-tile mp-tile-loading" aria-hidden="true" />
+          ))}
         {top.map((g) => (
           <button className="mp-tile" key={g.id} onClick={() => onSelect(g.id)}>
             {g.art ? (
@@ -77,13 +83,13 @@ export function CategoryNav({
             <span>{g.label}</span>
           </button>
         ))}
-        {offers && (
+        {!loading && offers && (
           <button className="mp-tile" onClick={onOffers}>
             <img src="/images/vitrine/ofertas.webp" alt="" width="90" height="70" loading="lazy" />
             <span>Ofertas especiais</span>
           </button>
         )}
-        {(all || top.length < 5 || !offers) && (
+        {!loading && (all || top.length < 5 || !offers) && (
           <button className="mp-tile" onClick={onServices}>
             <Scissors />
             <span>Banho e tosa</span>
@@ -150,7 +156,7 @@ export function BrandNav({
         )}
         <div className={all ? 'mp-brands expanded' : 'mp-brands carousel'} ref={track}>
           {list.map((b) => (
-            <button key={b} className="mp-brand" onClick={() => onSelect(b)}>
+            <button key={b} className="mp-brand" aria-label={b} onClick={() => onSelect(b)}>
               {markFor(b) ? (
                 <img
                   className="mp-brand-mark"
@@ -175,7 +181,7 @@ export function BrandNav({
               ) : (
                 <Package />
               )}
-              <strong className={markFor(b) ? 'sr-only' : undefined}>{b}</strong>
+              {!markFor(b) && <strong>{b}</strong>}
             </button>
           ))}
         </div>

@@ -291,6 +291,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
         <div className="mp-wrap mp-body">
           <CategoryNav
             groups={groups}
+            loading={catalog.status === 'loading'}
             offers={products.some(
               (p) => p.precoPromo != null && p.precoPromo > 0 && p.precoPromo < p.preco,
             )}
