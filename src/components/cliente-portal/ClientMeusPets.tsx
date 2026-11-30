@@ -431,6 +431,7 @@ export function ClientMeusPets() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
+                <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 font-medium" href={'/carteirinha/' + encodeURIComponent(p.id)}><FileText className="size-4" aria-hidden="true"/>Carteirinha digital</a>
                 {profiles && <PetProfileEditor petKey={p.id} name={p.nome} profile={profiles.find(row => row.petKey === p.id)} onSaved={carregar} />}
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                   {p.idade && (

@@ -1,5 +1,6 @@
 'use client'
 import { useState } from 'react'
+import { careFields, careDetails, type CareDetails } from '@/lib/pet-profile-fields'
 import { Camera, Heart } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -19,6 +20,7 @@ export type PetProfile = {
   photo: string | null
   size: 'pequeno' | 'medio' | 'grande' | 'gigante' | null
   birthday: string | null
+  details?: CareDetails | null
   notes: string | null
 }
 
@@ -98,6 +100,7 @@ export function PetProfileEditor({
                   size: profile.size,
                   birthday: profile.birthday,
                   notes: profile.notes,
+                  details: careDetails(profile.details),
                 }
               : {
                   petKey,
@@ -193,6 +196,11 @@ export function PetProfileEditor({
               setForm((f) => ({ ...f, birthday: e.target.value || null }))
             }
           />
+          {Object.entries(careFields).map(([k,label]) => <label key={k} className="grid gap-1 text-sm font-medium">{label}
+            <Textarea maxLength={500} value={form.details?.[k as keyof CareDetails] || ''} onChange={e => {
+              const value=e.target.value
+              setForm(f=>({...f,details:{...f.details,[k]:value}}))
+            }}/></label>)}
           <label htmlFor={`notes-${petKey}`} className="text-sm font-medium">
             Observações de cuidado
           </label>

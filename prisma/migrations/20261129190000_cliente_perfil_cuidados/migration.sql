@@ -1,0 +1,1 @@
+ALTER TABLE "CustomerPetProfile" ADD COLUMN IF NOT EXISTS "details" JSONB;
