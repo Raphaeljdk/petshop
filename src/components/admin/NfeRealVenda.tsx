@@ -40,11 +40,24 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
    await ler();onChange()
   }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
+ const [resultadoDiagnostico,setResultadoDiagnostico]=useState('')
+ async function diagnosticar(email=false){
+  if(email&&!confirm('Enviar uma mensagem de teste somente ao e-mail da sua conta administrativa?'))return
+  setOcupado(true);setErro('');setResultadoDiagnostico('')
+  try{
+   const res=await fetch('/api/admin/fiscal/diagnostico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(email?{acao:'teste_email',confirmacao:'ENVIAR TESTE AO MEU EMAIL'}:{acao:'diagnostico'})})
+   const j=await res.json()
+   if(!res.ok)throw Error(j.error||'Diagnóstico indisponível.')
+   setResultadoDiagnostico(email?'Resend aceitou o teste. Confira sua caixa de entrada.':'A1: '+(j.a1?.corresponde?'validado, vencimento '+j.a1.venceEm:'não validado')+' · SEFAZ homologação: '+(j.sefaz?.disponivel?'disponível (cStat '+j.sefaz.codigo+')':'indisponível')+' · Remetente: '+(j.emailConfigurado?'configurado':'não configurado'))
+  }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
+ }
  const r=dados?.reserva
  return <div className="w-full">
   <Button type="button" variant="outline" size="sm" aria-expanded={aberto} onClick={()=>void abrir()}>NF-e própria · série 2</Button>
   {aberto&&<section className="mt-2 space-y-2 rounded border p-3 text-sm">
    {erro&&<p role="alert">{erro}</p>}
+   <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void diagnosticar()}>Testar A1 e SEFAZ</Button><Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void diagnosticar(true)}>Testar Resend no meu e-mail</Button></div>
+   {resultadoDiagnostico&&<p role="status">{resultadoDiagnostico}</p>}
    {dados&&!dados.habilitado&&<p>Emissão real bloqueada. A liberação exige a conciliação da série e regras aprovadas para produção.</p>}
    {dados?.externa&&<div><p>NF-e externa autorizada · série 2 nº {dados.externa.numero}</p><div className="flex gap-3"><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=xml'}>Baixar XML</a><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=pdf'}>Baixar DANFE</a></div></div>}
    {dados&&!dados.externa&&!r&&['site','amazon'].includes(dados.canal)&&<label className="block">Importar XML autorizado do Sebrae<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label>}
