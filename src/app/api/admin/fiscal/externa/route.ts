@@ -3,10 +3,12 @@ import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { assertSameOrigin, authJson } from '@/lib/auth-http'
-import { lerNfeExterna, conferirVinculoExterno, conferirConsultaExterna } from '@/lib/nfe-externa-conciliacao'
+import { lerNfeExterna, conferirVinculoExterno, conferirConsultaExterna, documentoAmazonParaConciliacao } from '@/lib/nfe-externa-conciliacao'
 import { consultaReal, exigir, ErroFiscalReal } from '@/lib/nfe-real-protocolo'
 import { lerA1DeVariaveis } from '@/lib/sefaz-sp-nfe'
 import { enviarSoapProducao } from '@/lib/sefaz-sp-nfe-homologacao'
+import { numeroPedidoAmazon } from '@/lib/nfe-real-venda'
+import { pedidoAmazonFiscal } from '@/lib/amazon-sp-api'
 import { gerarDanfeAutorizado } from '@/lib/nfe-danfe'
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -30,10 +32,13 @@ export async function POST(req:NextRequest){
   const nota=lerNfeExterna(xml,cnpj)
   const include={itens:{include:{produto:true}},cliente:true,notaFiscal:true,reservaNfe:true} as const
   const pre=await db.venda.findUniqueOrThrow({where:{id:vendaId},include})
+  const pedido=pre.canal==='amazon'?numeroPedidoAmazon(pre.marketplaceOrderId):null
+  const documentoAmazon=pedido?documentoAmazonParaConciliacao(pedido,pre.total,await pedidoAmazonFiscal(pedido,true)):null
   function conferir(v:typeof pre){
+   exigir(v.canal===pre.canal&&v.marketplaceOrderId===pre.marketplaceOrderId,'Pedido alterado durante a conciliação.')
    exigir(['site','amazon'].includes(v.canal)&&v.status==='concluida','Venda fora do fluxo de conciliação.')
    exigir(!v.reservaNfe&&!v.siggmaGuid,'Venda já vinculada a outro fluxo fiscal.')
-   conferirVinculoExterno(nota,{total:v.total,documentos:[v.marketplaceBuyerDocument,v.cliente?.cpfCnpj],itens:v.itens.map(i=>({sku:i.produto.sku,quantidade:i.quantidade}))})
+   conferirVinculoExterno(nota,{total:v.total,documentos:[documentoAmazon,v.marketplaceBuyerDocument,v.cliente?.cpfCnpj],itens:v.itens.map(i=>({sku:i.produto.sku,quantidade:i.quantidade}))})
    const n=v.notaFiscal
    exigir(!n||n.emissor==='externo_sebrae'&&n.chaveAcesso===nota.chave&&n.protocolo===nota.protocolo&&n.status==='autorizada'||n.modelo==='55'&&n.status==='rascunho'&&!n.emissor&&!n.numero&&!n.chaveAcesso&&!n.protocolo&&!n.xmlAutorizado&&!n.emissorDocumentoId&&!n.emissaoSolicitadaEm,'Venda já possui documento ou emissão em andamento.')
   }
@@ -47,6 +52,10 @@ export async function POST(req:NextRequest){
    await tx.$queryRaw`SELECT id FROM "Venda" WHERE id=${vendaId} FOR UPDATE`
    const v=await tx.venda.findUniqueOrThrow({where:{id:vendaId},include})
    conferir(v)
+   if(pedido){
+    const duplicada=await tx.venda.findFirst({where:{id:{not:v.id},canal:'amazon',marketplaceOrderId:{in:[pedido,'amazon:'+pedido]}},select:{id:true}})
+    exigir(!duplicada,'O mesmo pedido consta em duas vendas; concilie antes de importar.')
+   }
    await tx.$queryRaw`SELECT serie FROM "NfeRealSequencia" WHERE cnpj=${cnpj} AND serie=2 AND ambiente=1 FOR UPDATE`
    const reserva=await tx.nfeRealReserva.findFirst({where:{cnpj,serie:2,ambiente:1,numero:nota.numero},select:{id:true}})
    exigir(!reserva,'Número já reservado pelo ERP; concilie manualmente.')
