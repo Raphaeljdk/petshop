@@ -62,6 +62,21 @@ export function conferirConsultaExterna(nota:ReturnType<typeof lerNfeExterna>,re
  exigir(resultado.status==='autorizada'&&resultado.protocolo===nota.protocolo,'Autorização atual não confirmada pela SEFAZ.')
  // A consulta do protocolo pode vir acompanhada de eventos. Não importar se houver
  // qualquer evento de cancelamento no retorno; exige conciliação administrativa.
- exigir(!/<(?:\w+:)?tpEvento>110111<\/(?:\w+:)?tpEvento>/.test(resposta),'Nota com evento de cancelamento; concilie manualmente.')
+ const eventos=new DOMParser({onError:()=>{throw Error('Retorno SEFAZ inválido.')}}).parseFromString(resposta,'application/xml')
+ exigir(!Array.from(eventos.getElementsByTagNameNS(NFE_NS,'tpEvento')).some(e=>e.textContent?.trim()==='110111'),'Nota com evento de cancelamento; concilie manualmente.')
  return resultado
+}
+
+/** Leitura de pedido já faturado: não aplica a regra NOT_FOUND/UNSHIPPED da emissão nova. */
+export function documentoAmazonParaConciliacao(id:string,total:number,dados:{marketplaceId:string;order?:{orderId?:string;salesChannel?:{marketplaceId?:string};proceeds?:{grandTotal?:{currencyCode?:string;amount?:string|number}};tax?:{taxRegistrations?:Array<{entityType?:string;taxRegistrationType?:string;taxRegistrationNumber?:string}>}}}){
+ const o=dados.order,m=o?.proceeds?.grandTotal
+ exigir(o?.orderId===id&&dados.marketplaceId==='A2Q3Y263D00KWC'&&o.salesChannel?.marketplaceId===dados.marketplaceId,'Pedido ou marketplace divergente.')
+ exigir(m?.currencyCode==='BRL'&&Math.round(Number(m.amount)*100)===Math.round(total*100),'Total Amazon divergente.')
+ const documentos=new Set((o.tax?.taxRegistrations??[]).filter(x=>x.entityType==='BUYER'&&['CPF','CNPJ'].includes(x.taxRegistrationType??'')).map(x=>{
+  const doc=(x.taxRegistrationNumber??'').replace(/\D/g,'')
+  exigir(doc.length===(x.taxRegistrationType==='CPF'?11:14),'Documento fiscal inválido na Amazon.')
+  return doc
+ }))
+ exigir(documentos.size===1,'Amazon não confirmou documento único do comprador.')
+ return [...documentos][0]
 }
