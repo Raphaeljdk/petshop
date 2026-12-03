@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bun build scripts/nfe-diagnostico-a1.ts --target=node --packages=external --outfile=.nfe-diagnostico.mjs && node .nfe-diagnostico.mjs && rm -f .nfe-diagnostico.mjs && bun run build",
+  "buildCommand": "bun build scripts/nfe-diagnostico-a1.ts --target=node --packages=external --outfile=.nfe-diagnostico.mjs && node .nfe-diagnostico.mjs && bun build scripts/nfe-conciliar-diagnostico.ts --target=node --packages=external --outfile=.nfe-conciliacao.mjs && node --conditions=react-server .nfe-conciliacao.mjs && rm -f .nfe-diagnostico.mjs .nfe-conciliacao.mjs && bun run build",
   "crons": [
     {
       "path": "/api/cron/cancelar-pendentes",
