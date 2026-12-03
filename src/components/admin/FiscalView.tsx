@@ -129,6 +129,7 @@ export function FiscalView() {
   const [data, setData] = useState<FiscalData | null>(null)
   const [config, setConfig] = useState<Config>(EMPTY)
   const [loading, setLoading] = useState(true)
+  const [sincronizando,setSincronizando]=useState(false)
   const [saving, setSaving] = useState(false)
   const [emitenteSalvo, setEmitenteSalvo] = useState(false)
   const [preparando, setPreparando] = useState<string | null>(null)
@@ -199,6 +200,16 @@ export function FiscalView() {
   const vendas = data?.vendas || []
   const podePreparar = filtroVenda === 'pendentes'
 
+  async function sincronizarPedidos(){
+    setSincronizando(true)
+    try{
+      const j=await jsonRes(await fetch('/api/admin/fiscal/sincronizar',{method:'POST',credentials:'same-origin'}))
+      if(j.busy)toast.info('Sincronização já em andamento. Atualize após a conclusão.')
+      else if(!j.ok)toast.warning('Sincronização parcial: '+(j.imported||0)+' pedido(s) importado(s). Confira as integrações.')
+      else toast.success((j.imported||0)+' pedido(s) importado(s).')
+      await carregar()
+    }catch(e){toast.error(e instanceof Error?e.message:'Falha na sincronização.')}finally{setSincronizando(false)}
+  }
   async function diagnosticarProducao(email=false){
     if(email&&!window.confirm('Enviar teste somente ao e-mail da sua conta administrativa?'))return
     setOcupadoDiagnostico(true);setDiagnosticoProducao('')
@@ -410,7 +421,7 @@ export function FiscalView() {
 
       {aba === 'notas' && (
         <Card><CardContent className="space-y-4 p-4 sm:p-6">
-          <div><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Todos os pedidos concluídos sem emissão registrada. Consulte o canal antes de emitir uma nota nova.</p></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Todos os pedidos concluídos sem emissão registrada. Consulte o canal antes de emitir uma nota nova.</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
           <div className="flex flex-wrap items-center gap-2" aria-label="Período das vendas">
             {([['hoje','Hoje'],['semana','Semana'],['mes','Mês'],['todas','Todos os períodos']] as const).map(([p,label])=>
               <Button key={p} size="sm" variant={periodoVenda===p?'default':'outline'} aria-pressed={periodoVenda===p} onClick={()=>{setPeriodoVenda(p);setPaginaVenda(1)}}>{label}</Button>)}
