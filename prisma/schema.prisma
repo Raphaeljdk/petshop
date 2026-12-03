@@ -1196,3 +1196,12 @@ model NfeRealInutilizacao {
   motivo String?
   updatedAt DateTime @default(now()) @updatedAt
 }
+
+model NfeRealBloqueioPedido {
+  canal String
+  pedido String
+  motivo String
+  ativo Boolean @default(true)
+  criadoEm DateTime @default(now())
+  @@id([canal,pedido])
+}
