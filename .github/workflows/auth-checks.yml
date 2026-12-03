@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'codex/auth-*']
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/landing-husky-premium', 'feat/area-cliente-premium', 'feat/clube-matilha-premium', 'feat/gestao-matilha-premium']
 
 permissions:
   contents: read
@@ -68,11 +68,15 @@ jobs:
         run: |
           node tests/auth-ui.mjs
           node tests/privacy-experience-ui.mjs
+          bun test tests/portal-premium.test.ts
+          node tests/portal-premium-ui.mjs
       - name: Store interface previews
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: authentication-previews
-          path: test-results/auth
+          path: |
+            test-results/auth
+            test-results/portal
           if-no-files-found: ignore
           retention-days: 7

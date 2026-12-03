@@ -1,4 +1,5 @@
 'use client'
+import './client-premium.css'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
@@ -112,6 +113,12 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
 
   const handleLogout = async () => {
     try {
+      try{
+        if('serviceWorker' in navigator){
+          const sub=await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription()
+          if(sub){try{await portalRequest('/api/cliente/push',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})})}finally{await sub.unsubscribe()}}
+        }
+      }catch{}
       await logout()
       try{sessionStorage.removeItem('matilha:carrinho:'+user.id)}catch{}
       toast.success('Sessão encerrada')
@@ -131,7 +138,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
       {/* Header */}
       <header className="app-header sticky top-0 z-40 border-b border-border">
         <div className="container max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2">
-          <Link href="/loja" aria-label="Visitar a vitrine pública"><Logo size="sm" /></Link>
+          <Link href="/loja" aria-label="Visitar a vitrine pública"><img src="/images/vitrine/logo-oficial.webp" alt="Matilha Prado" width={43} height={56} className="portal-logo"/></Link>
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span className="hidden sm:inline text-sm font-medium truncate">
               Olá, <strong className="text-primary">{nome.split(' ')[0]}</strong>

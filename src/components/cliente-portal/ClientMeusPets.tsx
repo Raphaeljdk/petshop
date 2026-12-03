@@ -322,6 +322,7 @@ export function ClientMeusPets() {
       raca: p.raca || '',
       idade: p.idade || '',
       peso: p.peso || '',
+      sexo: p.sexo || '',
     })
     setDialogOpen(true)
   }
@@ -338,6 +339,7 @@ export function ClientMeusPets() {
         raca: form.raca || null,
         idade: form.idade || null,
         peso: form.peso || null,
+        sexo: form.sexo || null,
       }
       const isEdit = !!editando
       const url = isEdit ? `/api/cliente/pets/${editando!.id}` : '/api/cliente/pets'
@@ -602,6 +604,12 @@ export function ClientMeusPets() {
               <Label htmlFor="raca">Raça</Label>
               <Input id="raca" placeholder="Ex: Husky Siberiano" value={form.raca || ''} onChange={(e) => setForm({ ...form, raca: e.target.value })} />
             </div>
+            <label className="grid gap-1 text-sm font-medium">Sexo
+              <select className="min-h-11 rounded-lg border bg-background px-3" value={form.sexo || ''} onChange={e=>setForm({...form,sexo:e.target.value})}>
+                <option value="">Não informado</option><option>Macho</option><option>Fêmea</option>
+                {form.sexo && !['Macho','Fêmea'].includes(form.sexo) && <option>{form.sexo}</option>}
+              </select>
+            </label>
             <div>
               <Label htmlFor="idade">Idade</Label>
               <Input id="idade" placeholder="2 anos" value={form.idade || ''} onChange={(e) => setForm({ ...form, idade: e.target.value })} />

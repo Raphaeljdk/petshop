@@ -17,7 +17,10 @@ const tag=(xml:string,name:string)=>{
  return found?.[1]?.trim()||null
 }
 export function nfeRealAutorizadaParaEmail(n:NfeParaEmail):boolean{
- if(n.modelo!=='55'||n.status!=='autorizada'||n.emissor!=='matilha_prado'||
+ return n.emissor==='matilha_prado' && authorizedInvoiceXml(n)
+}
+export function authorizedInvoiceXml(n:NfeParaEmail):boolean{
+ if(n.modelo!=='55'||n.status!=='autorizada'||
    !/^\d{44}$/.test(n.chaveAcesso||'')||!/^\d{15}$/.test(n.protocolo||'')||
    !n.xmlAutorizado||n.xmlAutorizado.length>500_000) return false
  const xml=n.xmlAutorizado

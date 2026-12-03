@@ -47,6 +47,7 @@ export interface Pet {
   raca: string | null
   idade: string | null
   peso: string | null
+  sexo?: string | null
   fotoUrl: string | null
   observacoes: string | null
   clienteId: string
@@ -177,6 +178,7 @@ export interface Venda {
   siggmaImportStatus?: string | null
   siggmaImportedAt?: string | null
   siggmaImportError?: string | null
+  documentosFiscais?: { xml:boolean; danfe:boolean }
   statusFiscal?: string | null
   createdAt: string
   updatedAt: string

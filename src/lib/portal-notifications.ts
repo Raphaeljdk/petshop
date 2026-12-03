@@ -1,3 +1,4 @@
+import { pushConfig,sendPortalPush } from '@/lib/portal-push'
 import { db } from '@/lib/db'
 import { invitationMailConfig } from '@/lib/client-invitations'
 
@@ -32,6 +33,7 @@ export async function enqueueAppointmentReminders(now=new Date()){
     for(const [channel,enabled] of [
       ['app',preferences.remindersInApp],
       ['email',preferences.remindersEmail],
+      ['push',Boolean(pushConfig() && preferences.remindersInApp && await db.portalPushSubscription.findFirst({where:{clienteId:row.clienteId},select:{id:true}}))],
       ['whatsapp',preferences.remindersWhatsapp],
     ] as Array<[string,boolean]>){
       if(!enabled)continue
@@ -90,7 +92,7 @@ export async function dispatchPortalMessages(){
     },data:{status:'enviando',attempts:{increment:1}}})
     if(!claimed.count)continue
     const prefs=await db.portalClientPreferences.findUnique({where:{clienteId:row.clienteId}})
-    const allowed=row.channel==='email' ? prefs?.remindersEmail :row.channel==='whatsapp'?prefs?.remindersWhatsapp:false
+    const allowed=row.channel==='email' ? prefs?.remindersEmail :row.channel==='whatsapp'?prefs?.remindersWhatsapp:row.channel==='push'?Boolean(pushConfig() && prefs?.remindersInApp):false
     if(!allowed){
       await db.portalMessageDelivery.update({where:{id:row.id},data:{status:'cancelado'}})
       continue
@@ -99,7 +101,7 @@ export async function dispatchPortalMessages(){
     try{
       const id=row.channel==='email'
         ?await sendEmail(client?.email?.trim()||'',row)
-        :await sendWhatsApp(client?.telefone||'',row)
+        :row.channel==='push'?await sendPortalPush(row.clienteId,row.id):await sendWhatsApp(client?.telefone||'',row)
       await db.portalMessageDelivery.update({where:{id:row.id},data:{
         status:'enviado',sentAt:now,providerId:id,
       }})

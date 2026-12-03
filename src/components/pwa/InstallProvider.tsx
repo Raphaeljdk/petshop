@@ -98,6 +98,10 @@ export function InstallProvider({ children }: { children: React.ReactNode }) {
   const [busy, setBusy] = useState(false)
   const deferredPrompt = useRef<InstallPromptEvent | null>(null)
   const shownThisVisit = useRef(false)
+  useEffect(()=>{
+    if(process.env.NODE_ENV==='production' && 'serviceWorker' in navigator && window.isSecureContext)
+      navigator.serviceWorker.register('/matilha-sw.js',{updateViaCache:'none'}).catch(()=>{})
+  },[])
   const returnFocusTo = useRef<HTMLElement | null>(null)
 
   useEffect(() => {

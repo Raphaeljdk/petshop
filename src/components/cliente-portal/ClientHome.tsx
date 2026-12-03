@@ -75,6 +75,7 @@ interface MeuPlanoInfo {
 }
 
 interface DashboardData {
+  avisos?: { id:string; text:string; sentAt:string|null }[]
   zettaLinked?: boolean
   cliente: { numeroCliente?: number | null; nome: string; telefone: string; email: string | null; cep?: string | null }
   stats: {
@@ -227,7 +228,7 @@ export function ClientHome({
             {primeiroPet ? `${nomesPets}${data.pets.length > 2 ? ' e toda a sua matilha' : ''}: cada cuidado faz parte de uma história. Acompanhe a de vocês por aqui.` : 'Um espaço para os pequenos cuidados e os grandes momentos com seu melhor amigo.'}
           </p>
           {data.pets.length > 0 && <div className="mt-4 flex flex-wrap gap-2" aria-label="Sua matilha">
-            {data.pets.slice(0, 3).map(pet => <button key={pet.id} type="button" onClick={onIrParaPets} aria-label={`Ver meus pets, incluindo ${pet.nome}`} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-sm hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><span aria-hidden="true">{ESPECIE_ICONE[pet.especie] || '🐾'}</span><span className="truncate">{pet.nome}</span></button>)}
+            {data.pets.slice(0, 3).map(pet => <button key={pet.id} type="button" onClick={onIrParaPets} aria-label={`Ver meus pets, incluindo ${pet.nome}`} className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-sm hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"><span aria-hidden="true">{pet.fotoUrl ? <img src={pet.fotoUrl} alt={'Foto de '+pet.nome} width={40} height={40} className="size-10 rounded-lg object-cover"/> : ESPECIE_ICONE[pet.especie] || '🐾'}</span><span className="truncate">{pet.nome}</span></button>)}
             {data.pets.length > 3 && <button type="button" onClick={onIrParaPets} className="min-h-11 rounded-full border border-white/20 px-3 text-sm hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white">Ver toda a matilha</button>}
           </div>}
 
@@ -254,6 +255,7 @@ export function ClientHome({
         </div>
       </div>
 
+      {!!data.avisos?.length && <section className="rounded-2xl border bg-card p-4" aria-label="Notificações"><h2 className="font-bold">Notificações</h2><ul className="mt-2 grid gap-2 text-sm">{data.avisos.map(a=><li key={a.id}>{a.text}</li>)}</ul></section>}
       <section aria-labelledby="proximo-cuidado" className="flex flex-col gap-4 rounded-2xl border border-primary/20 bg-primary/5 p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="flex min-w-0 flex-1 items-start gap-3">
           <div className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-card text-primary"><PawPrint className="size-5" aria-hidden="true" /></div>

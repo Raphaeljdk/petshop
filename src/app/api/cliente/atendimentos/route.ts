@@ -14,7 +14,8 @@ export async function GET(){
    id:true,petId:true,processoId:true,checkin:true,checkinStatus:true,
    checkinSubmittedAt:true,tutorAceiteAt:true,tutorAceiteNome:true,tutorAceiteVersao:true,
    checkout:true,checkoutFinalizadoAt:true,createdAt:true,
-   processo:{select:{servico:true,createdAt:true,pet:{select:{id:true,nome:true,raca:true}}}},
+   eventos:{where:{acao:{startsWith:'etapa_'}},select:{acao:true,createdAt:true},orderBy:{createdAt:'asc'}},
+   processo:{select:{servico:true,status:true,fimAtendimento:true,agendamento:{select:{createdAt:true}},createdAt:true,pet:{select:{id:true,nome:true,raca:true}}}},
   },
  })
  // Não expor rascunhos internos do check-out ao cliente.
