@@ -142,13 +142,14 @@ export function FiscalView() {
   const [emissorStatus,setEmissorStatus] = useState<EmissorStatus|null>(null)
   const [consultandoFba,setConsultandoFba] = useState(false)
   const [testandoProvedor,setTestandoProvedor] = useState(false)
+  const [diagnosticoProducao,setDiagnosticoProducao]=useState('')
+  const [ocupadoDiagnostico,setOcupadoDiagnostico]=useState(false)
   const [diagnosticoSefaz,setDiagnosticoSefaz] = useState<{mensagem:string;codigoTecnico:string|null;codigoSefaz:number|null;categoria:string;ok:boolean}|null>(null)
   const [conciliandoId,setConciliandoId] = useState<string|null>(null)
   const [chaveFiscal,setChaveFiscal] = useState('')
   const [confirmadoFiscal,setConfirmadoFiscal] = useState(false)
   const [salvandoChave,setSalvandoChave] = useState(false)
   const [copiandoResumo,setCopiandoResumo] = useState<string|null>(null)
-  const [gerandoPrevia,setGerandoPrevia] = useState<string|null>(null)
   const [periodoVenda,setPeriodoVenda] = useState<'hoje'|'semana'|'mes'|'todas'>('todas')
   const [buscaVenda, setBuscaVenda] = useState('')
   const [filtroVenda, setFiltroVenda] = useState('pendentes')
@@ -198,6 +199,14 @@ export function FiscalView() {
   const vendas = data?.vendas || []
   const podePreparar = filtroVenda === 'pendentes'
 
+  async function diagnosticarProducao(email=false){
+    if(email&&!window.confirm('Enviar teste somente ao e-mail da sua conta administrativa?'))return
+    setOcupadoDiagnostico(true);setDiagnosticoProducao('')
+    try{
+      const j=await jsonRes(await fetch('/api/admin/fiscal/diagnostico',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(email?{acao:'teste_email',confirmacao:'ENVIAR TESTE AO MEU EMAIL'}:{acao:'diagnostico'})}))
+      setDiagnosticoProducao(email?'Resend aceitou o teste. Confira sua caixa de entrada.':'A1: '+(j.a1?.corresponde?'validado · vence '+j.a1.venceEm:'não validado')+' · SEFAZ homologação: '+(j.sefaz?.disponivel?'disponível · cStat '+j.sefaz.codigo:'indisponível')+' · Remetente: '+(j.emailConfigurado?'configurado':'não configurado'))
+    }catch(e){setDiagnosticoProducao(e instanceof Error?e.message:'Diagnóstico indisponível.')}finally{setOcupadoDiagnostico(false)}
+  }
   async function salvarEmitente() {
     setSaving(true)
     try {
@@ -293,30 +302,6 @@ export function FiscalView() {
     finally{setTestandoProvedor(false)}
   }
 
-  async function baixarPreviaXml(vendaId:string){
-    setGerandoPrevia(vendaId)
-    try{
-      const response=await fetch('/api/admin/fiscal/previa-xml',{
-        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({vendaId}),
-      })
-      if(!response.ok){
-        const body=await response.json().catch(()=>({}))
-        throw new Error(body.error||'Não foi possível gerar a prévia XML.')
-      }
-      if(!response.headers.get('content-type')?.includes('application/xml')) throw new Error('Resposta inválida ao gerar prévia. Atualize a página e tente novamente.')
-      const url=URL.createObjectURL(await response.blob())
-      const link=document.createElement('a')
-      link.href=url
-      link.download='PREVIA-SEM-VALIDADE-FISCAL-'+vendaId.replace(/[^a-zA-Z0-9_-]/g,'')+'.xml'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(()=>URL.revokeObjectURL(url),1000)
-      toast.success('Prévia XML gerada para conferência. Consulte as pendências no arquivo; não tem validade fiscal.')
-    }catch(e){toast.error(e instanceof Error?e.message:'Falha ao gerar prévia XML.')}
-    finally{setGerandoPrevia(null)}
-  }
 
   async function copiarResumoFiscal(vendaId:string){
     setCopiandoResumo(vendaId)
@@ -537,6 +522,7 @@ export function FiscalView() {
       {aba === 'tecnico' && (
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">Área técnica separada da emissão em produção. Os documentos de homologação não têm valor fiscal.</p>
+          <Card><CardContent className="space-y-2 p-4"><p className="font-semibold">Diagnóstico de produção</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={ocupadoDiagnostico} onClick={()=>void diagnosticarProducao()}>Validar A1 e conexão</Button><Button size="sm" variant="outline" disabled={ocupadoDiagnostico} onClick={()=>void diagnosticarProducao(true)}>Testar e-mail fiscal</Button></div>{diagnosticoProducao&&<p role="status" className="break-words text-xs">{diagnosticoProducao}</p>}</CardContent></Card>
           <div className="space-y-3">
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
         <div className="flex items-start gap-2">
@@ -550,7 +536,7 @@ export function FiscalView() {
         <div className="min-w-0 w-full sm:flex-1 space-y-1">
           <p className="text-sm font-semibold">SEFAZ-SP · Emissor próprio de NF-e modelo 55</p>
           <p className="text-xs text-muted-foreground">
-            Certificado A1: {emissorStatus?.certificadoConfigurado?'configurado na Vercel (ainda não validado)':'pendente de configurar no servidor'}.
+            Certificado A1: {emissorStatus?.certificadoConfigurado?'configurado no servidor · consulte o diagnóstico':'pendente de configurar no servidor'}.
             {' '}Emitente SP: {emissorStatus?.emitenteSp?'sim':'verificar'}. Município IBGE: {emissorStatus?.municipioConfigurado?'salvo':'pendente'}.
           </p>
           <p className="text-xs text-muted-foreground">
