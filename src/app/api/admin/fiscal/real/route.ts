@@ -49,8 +49,8 @@ export async function GET(req:NextRequest){
   const vendaId=req.nextUrl.searchParams.get('vendaId'),arquivo=req.nextUrl.searchParams.get('arquivo')
   if(!id.safeParse(vendaId).success)return authJson({error:'Selecione a venda.'},400)
   const venda=await db.venda.findUnique({where:{id:vendaId!},select:{
-   canal:true,enderecoEntrega:true,cepEntrega:true,cliente:{select:{endereco:true,cep:true}},reservaNfe:{include:{cancelamento:true,inutilizacao:true}},
-   notaFiscal:{select:{emissor:true,status:true,xmlAutorizado:true,protocolo:true,numero:true,entregaEmail:{select:{status:true,sentAt:true}}}},
+   canal:true,marketplaceOrderId:true,enderecoEntrega:true,cepEntrega:true,cliente:{select:{endereco:true,cep:true}},reservaNfe:{include:{cancelamento:true,inutilizacao:true}},
+   notaFiscal:{select:{emissor:true,status:true,xmlAutorizado:true,protocolo:true,numero:true,chaveAcesso:true,emissorDocumentoId:true,emissaoSolicitadaEm:true,entregaEmail:{select:{status:true,sentAt:true}}}},
   }})
   if(!venda)return authJson({error:'Venda não encontrada.'},404)
   const r=venda.reservaNfe,n=venda.notaFiscal
@@ -67,7 +67,11 @@ export async function GET(req:NextRequest){
     'Content-Type':pdf?'application/pdf':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="'+(pdf?'DANFE':arquivo==='evento'?'Cancelamento':'NFe')+'-'+r.chave+'.'+(pdf?'pdf':'xml')+'"'}})
   }
   const situacao=await situacaoEmissao(await db.configuracaoFiscal.findUnique({where:{id:'matilha-prado'}}))
-  return authJson({emailManual:emailFiscalManualHabilitado(),email:n?.emissor==='matilha_prado'?n.entregaEmail:null,externa:n?.emissor==='externo_sebrae'&&n.status==='autorizada'?{numero:n.numero,status:n.status}:null,canal:venda.canal,habilitado:situacao.habilitada,transicao:inutilizacaoDisponivel(),inutilizacao:r?.inutilizacao?{status:r.inutilizacao.status,motivo:r.inutilizacao.motivo}:null,reserva:r?resumoReal(r):null,evento:r?.cancelamento?{status:r.cancelamento.status,motivo:r.cancelamento.motivo}:null,
+  const pedido=venda.marketplaceOrderId?.replace(/^amazon:/,'')
+  const bloqueio=pedido&&venda.canal==='amazon'?await db.nfeRealBloqueioPedido.findUnique({where:{canal_pedido:{canal:'amazon',pedido}},select:{ativo:true,motivo:true}}):null
+  const bloqueioExterno=bloqueio?.ativo&&n?.status!=='autorizada'?bloqueio.motivo:null
+  const novaEmissao=!n||n.status==='rascunho'&&!n.chaveAcesso&&!n.emissorDocumentoId&&!n.emissaoSolicitadaEm&&!n.numero&&!n.protocolo
+  return authJson({bloqueioExterno,novaEmissao,emailManual:emailFiscalManualHabilitado(),email:n?.emissor==='matilha_prado'?n.entregaEmail:null,externa:n?.emissor==='externo_sebrae'&&n.status==='autorizada'?{numero:n.numero,status:n.status}:null,canal:venda.canal,habilitado:situacao.habilitada,transicao:inutilizacaoDisponivel(),inutilizacao:r?.inutilizacao?{status:r.inutilizacao.status,motivo:r.inutilizacao.motivo}:null,reserva:r?resumoReal(r):null,evento:r?.cancelamento?{status:r.cancelamento.status,motivo:r.cancelamento.motivo}:null,
    endereco:venda.enderecoEntrega||venda.cliente?.endereco,cep:venda.cepEntrega||venda.cliente?.cep})
  }catch(e){return falha(e)}
 }

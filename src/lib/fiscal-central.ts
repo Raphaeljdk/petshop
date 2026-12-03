@@ -17,7 +17,7 @@ export type ChecklistItem = { id:string;ok:boolean;texto:string };
 export function isMercadoLivre(canal:string){return canal==='mercadolivre'||canal==='mercado_livre'}
 export function avaliarEmissaoFiscal(input:{
   venda:FiscalSale;empresa:FiscalCompany;meliHabilitado:boolean;
-  emissorUniversalConfigurado:boolean;emissorUniversalHomologado:boolean;
+  emissorUniversalConfigurado:boolean;emissorUniversalHomologado:boolean;emissorUniversalHabilitado?:boolean;
 }) {
   const {venda,empresa}=input;
   const ml=isMercadoLivre(venda.canal), presencial=venda.canal==='loja';
@@ -54,12 +54,12 @@ export function avaliarEmissaoFiscal(input:{
       'Certificado A1 e senha protegidos configurados no servidor (ainda exigem validação mTLS).');
     add('homologacao',input.emissorUniversalHomologado,
       'Geração de XML, assinatura, schema 2026 e transmissão fiscal homologados pela contabilidade.');
-    add('transmissao',false,
-      'Emissão direta SEFAZ ainda NÃO habilitada: é necessário XML NF-e atualizado, assinatura e conciliação. O teste de status não emite notas.');
+    add('transmissao',!presencial&&!!input.emissorUniversalHabilitado,
+      presencial?'Venda presencial: emissão NFC-e requer fluxo fiscal específico.':'Emissor próprio em produção: ainda exige conferência por pedido, aprovação por SKU, assinatura e validação antes de transmitir.');
   }
   const ready=checks.every(c=>c.ok);
   return {canal:venda.canal,modeloSugerido:presencial?'65':'55',tipo:presencial?'NFC-e':'NF-e',
     provedor:ml?'mercado_livre':'sefaz_sp',checks,prontoParaSolicitar:ready,
-    habilitadoParaEmissao:ml&&ready,simulado:true,transmitido:false,
-    aviso:'Simulação segura: não foi transmitida uma nota à SEFAZ e não foi criado protocolo, XML ou DANFE.'};
+    habilitadoParaEmissao:ready&&(ml||(!presencial&&!!input.emissorUniversalHabilitado)),simulado:true,transmitido:false,
+    aviso:'Conferência preliminar, sem transmissão à SEFAZ. A autorização depende da validação e envio da operação real.'};
 }

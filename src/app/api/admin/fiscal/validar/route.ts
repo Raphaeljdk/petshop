@@ -4,6 +4,7 @@ import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { assertSameOrigin } from '@/lib/auth-http'
 import { avaliarEmissaoFiscal } from '@/lib/fiscal-central'
+import { situacaoEmissao } from '@/lib/nfe-real-prontidao'
 
 export const runtime='nodejs'
 export const dynamic='force-dynamic'
@@ -28,10 +29,12 @@ export async function POST(req:NextRequest){
       db.configuracaoFiscal.findUnique({where:{id:'matilha-prado'}}),
     ])
     if(!venda)return NextResponse.json({error:'Pedido não encontrado.'},{status:404})
+    const situacao=await situacaoEmissao(empresa)
     return NextResponse.json(avaliarEmissaoFiscal({venda,empresa,
       meliHabilitado:process.env.MERCADO_LIVRE_NFE_EMISSAO_HABILITADA==='true',
       emissorUniversalConfigurado:!!(process.env.SEFAZ_NFE_A1_PFX_BASE64?.trim() && process.env.SEFAZ_NFE_A1_SENHA),
-      emissorUniversalHomologado:false,
+      emissorUniversalHomologado:situacao.homologacao,
+      emissorUniversalHabilitado:situacao.habilitada,
     }),{headers:{'Cache-Control':'no-store'}})
   }catch(error){
     console.error('Fiscal preflight:',error)

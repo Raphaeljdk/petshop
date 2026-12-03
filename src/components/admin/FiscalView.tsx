@@ -11,7 +11,6 @@ import { Badge } from '@/components/ui/badge'
 import { camposEditaveisEmitente } from '@/lib/fiscal-emitente'
 import {mapearConsultaSefaz} from '@/lib/fiscal-diagnostico-sefaz'
 import { NfeRealVenda } from '@/components/admin/NfeRealVenda'
-import { NfeXmlDraftForm } from '@/components/admin/NfeXmlDraftForm'
 import { ConsultaAutomaticaTributaria } from '@/components/admin/ConsultaAutomaticaTributaria'
 import { ImportarFiscalZetta } from '@/components/admin/ImportarFiscalZetta'
 import { ImportarXmlNotasCompra } from '@/components/admin/ImportarXmlNotasCompra'
@@ -61,7 +60,7 @@ type ProntidaoFiscal = {
 }
 type FiscalData = { config: Config | null; vendas: Sale[]; notas: Nota[]; totalVendas: number; pagina: number; porPagina: number;
   emissaoConfigurada: boolean; emissaoMercadoLivreHabilitada: boolean;
-  emissaoAviso: string; prontidaoNfeProducao: ProntidaoFiscal }
+  emissaoAviso: string; prontidaoNfeProducao: ProntidaoFiscal; pendenciasPorCanal: Array<{canal:string;total:number}>; autorizadasTotal:number }
 type Product = {
   id: string; nome: string; sku: string | null
   ncm: string | null; cest: string | null; cfop: string | null
@@ -96,7 +95,7 @@ const FILTROS_FISCAIS: {value: FiltroFiscal; label: string; contagem: keyof Indi
   {value:'sem_csosn',label:'Sem CSOSN',contagem:'csosn'},
   {value:'sem_pis_cofins',label:'Sem PIS/COFINS',contagem:'pisCofins'},
 ]
-type Aba = 'notas' | 'emitente' | 'produtos'
+type Aba = 'notas' | 'emitente' | 'produtos' | 'tecnico'
 type FiscalPreflight = {
   canal:string;modeloSugerido:string;tipo:string;provedor:string;
   prontoParaSolicitar:boolean;habilitadoParaEmissao:boolean;
@@ -130,6 +129,7 @@ export function FiscalView() {
   const [data, setData] = useState<FiscalData | null>(null)
   const [config, setConfig] = useState<Config>(EMPTY)
   const [loading, setLoading] = useState(true)
+  const [sincronizando,setSincronizando]=useState(false)
   const [saving, setSaving] = useState(false)
   const [emitenteSalvo, setEmitenteSalvo] = useState(false)
   const [preparando, setPreparando] = useState<string | null>(null)
@@ -143,14 +143,14 @@ export function FiscalView() {
   const [emissorStatus,setEmissorStatus] = useState<EmissorStatus|null>(null)
   const [consultandoFba,setConsultandoFba] = useState(false)
   const [testandoProvedor,setTestandoProvedor] = useState(false)
+  const [diagnosticoProducao,setDiagnosticoProducao]=useState('')
+  const [ocupadoDiagnostico,setOcupadoDiagnostico]=useState(false)
   const [diagnosticoSefaz,setDiagnosticoSefaz] = useState<{mensagem:string;codigoTecnico:string|null;codigoSefaz:number|null;categoria:string;ok:boolean}|null>(null)
   const [conciliandoId,setConciliandoId] = useState<string|null>(null)
   const [chaveFiscal,setChaveFiscal] = useState('')
   const [confirmadoFiscal,setConfirmadoFiscal] = useState(false)
   const [salvandoChave,setSalvandoChave] = useState(false)
   const [copiandoResumo,setCopiandoResumo] = useState<string|null>(null)
-  const [gerandoPrevia,setGerandoPrevia] = useState<string|null>(null)
-  const [montandoNfe,setMontandoNfe] = useState<string|null>(null)
   const [periodoVenda,setPeriodoVenda] = useState<'hoje'|'semana'|'mes'|'todas'>('todas')
   const [buscaVenda, setBuscaVenda] = useState('')
   const [filtroVenda, setFiltroVenda] = useState('pendentes')
@@ -200,6 +200,24 @@ export function FiscalView() {
   const vendas = data?.vendas || []
   const podePreparar = filtroVenda === 'pendentes'
 
+  async function sincronizarPedidos(){
+    setSincronizando(true)
+    try{
+      const j=await jsonRes(await fetch('/api/admin/fiscal/sincronizar',{method:'POST',credentials:'same-origin'}))
+      if(j.busy)toast.info('Sincronização já em andamento. Atualize após a conclusão.')
+      else if(!j.ok)toast.warning('Sincronização parcial: '+(j.imported||0)+' pedido(s) importado(s). Confira as integrações.')
+      else toast.success((j.imported||0)+' pedido(s) importado(s).')
+      await carregar()
+    }catch(e){toast.error(e instanceof Error?e.message:'Falha na sincronização.')}finally{setSincronizando(false)}
+  }
+  async function diagnosticarProducao(email=false){
+    if(email&&!window.confirm('Enviar teste somente ao e-mail da sua conta administrativa?'))return
+    setOcupadoDiagnostico(true);setDiagnosticoProducao('')
+    try{
+      const j=await jsonRes(await fetch('/api/admin/fiscal/diagnostico',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(email?{acao:'teste_email',confirmacao:'ENVIAR TESTE AO MEU EMAIL'}:{acao:'diagnostico'})}))
+      setDiagnosticoProducao(email?'Resend aceitou o teste. Confira sua caixa de entrada.':'A1: '+(j.a1?.corresponde?'validado · vence '+j.a1.venceEm:'não validado')+' · SEFAZ homologação: '+(j.sefaz?.disponivel?'disponível · cStat '+j.sefaz.codigo:'indisponível')+' · Remetente: '+(j.emailConfigurado?'configurado':'não configurado'))
+    }catch(e){setDiagnosticoProducao(e instanceof Error?e.message:'Diagnóstico indisponível.')}finally{setOcupadoDiagnostico(false)}
+  }
   async function salvarEmitente() {
     setSaving(true)
     try {
@@ -268,7 +286,7 @@ export function FiscalView() {
         body:JSON.stringify({vendaId})
       })) as FiscalPreflight
       setPreflights(prev=>({...prev,[vendaId]:result}))
-      toast.success('Teste fiscal concluído sem emitir nota.')
+      toast.success('Conferência fiscal concluída sem emitir nota.')
     }catch(e){toast.error(e instanceof Error?e.message:'Falha na validação fiscal.')}
     finally{setTestando(null)}
   }
@@ -295,30 +313,6 @@ export function FiscalView() {
     finally{setTestandoProvedor(false)}
   }
 
-  async function baixarPreviaXml(vendaId:string){
-    setGerandoPrevia(vendaId)
-    try{
-      const response=await fetch('/api/admin/fiscal/previa-xml',{
-        method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({vendaId}),
-      })
-      if(!response.ok){
-        const body=await response.json().catch(()=>({}))
-        throw new Error(body.error||'Não foi possível gerar a prévia XML.')
-      }
-      if(!response.headers.get('content-type')?.includes('application/xml')) throw new Error('Resposta inválida ao gerar prévia. Atualize a página e tente novamente.')
-      const url=URL.createObjectURL(await response.blob())
-      const link=document.createElement('a')
-      link.href=url
-      link.download='PREVIA-SEM-VALIDADE-FISCAL-'+vendaId.replace(/[^a-zA-Z0-9_-]/g,'')+'.xml'
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(()=>URL.revokeObjectURL(url),1000)
-      toast.success('Prévia XML gerada para conferência. Consulte as pendências no arquivo; não tem validade fiscal.')
-    }catch(e){toast.error(e instanceof Error?e.message:'Falha ao gerar prévia XML.')}
-    finally{setGerandoPrevia(null)}
-  }
 
   async function copiarResumoFiscal(vendaId:string){
     setCopiandoResumo(vendaId)
@@ -384,8 +378,8 @@ export function FiscalView() {
   )
   const alterarProduto = (key: keyof Product, value: string) => setEditandoProduto((p) => p ? { ...p, [key]: value } : null)
 
-  const semNota = filtroVenda === 'pendentes' ? data?.totalVendas || 0 : 0
-  const rascunhos = data?.notas.filter((n) => n.status === 'rascunho').length || 0
+  const pendencias=data?.pendenciasPorCanal||[]
+  const totalCanal=(c:string)=>pendencias.filter(p=>c==='mercadolivre'?['mercadolivre','mercado_livre'].includes(p.canal):c==='sistema'? !['amazon','mercadolivre','mercado_livre'].includes(p.canal):p.canal===c).reduce((a,p)=>a+p.total,0)
 
   return (
     <div className="space-y-5 pb-12">
@@ -399,6 +393,148 @@ export function FiscalView() {
         </Button>
       </div>
 
+      <div className="rounded-xl border bg-card p-4 space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">Emissor NF-e · Produção · Série 2</p><Badge variant="outline" className={data?.emissaoConfigurada?'text-green-700 dark:text-green-400':'text-amber-700'}>{loading?'Verificando':data?.emissaoConfigurada?'Habilitado':'Verificar liberação'}</Badge></div>
+        <p className="text-xs text-muted-foreground">Site e Amazon: emissor próprio para operações elegíveis. Mercado Livre: Faturador da plataforma. Confira notas externas antes de emitir.</p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { label: 'Sistema / loja · a conferir', value: totalCanal('sistema'), icon: ClipboardList },
+          { label: 'Amazon · a conferir', value: totalCanal('amazon'), icon: FileText },
+          { label: 'Mercado Livre · a conferir', value: totalCanal('mercadolivre'), icon: FileText },
+          { label: 'Notas autorizadas no período', value: data?.autorizadasTotal || 0, icon: CheckCircle2 },
+        ].map((stat) => (
+          <Card key={stat.label}><CardContent className="p-4">
+            <stat.icon className="size-5 text-muted-foreground" />
+            <p className="mt-3 text-2xl font-bold">{loading ? '...' : stat.value}</p>
+            <p className="text-xs text-muted-foreground">{stat.label}</p>
+          </CardContent></Card>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap gap-2 border-b pb-3">
+        <Button size="sm" variant={aba === 'notas' ? 'default' : 'outline'} onClick={() => setAba('notas')}><FileText className="mr-1.5 size-4" /> Pedidos e notas</Button>
+        <Button size="sm" variant={aba === 'emitente' ? 'default' : 'outline'} onClick={() => setAba('emitente')}><Settings2 className="mr-1.5 size-4" /> Dados do emitente</Button>
+        <Button size="sm" variant={aba === 'produtos' ? 'default' : 'outline'} onClick={() => setAba('produtos')}><Package className="mr-1.5 size-4" /> Tributação dos produtos</Button>
+        <Button size="sm" variant={aba === 'tecnico' ? 'default' : 'outline'} onClick={() => setAba('tecnico')}><Settings2 className="mr-1.5 size-4" /> Diagnósticos</Button>
+      </div>
+
+      {aba === 'notas' && (
+        <Card><CardContent className="space-y-4 p-4 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Todos os pedidos concluídos sem emissão registrada. Consulte o canal antes de emitir uma nota nova.</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
+          <div className="flex flex-wrap items-center gap-2" aria-label="Período das vendas">
+            {([['hoje','Hoje'],['semana','Semana'],['mes','Mês'],['todas','Todos os períodos']] as const).map(([p,label])=>
+              <Button key={p} size="sm" variant={periodoVenda===p?'default':'outline'} aria-pressed={periodoVenda===p} onClick={()=>{setPeriodoVenda(p);setPaginaVenda(1)}}>{label}</Button>)}
+          </div>
+          <section className="rounded-xl border bg-card p-3 space-y-3">
+            <h3 className="font-semibold text-sm">Fila de emissão fiscal</h3>
+            <div className="flex flex-wrap gap-2">{[{id:'pendentes',nome:'Vendas a emitir'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}].map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
+            <p className="text-xs text-muted-foreground">{filtroVenda==='pendentes'?'Vendas de todos os canais, pagas e concluídas, sem emissão registrada. Marketplaces exigem conferência externa antes de emitir.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
+            <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, venda, pedido ou chave..." /></div>
+            <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
+            <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
+          </section>
+          {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p> : vendas.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma venda neste filtro. Selecione Todos os períodos e Todos os canais para consultar o histórico.</p> : (
+            <div className="divide-y rounded-xl border">
+              {vendas.map((v) => (
+                <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
+                  <div className="min-w-0 w-full sm:flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-medium text-sm">{v.cliente?.nome || v.marketplaceBuyerName || 'Consumidor não identificado'}</p>
+                      <Badge variant="secondary" className="text-[10px]">{v.canal.replaceAll('_', ' ')}</Badge>
+                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">NF-e: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">{dataCurta(v.createdAt)} · Pedido {v.marketplaceOrderId || v.id.slice(-8)} · {v.status}</p>
+                  </div>
+                  <p className="font-semibold text-sm">{moeda(v.total)}</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {podePreparar && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
+                      title="Verificar os requisitos fiscais antes da emissão">
+                      {testando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<FileText className="mr-1 size-4"/>}
+                      Validar para emitir
+                    </Button>}
+                    <Button size="sm" variant="outline" disabled={copiandoResumo===v.id}
+                      onClick={()=>void copiarResumoFiscal(v.id)}>
+                      {copiandoResumo===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<ClipboardList className="mr-1 size-4"/>}
+                      Copiar dados
+                    </Button>
+                    {(podePreparar||filtroVenda==='conciliacao')&&!v.notaFiscal?.chaveAcesso&&v.status==='concluida'&&(
+                      <Button size="sm" variant="outline" onClick={()=>{
+                        setConciliandoId(conciliandoId===v.id?null:v.id)
+                        setChaveFiscal('');setConfirmadoFiscal(false)
+                      }}>Registrar NF-e emitida</Button>
+                    )}
+                    {(v.canal==='mercadolivre'||v.canal==='mercado_livre')&&(<>
+                      <Button size="sm" variant="outline" disabled={consultando===v.id} onClick={()=>void operacaoMeli(v,'consultar')}>
+                        {consultando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<Search className="mr-1 size-4"/>}Consultar NF-e
+                      </Button>
+                      {v.notaFiscal?.status==='autorizada'&&v.notaFiscal.chaveAcesso&&(<>
+                        <Button size="sm" variant="outline" onClick={()=>baixarMeli(v.id,'xml')}><Download className="mr-1 size-4"/>XML</Button>
+                        <Button size="sm" variant="outline" onClick={()=>baixarMeli(v.id,'danfe')}><Download className="mr-1 size-4"/>DANFE</Button>
+                      </>)}
+                    </>)}
+                  </div>
+                  {['site','amazon'].includes(v.canal)&&<NfeRealVenda vendaId={v.id} onChange={()=>void carregar()}/>}
+
+                  {conciliandoId===v.id&&(
+                    <div className="w-full space-y-3 rounded-xl border p-3">
+                      <p className="text-sm font-semibold">Registrar NF-e já emitida no Mercado Pago</p>
+                      <p className="text-xs text-muted-foreground">Use somente após conferir a autorização no emissor. Uma chave com dígito correto não prova autorização na SEFAZ. O registro ficará pendente de verificação e não transmite outra nota.</p>
+                      <Label htmlFor={'chave-fiscal-'+v.id}>Chave de acesso (44 dígitos)</Label>
+                      <Input id={'chave-fiscal-'+v.id} value={chaveFiscal} maxLength={55}
+                        placeholder="Chave da nota fiscal já emitida" onChange={e=>setChaveFiscal(e.target.value)}/>
+                      <label className="flex items-start gap-2 text-xs">
+                        <input type="checkbox" checked={confirmadoFiscal} onChange={e=>setConfirmadoFiscal(e.target.checked)} className="mt-0.5"/>
+                        Confirmei a emissão no Mercado Pago e conferi que não existe outra nota para esta venda.
+                      </label>
+                      <div className="flex flex-wrap gap-2">
+                        <Button size="sm" disabled={salvandoChave||!confirmadoFiscal||chaveFiscal.replace(/\s/g,'').length!==44}
+                          onClick={()=>void registrarNotaMercadoPago(v.id)}>
+                          {salvandoChave?<Loader2 className="mr-1 size-4 animate-spin"/>:<Save className="mr-1 size-4"/>}
+                          Registrar para conciliação
+                        </Button>
+                        <Button size="sm" variant="outline" onClick={()=>setConciliandoId(null)}>Cancelar</Button>
+                      </div>
+                    </div>
+                  )}
+                  {inspecionando===v.id&&preflights[v.id]&&(
+                    <div className="w-full rounded-xl border bg-muted/30 p-3 text-sm">
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold">Conferência fiscal · {preflights[v.id].tipo} (modelo {preflights[v.id].modeloSugerido})</p>
+                        <Badge variant={preflights[v.id].habilitadoParaEmissao?'default':'outline'}>
+                          {preflights[v.id].habilitadoParaEmissao?'Apto a solicitar emissão':'Pendências a resolver'}
+                        </Badge>
+                      </div>
+                      <div className="space-y-1">{preflights[v.id].checks.map(c=>
+                        <p key={c.id} className={c.ok?'text-green-700 dark:text-green-400':'text-amber-800 dark:text-amber-300'}>
+                          {c.ok?'✓':'•'} {c.texto}
+                        </p>)}
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">{preflights[v.id].aviso}</p>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {preflights[v.id].provedor==='mercado_livre'&&preflights[v.id].habilitadoParaEmissao&&(
+                          <Button size="sm" disabled={emitindo===v.id} onClick={()=>void operacaoMeli(v,'emitir')}>
+                            Confirmar emissão real no Mercado Livre
+                          </Button>
+                        )}
+                        <Button size="sm" variant="outline" onClick={()=>setInspecionando(null)}>Fechar</Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="text-xs text-muted-foreground"><a href="https://developers.mercadolivre.com.br/pt_br/convivencia-me1-me2/obtendo-nota-fiscal" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink className="size-3"/>Documentação oficial das notas Mercado Livre</a></div>
+          {!!data?.notas.length && <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">Histórico: {data.notas.length} registro(s). Se a nota já foi emitida pelo Mercado Pago, concilie-a antes de qualquer transmissão pelo ERP. XML e DANFE oficiais somente após autorização fiscal.</div>}
+        </CardContent></Card>
+      )}
+
+      {aba === 'tecnico' && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">Área técnica separada da emissão em produção. Os documentos de homologação não têm valor fiscal.</p>
+          <Card><CardContent className="space-y-2 p-4"><p className="font-semibold">Diagnóstico de produção</p><div className="flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={ocupadoDiagnostico} onClick={()=>void diagnosticarProducao()}>Validar A1 e conexão</Button><Button size="sm" variant="outline" disabled={ocupadoDiagnostico} onClick={()=>void diagnosticarProducao(true)}>Testar e-mail fiscal</Button></div>{diagnosticoProducao&&<p role="status" className="break-words text-xs">{diagnosticoProducao}</p>}</CardContent></Card>
+          <div className="space-y-3">
       <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-900 dark:bg-amber-950/20 dark:text-amber-200">
         <div className="flex items-start gap-2">
           <ShieldAlert className="mt-0.5 size-5 shrink-0"/>
@@ -408,10 +544,10 @@ export function FiscalView() {
         </div>
       </div>
       <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0 flex-1 space-y-1">
+        <div className="min-w-0 w-full sm:flex-1 space-y-1">
           <p className="text-sm font-semibold">SEFAZ-SP · Emissor próprio de NF-e modelo 55</p>
           <p className="text-xs text-muted-foreground">
-            Certificado A1: {emissorStatus?.certificadoConfigurado?'configurado na Vercel (ainda não validado)':'pendente de configurar no servidor'}.
+            Certificado A1: {emissorStatus?.certificadoConfigurado?'configurado no servidor · consulte o diagnóstico':'pendente de configurar no servidor'}.
             {' '}Emitente SP: {emissorStatus?.emitenteSp?'sim':'verificar'}. Município IBGE: {emissorStatus?.municipioConfigurado?'salvo':'pendente'}.
           </p>
           <p className="text-xs text-muted-foreground">
@@ -440,7 +576,7 @@ export function FiscalView() {
         </p>
       </div>}
       <Card><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 w-full sm:flex-1">
           <p className="text-sm font-semibold">Emissor Mercado Pago · fluxo manual sem outro provedor</p>
           <p className="mt-1 text-xs text-muted-foreground">O A1 já está configurado no Mercado Pago. Use o Sistema de Gestão para emitir notas de vendas ali registradas. Ainda não há API pública de emissão fiscal externa confirmada para pedidos do site/Amazon. O ERP registra a chave emitida para conciliação.</p>
           <p className="mt-1 text-xs text-muted-foreground">Confirme as condições comerciais do Sistema de Gestão na conta: ausência de cobrança por nota não garante isenção da mensalidade.</p>
@@ -455,46 +591,13 @@ export function FiscalView() {
           <p className="text-xs text-muted-foreground">{amazonStatus?.aviso||'Verificando as credenciais Amazon...'}</p>
         </div>
         <Button size="sm" variant="outline" disabled={consultandoFba||!amazonStatus?.apiConfigurada}
-          onClick={()=>{setAba('notas');void carregarFba()}}>
-          {consultandoFba?<Loader2 className="mr-2 size-4 animate-spin"/>:<Search className="mr-2 size-4"/>}Testar notas Amazon FBA
+          onClick={()=>{void carregarFba()}}>
+          {consultandoFba?<Loader2 className="mr-2 size-4 animate-spin"/>:<Search className="mr-2 size-4"/>}Consultar notas Amazon FBA
         </Button>
       </CardContent></Card>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {[
-          { label: 'Vendas na fila selecionada', value: data?.totalVendas ?? semNota, icon: ClipboardList },
-          { label: 'Rascunhos de NF-e', value: rascunhos, icon: FileText },
-          { label: 'NF-e autorizadas neste ERP', value: data?.notas.filter((n) => n.status === 'autorizada').length || 0, icon: CheckCircle2 },
-        ].map((stat) => (
-          <Card key={stat.label}><CardContent className="p-4">
-            <stat.icon className="size-5 text-muted-foreground" />
-            <p className="mt-3 text-2xl font-bold">{loading ? '...' : stat.value}</p>
-            <p className="text-xs text-muted-foreground">{stat.label}</p>
-          </CardContent></Card>
-        ))}
-      </div>
 
-      <div className="flex flex-wrap gap-2 border-b pb-3">
-        <Button size="sm" variant={aba === 'notas' ? 'default' : 'outline'} onClick={() => setAba('notas')}><FileText className="mr-1.5 size-4" /> Pedidos e notas</Button>
-        <Button size="sm" variant={aba === 'emitente' ? 'default' : 'outline'} onClick={() => setAba('emitente')}><Settings2 className="mr-1.5 size-4" /> Dados do emitente</Button>
-        <Button size="sm" variant={aba === 'produtos' ? 'default' : 'outline'} onClick={() => setAba('produtos')}><Package className="mr-1.5 size-4" /> Tributação dos produtos</Button>
-      </div>
-
-      {aba === 'notas' && (
-        <Card><CardContent className="space-y-4 p-4 sm:p-6">
-          <div className="rounded-xl border border-border bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
-            <strong className="text-foreground">Histórico dos emissores:</strong> segundo a administração da Matilha Prado,
-            o Zetta não chegou a emitir notas fiscais antes da migração. Os XMLs de NFC-e antigos
-            recebidos vieram do Pet Moura; as NF-e de marketplace possuem emissores próprios.
-            A NFS-e nº 2 de 26/10/2026 foi emitida como teste pela empresa do novo sistema.
-            Esses documentos não devem ser reemitidos ou misturados entre modelos e séries.
-            A emissão própria usa a série 2.
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h2 className="font-semibold">Pedidos e emissão centralizada</h2><p className="text-xs text-muted-foreground">Use o teste seguro para identificar pendências antes de emitir em qualquer canal.</p></div>
-            <Badge variant="outline">NF-e 55</Badge>
-          </div>
-          <PreparoHomologacaoNfe/>
-          <PrimeiraNfeHomologacao/>
+          <details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer font-medium">Homologação e histórico técnico</summary><div className="mt-4 space-y-4"><PreparoHomologacaoNfe/><PrimeiraNfeHomologacao/></div></details>
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/20 p-3">
             <div><p className="text-sm font-semibold">Notas existentes Amazon FBA</p>
               <p className="text-xs text-muted-foreground">Consulta somente leitura de notas FBA. Não cobre todos os pedidos Amazon.</p></div>
@@ -510,131 +613,8 @@ export function FiscalView() {
                 <Badge variant="outline">{n.status}</Badge>
               </div>)}
           </div>}
-          <div className="rounded-lg border p-3 text-xs text-muted-foreground">
-            <p className="font-semibold text-foreground">Como emitir as NF-e das vendas do site</p>
-            <p className="mt-1">1. Salve os dados do emitente em Dados do emitente. 2. Revise NCM, origem e tributação em Tributação dos produtos. 3. Verifique CPF/CNPJ, endereço e itens do pedido com Validar para emitir. 4. Configure o certificado A1 protegido na Vercel e teste a SEFAZ-SP em homologação. 5. Abra NF-e própria na venda concluída para conferir os dados, reservar e transmitir após a liberação fiscal.</p>
-            <p className="mt-1">Gerar XML de prévia baixa um documento interno de pendências. Montar NF-e 55 abre o novo formulário para gerar um rascunho com a estrutura nacional XML 4.00 apenas em homologação, restrito a algumas operações do Simples Nacional e sem validação XSD 010f ou reforma tributária completa. Nenhum dos dois arquivos é uma NF-e assinada ou autorizada. Evite duplicidades com notas já emitidas nos marketplaces ou Mercado Pago.</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2" aria-label="Período das vendas">
-            {([['hoje','Hoje'],['semana','Semana'],['mes','Mês'],['todas','Recentes']] as const).map(([p,label])=>
-              <Button key={p} size="sm" variant={periodoVenda===p?'default':'outline'} aria-pressed={periodoVenda===p} onClick={()=>{setPeriodoVenda(p);setPaginaVenda(1)}}>{label}</Button>)}
-          </div>
-          <section className="rounded-xl border bg-card p-3 space-y-3">
-            <h3 className="font-semibold text-sm">Fila de emissão fiscal</h3>
-            <div className="flex flex-wrap gap-2">{[{id:'pendentes',nome:'Vendas a emitir'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}].map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setMontandoNfe(null);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
-            <p className="text-xs text-muted-foreground">{filtroVenda==='pendentes'?'Vendas concluídas com itens e sem emissão registrada. A validação fiscal ainda é necessária.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
-            <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, venda, pedido ou chave..." /></div>
-            <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
-            <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
-          </section>
-          {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p> : vendas.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma venda encontrada.</p> : (
-            <div className="divide-y rounded-xl border">
-              {vendas.map((v) => (
-                <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 p-3 sm:p-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p className="truncate font-medium text-sm">{v.cliente?.nome || v.marketplaceBuyerName || 'Consumidor não identificado'}</p>
-                      <Badge variant="secondary" className="text-[10px]">{v.canal.replaceAll('_', ' ')}</Badge>
-                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">NF-e: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
-                    </div>
-                    <p className="mt-1 text-xs text-muted-foreground">{dataCurta(v.createdAt)} · Pedido {v.marketplaceOrderId || v.id.slice(-8)} · {v.status}</p>
-                  </div>
-                  <p className="font-semibold text-sm">{moeda(v.total)}</p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {podePreparar && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
-                      title="Primeiro valida sem transmitir à SEFAZ">
-                      {testando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<FileText className="mr-1 size-4"/>}
-                      Validar para emitir
-                    </Button>}
-                    {podePreparar&&v.status==='concluida'&&['site','amazon','mercadolivre','mercado_livre'].includes(v.canal)&&(
-                      <Button size="sm" variant="outline" disabled={gerandoPrevia!==null}
-                        onClick={()=>void baixarPreviaXml(v.id)}
-                        title="Baixar XML de conferência interna com pendências; sem assinatura ou validade fiscal">
-                        {gerandoPrevia===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<Download className="mr-1 size-4"/>}
-                        Gerar XML de prévia
-                      </Button>
-                    )}
-                    {podePreparar&&v.status==='concluida'&&['site','amazon'].includes(v.canal)&&!v.notaFiscal?.chaveAcesso&&(
-                      <Button size="sm" variant="outline" onClick={()=>setMontandoNfe(montandoNfe===v.id?null:v.id)}
-                        aria-expanded={montandoNfe===v.id} title="Somente rascunho NF-e 55 em homologação. Não transmite à SEFAZ.">
-                        <FileText className="mr-1 size-4"/>Montar NF-e 55 (homologação)
-                      </Button>
-                    )}
-                    <Button size="sm" variant="outline" disabled={copiandoResumo===v.id}
-                      onClick={()=>void copiarResumoFiscal(v.id)}>
-                      {copiandoResumo===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<ClipboardList className="mr-1 size-4"/>}
-                      Copiar dados
-                    </Button>
-                    {(podePreparar||filtroVenda==='conciliacao')&&!v.notaFiscal?.chaveAcesso&&v.status==='concluida'&&(
-                      <Button size="sm" variant="outline" onClick={()=>{
-                        setConciliandoId(conciliandoId===v.id?null:v.id)
-                        setChaveFiscal('');setConfirmadoFiscal(false)
-                      }}>Registrar NF-e emitida</Button>
-                    )}
-                    {(v.canal==='mercadolivre'||v.canal==='mercado_livre')&&(<>
-                      <Button size="sm" variant="outline" disabled={consultando===v.id} onClick={()=>void operacaoMeli(v,'consultar')}>
-                        {consultando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<Search className="mr-1 size-4"/>}Consultar NF-e
-                      </Button>
-                      {v.notaFiscal?.status==='autorizada'&&v.notaFiscal.chaveAcesso&&(<>
-                        <Button size="sm" variant="outline" onClick={()=>baixarMeli(v.id,'xml')}><Download className="mr-1 size-4"/>XML</Button>
-                        <Button size="sm" variant="outline" onClick={()=>baixarMeli(v.id,'danfe')}><Download className="mr-1 size-4"/>DANFE</Button>
-                      </>)}
-                    </>)}
-                  </div>
-                  {['site','amazon'].includes(v.canal)&&<NfeRealVenda vendaId={v.id} onChange={()=>void carregar()}/>}
-                  {montandoNfe===v.id&&<NfeXmlDraftForm vendaId={v.id} onClose={()=>setMontandoNfe(null)}/>}
-                  {conciliandoId===v.id&&(
-                    <div className="w-full space-y-3 rounded-xl border p-3">
-                      <p className="text-sm font-semibold">Registrar NF-e já emitida no Mercado Pago</p>
-                      <p className="text-xs text-muted-foreground">Use somente após conferir a autorização no emissor. Uma chave com dígito correto não prova autorização na SEFAZ. O registro ficará pendente de verificação e não transmite outra nota.</p>
-                      <Label htmlFor={'chave-fiscal-'+v.id}>Chave de acesso (44 dígitos)</Label>
-                      <Input id={'chave-fiscal-'+v.id} value={chaveFiscal} maxLength={55}
-                        placeholder="Chave da nota fiscal já emitida" onChange={e=>setChaveFiscal(e.target.value)}/>
-                      <label className="flex items-start gap-2 text-xs">
-                        <input type="checkbox" checked={confirmadoFiscal} onChange={e=>setConfirmadoFiscal(e.target.checked)} className="mt-0.5"/>
-                        Confirmei a emissão no Mercado Pago e conferi que não existe outra nota para esta venda.
-                      </label>
-                      <div className="flex flex-wrap gap-2">
-                        <Button size="sm" disabled={salvandoChave||!confirmadoFiscal||chaveFiscal.replace(/\s/g,'').length!==44}
-                          onClick={()=>void registrarNotaMercadoPago(v.id)}>
-                          {salvandoChave?<Loader2 className="mr-1 size-4 animate-spin"/>:<Save className="mr-1 size-4"/>}
-                          Registrar para conciliação
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={()=>setConciliandoId(null)}>Cancelar</Button>
-                      </div>
-                    </div>
-                  )}
-                  {inspecionando===v.id&&preflights[v.id]&&(
-                    <div className="w-full rounded-xl border bg-muted/30 p-3 text-sm">
-                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold">Resultado do teste · {preflights[v.id].tipo} (modelo {preflights[v.id].modeloSugerido})</p>
-                        <Badge variant={preflights[v.id].habilitadoParaEmissao?'default':'outline'}>
-                          {preflights[v.id].habilitadoParaEmissao?'Apto a solicitar emissão':'Pendências a resolver'}
-                        </Badge>
-                      </div>
-                      <div className="space-y-1">{preflights[v.id].checks.map(c=>
-                        <p key={c.id} className={c.ok?'text-green-700 dark:text-green-400':'text-amber-800 dark:text-amber-300'}>
-                          {c.ok?'✓':'•'} {c.texto}
-                        </p>)}
-                      </div>
-                      <p className="mt-2 text-xs text-muted-foreground">{preflights[v.id].aviso}</p>
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {preflights[v.id].provedor==='mercado_livre'&&preflights[v.id].habilitadoParaEmissao&&(
-                          <Button size="sm" disabled={emitindo===v.id} onClick={()=>void operacaoMeli(v,'emitir')}>
-                            Confirmar emissão real no Mercado Livre
-                          </Button>
-                        )}
-                        <Button size="sm" variant="outline" onClick={()=>setInspecionando(null)}>Fechar</Button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-          <div className="text-xs text-muted-foreground"><a href="https://developers.mercadolivre.com.br/pt_br/convivencia-me1-me2/obtendo-nota-fiscal" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 underline"><ExternalLink className="size-3"/>Documentação oficial das notas Mercado Livre</a></div>
-          {!!data?.notas.length && <div className="rounded-lg bg-muted/50 p-3 text-xs text-muted-foreground">Histórico: {data.notas.length} registro(s). Se a nota já foi emitida pelo Mercado Pago, concilie-a antes de qualquer transmissão pelo ERP. XML e DANFE oficiais somente após autorização fiscal.</div>}
-        </CardContent></Card>
+
+        </div>
       )}
 
       {aba === 'emitente' && (
@@ -702,7 +682,7 @@ export function FiscalView() {
             {campo('serieNfe', 'Série de NF-e', '1')}
             <div className="space-y-1.5"><Label htmlFor="ambiente-fiscal">Ambiente</Label>
               <select id="ambiente-fiscal" className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={config.ambiente} onChange={(e) => alterar('ambiente', e.target.value)}>
-                <option value="homologacao">Homologação (testes)</option><option value="producao">Produção (aguarda liberação)</option>
+                <option value="homologacao">Homologação (testes)</option><option value="producao">Produção</option>
               </select>
             </div>
           </div>

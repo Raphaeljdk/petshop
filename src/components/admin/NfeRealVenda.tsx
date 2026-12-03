@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 
 type Operacao={status:string;numero:number;chave:string;codigo:number|null;motivo:string|null;podeReenviar:boolean}
-type Dados={emailManual:boolean;email:{status:string;sentAt:string|null}|null;externa:{numero:number;status:string}|null;canal:string;habilitado:boolean;transicao:boolean;inutilizacao:{status:string;motivo:string|null}|null;reserva:Operacao|null;evento:{status:string;motivo:string|null}|null;endereco:string|null;cep:string|null}
+type Dados={novaEmissao:boolean;bloqueioExterno?:string|null;emailManual:boolean;email:{status:string;sentAt:string|null}|null;externa:{numero:number;status:string}|null;canal:string;habilitado:boolean;transicao:boolean;inutilizacao:{status:string;motivo:string|null}|null;reserva:Operacao|null;evento:{status:string;motivo:string|null}|null;endereco:string|null;cep:string|null}
 export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>void}){
  const [aberto,setAberto]=useState(false),[dados,setDados]=useState<Dados|null>(null),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState('')
  const [pag,setPag]=useState(''),[integra,setIntegra]=useState('')
@@ -40,32 +40,21 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
    await ler();onChange()
   }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
- const [resultadoDiagnostico,setResultadoDiagnostico]=useState('')
- async function diagnosticar(email=false){
-  if(email&&!confirm('Enviar uma mensagem de teste somente ao e-mail da sua conta administrativa?'))return
-  setOcupado(true);setErro('');setResultadoDiagnostico('')
-  try{
-   const res=await fetch('/api/admin/fiscal/diagnostico',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(email?{acao:'teste_email',confirmacao:'ENVIAR TESTE AO MEU EMAIL'}:{acao:'diagnostico'})})
-   const j=await res.json()
-   if(!res.ok)throw Error(j.error||'Diagnóstico indisponível.')
-   setResultadoDiagnostico(email?'Resend aceitou o teste. Confira sua caixa de entrada.':'A1: '+(j.a1?.corresponde?'validado, vencimento '+j.a1.venceEm:'não validado')+' · SEFAZ homologação: '+(j.sefaz?.disponivel?'disponível (cStat '+j.sefaz.codigo+')':'indisponível')+' · Remetente: '+(j.emailConfigurado?'configurado':'não configurado'))
-  }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
- }
  const r=dados?.reserva
  return <div className="w-full">
   <Button type="button" variant="outline" size="sm" aria-expanded={aberto} onClick={()=>void abrir()}>NF-e própria · série 2</Button>
   {aberto&&<section className="mt-2 space-y-2 rounded border p-3 text-sm">
    {erro&&<p role="alert">{erro}</p>}
-   <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void diagnosticar()}>Testar A1 e SEFAZ</Button><Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void diagnosticar(true)}>Testar Resend no meu e-mail</Button></div>
-   {resultadoDiagnostico&&<p role="status">{resultadoDiagnostico}</p>}
+   {dados?.bloqueioExterno&&<p role="status" className="rounded-md border border-amber-300 p-2 text-amber-800 dark:text-amber-300">{dados.bloqueioExterno} Importe o XML original após conferir o comprador.</p>}
+   {dados&&!dados.novaEmissao&&!dados.externa&&!r&&<p>Documento fiscal já registrado. Consulte ou concilie a nota existente antes de emitir.</p>}
    {dados&&!dados.habilitado&&<p>Emissão real bloqueada. A liberação exige a conciliação da série e regras aprovadas para produção.</p>}
    {dados?.externa&&<div><p>NF-e externa autorizada · série 2 nº {dados.externa.numero}</p><div className="flex gap-3"><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=xml'}>Baixar XML</a><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=pdf'}>Baixar DANFE</a></div></div>}
    {dados&&!dados.externa&&!r&&['site','amazon'].includes(dados.canal)&&<label className="block">Importar XML autorizado do Sebrae<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label>}
-   {dados?.canal==='amazon'&&!dados.externa&&!r&&<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void agir('conferir_amazon')}>Conferir pedido na Amazon</Button>}
+   {dados?.canal==='amazon'&&dados.novaEmissao&&!dados.externa&&!r&&!dados.bloqueioExterno&&<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void agir('conferir_amazon')}>Conferir pedido na Amazon</Button>}
    {pedidoConferido&&<p role="status">Pedido {pedidoConferido} conferido. A Amazon indica envio pelo vendedor, aguardando expedição e sem NF-e carregada. Os dados do comprador estão disponíveis para a nota.</p>}
    {r&&<p>Série 2 nº {r.numero} · {r.status} {r.codigo&&' · cStat '+r.codigo} {r.motivo&&' · '+r.motivo}</p>}
    {dados?.evento&&<p>Cancelamento {dados.evento.status} · {dados.evento.motivo}</p>}
-   {dados?.habilitado&&!dados.externa&&(!r||r.status==='rejeitada'||r.status==='preparada')&&<form className="space-y-2" onSubmit={e=>{
+   {dados?.habilitado&&!dados.externa&&!dados.bloqueioExterno&&(dados.novaEmissao||!!r)&&(dados.canal!=='amazon'||!!pedidoConferido||!!r)&&(!r||r.status==='rejeitada'||r.status==='preparada')&&<form className="space-y-2" onSubmit={e=>{
     e.preventDefault()
     const form=new FormData(e.currentTarget),get=(k:string)=>String(form.get(k)||'').trim()
     void agir(r?'corrigir':'preparar',{dados:{endereco:{logradouro:get('logradouro'),numero:get('numero'),complemento:get('complemento'),bairro:get('bairro'),municipio:get('municipio'),codigoMunicipio:get('codigoMunicipio'),cep:get('cep'),uf:get('uf')},
