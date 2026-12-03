@@ -1,6 +1,7 @@
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import sharp from 'sharp'
-import { cardQr, type PetCard } from './pet-card'
+import type { PetCard } from './pet-card'
+import { cardQr } from './pet-card-format'
 
 export async function renderCardPdf(card: PetCard) {
   const doc = await PDFDocument.create()

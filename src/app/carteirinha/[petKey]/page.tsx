@@ -1,7 +1,8 @@
 import Link from 'next/link'
 import { notFound,redirect } from 'next/navigation'
 import { AuthError } from '@/lib/auth-http'
-import { readPetCard, cardQr } from '@/lib/pet-card'
+import { cardQr } from '@/lib/pet-card-format'
+import { readPetCard } from '@/lib/pet-card'
 export const dynamic='force-dynamic'
 export const metadata={title:'Carteirinha digital | Matilha Prado',robots:{index:false,follow:false},referrer:'no-referrer' as const}
 export default async function Carteirinha({params}:{params:Promise<{petKey:string}>}){

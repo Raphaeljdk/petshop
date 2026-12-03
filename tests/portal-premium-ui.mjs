@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
-import { spawn } from 'node:child_process'
+import { spawn,execFileSync } from 'node:child_process'
+import https from 'node:https'
+import http from 'node:http'
+import { tmpdir } from 'node:os'
+import { readFileSync,mkdtempSync,rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { mkdir } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
@@ -12,15 +16,26 @@ if(!/^postgresql:\/\/(?:[^@/]+@)?(?:localhost|127\.0\.0\.1)(?::\d+)?\/matilha_au
 const db=new PrismaClient(), engine=process.env.PORTAL_BROWSER || 'chromium'
 const driver=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href)
 const browser=await driver[engine].launch({...process.env.PORTAL_CHANNEL?{channel:process.env.PORTAL_CHANNEL}:{},...process.env.PLAYWRIGHT_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{},args:JSON.parse(process.env.PLAYWRIGHT_LAUNCH_ARGS||'[]')})
-const base='http://localhost:3158',server=spawn(process.execPath,[resolve('.next/standalone/server.js')],{env:{...process.env,PORT:'3158',HOSTNAME:'127.0.0.1',NODE_ENV:'production'},stdio:'ignore'})
+// O teste reproduz o transporte HTTPS exigido pelo cookie Secure em todos os navegadores.
+const backend='http://127.0.0.1:3158',base='https://localhost:3159'
+const certDir=mkdtempSync(resolve(tmpdir(),'matilha-test-tls-'))
+execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost,IP:127.0.0.1','-keyout',certDir+'/key','-out',certDir+'/cert'],{stdio:'ignore'})
+const proxy=https.createServer({key:readFileSync(certDir+'/key'),cert:readFileSync(certDir+'/cert')},(req,res)=>{
+  const upstream=http.request(backend+req.url,{method:req.method,headers:{...req.headers,'x-forwarded-proto':'https'}},response=>{
+    res.writeHead(response.statusCode,response.headers);response.pipe(res)
+  })
+  upstream.on('error',()=>{res.writeHead(502);res.end()});req.pipe(upstream)
+})
+await new Promise(resolve=>proxy.listen(3159,'localhost',resolve))
+const server=spawn(process.execPath,[resolve('.next/standalone/server.js')],{env:{...process.env,PORT:'3158',HOSTNAME:'127.0.0.1',NODE_ENV:'production'},stdio:'ignore'})
 const clients=[], suffix=randomBytes(10).toString('hex'), password=randomBytes(24).toString('base64url')
 try{
-  for(let i=0;i<140;i++){try{if((await fetch(base+'/api/auth/me')).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
+  for(let i=0;i<140;i++){try{if((await fetch(backend+'/api/auth/me')).ok)break}catch{}await new Promise(r=>setTimeout(r,200))}
   for(const n of [1,2]){
     const email='portal-'+suffix+n+'@example.test'
     clients.push(await db.cliente.create({data:{nome:'Tutor de teste '+n,email,telefone:'11900000000',user:{create:{nome:'Tutor de teste',email,senha:await bcrypt.hash(password,4),role:'CLIENTE'}},pets:{create:{nome:'Pet de teste '+n,especie:'Cão',raca:'Husky Siberiano'}}},include:{pets:true}}))
   }
-  const ctx=await browser.newContext(),page=await ctx.newPage(),[key,other]=clients.map(c=>c.pets[0].id), file=base+'/api/cliente/carteirinhas/'
+  const ctx=await browser.newContext({ignoreHTTPSErrors:true}),page=await ctx.newPage(),[key,other]=clients.map(c=>c.pets[0].id), file=base+'/api/cliente/carteirinhas/'
   assert.equal((await ctx.request.get(file+key)).status(),401)
   await page.goto(base+'/carteirinha/'+key);await page.waitForURL('**/login?*')
   assert.equal((await ctx.request.post(base+'/api/auth/login',{data:{role:'CLIENTE',identificador:clients[0].email,senha:password}})).status(),200)
@@ -46,4 +61,4 @@ try{
     assert.deepEqual(await page.evaluate(async()=>{const c=await caches.open('matilha-offline-v1');return(await c.keys()).map(r=>new URL(r.url).pathname)}),['/sem-conexao.html'])
   }
   console.log('PASS '+engine+' · dois tutores, PDF, perfil, oito resoluções'+(engine==='chromium'?', cache offline':''))
-}finally{await browser.close();server.kill();for(const c of clients){await db.user.deleteMany({where:{clienteId:c.id}});await db.cliente.delete({where:{id:c.id}})}await db.$disconnect()}
+}finally{await browser.close();server.kill();proxy.closeAllConnections();proxy.close();rmSync(certDir,{recursive:true,force:true});for(const c of clients){await db.user.deleteMany({where:{clienteId:c.id}});await db.cliente.delete({where:{id:c.id}})}await db.$disconnect()}

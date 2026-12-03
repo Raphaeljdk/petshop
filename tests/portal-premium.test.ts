@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { PDFDocument } from 'pdf-lib'
-import { cardDate,cardPath,cardQr } from '../src/lib/pet-card'
+import { cardDate,cardPath,cardQr } from '../src/lib/pet-card-format'
 import { renderCardPdf } from '../src/lib/pet-card-pdf'
 import { careDetails } from '../src/lib/pet-profile-fields'
 import { allowedPushEndpoint } from '../src/lib/portal-push'

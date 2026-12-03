@@ -13,14 +13,14 @@ export async function portalCliente(): Promise<{ user: UsuarioLogado; clienteId:
 
 export async function ownsPet(user: UsuarioLogado, petKey: string): Promise<boolean> {
   if (!user.clienteId || !petKey || petKey.length > 100) return false
-  const local = await db.pet.findFirst({
-    where: { id: petKey, clienteId: user.clienteId, ativo: true },
-    select: { id: true },
-  })
-  if (local) return true
-  if (!user.siggmaCliCod || !/^zetta:[0-9]+$/.test(petKey)) return false
-  const linked = await getZettaAnimalsByClient(user.siggmaCliCod)
-  return linked.some((p) => 'zetta:' + p.id === petKey)
+  if (/^zetta:[0-9]+$/.test(petKey)) {
+    if (!user.siggmaCliCod) return false
+    const linked = await getZettaAnimalsByClient(user.siggmaCliCod)
+    return linked.some(p => p.clienteId === user.siggmaCliCod && 'zetta:' + p.id === petKey)
+  }
+  return Boolean(await db.pet.findFirst({
+    where: { id: petKey, clienteId: user.clienteId, ativo: true }, select: { id: true },
+  }))
 }
 
 export function cleanEmail(value: string) { return value.trim().toLocaleLowerCase('pt-BR') }
