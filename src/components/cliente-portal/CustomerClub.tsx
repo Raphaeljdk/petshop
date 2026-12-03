@@ -9,6 +9,7 @@ import {
   useExperience,
   type Preference,
 } from './ExperienceProvider'
+import { ClubWallet } from './ClubWallet'
 import { toast } from 'sonner'
 
 type Loyalty = {
@@ -66,12 +67,14 @@ function calendarReminder(preference: Preference) {
 export function CustomerClub({ onShop }: { onShop: () => void }) {
   const { preferences, loading, ready, update, busy } = useExperience()
   const [loyalty, setLoyalty] = useState<Loyalty | null>(null)
+  const [clubPoints,setClubPoints]=useState<number|null>(null)
+  const [walletVersion,setWalletVersion]=useState(0)
   const [redeeming, setRedeeming] = useState(false)
   useEffect(() => {
     portalRequest<Loyalty>('/api/cliente/fidelidade')
       .then(setLoyalty)
       .catch(() => {})
-  }, [])
+  }, [walletVersion])
   if (loading)
     return (
       <p className="mt-6 text-sm text-muted-foreground">
@@ -223,6 +226,7 @@ export function CustomerClub({ onShop }: { onShop: () => void }) {
           ))}
         </div>
       )}
+      <ClubWallet version={walletVersion} onPoints={setClubPoints} />
       {loyalty?.config && (
         <Card className="border-primary/20 bg-primary/5">
           <CardContent className="space-y-4 p-6">
@@ -231,7 +235,7 @@ export function CustomerClub({ onShop }: { onShop: () => void }) {
               <h3 className="text-xl font-bold">Clube Matilha</h3>
             </div>
             <p className="text-3xl font-bold">
-              {loyalty.balance}{' '}
+              {clubPoints ?? loyalty.balance}{' '}
               <span className="text-sm font-normal">pontos disponíveis</span>
             </p>
             <p className="text-sm text-muted-foreground">
@@ -249,7 +253,7 @@ export function CustomerClub({ onShop }: { onShop: () => void }) {
             <Button
               disabled={
                 !loyalty.config.active ||
-                loyalty.balance < loyalty.config.rewardPoints ||
+                (clubPoints ?? loyalty.balance) < loyalty.config.rewardPoints ||
                 redeeming
               }
               onClick={async () => {
@@ -261,6 +265,7 @@ export function CustomerClub({ onShop }: { onShop: () => void }) {
                   setLoyalty(
                     await portalRequest<Loyalty>('/api/cliente/fidelidade'),
                   )
+                  setWalletVersion(v=>v+1)
                   toast.success(
                     'Benefício resgatado! Use seu cupom no carrinho.',
                   )

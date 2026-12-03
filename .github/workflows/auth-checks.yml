@@ -68,7 +68,7 @@ jobs:
         run: |
           node tests/auth-ui.mjs
           node tests/privacy-experience-ui.mjs
-          bun test tests/portal-premium.test.ts
+          bun test tests/portal-premium.test.ts tests/club-premium.test.ts
           PORTAL_CHANNEL=chrome node tests/portal-premium-ui.mjs
           PORTAL_CHANNEL=msedge node tests/portal-premium-ui.mjs
           PORTAL_BROWSER=firefox node tests/portal-premium-ui.mjs

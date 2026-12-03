@@ -284,6 +284,8 @@ test('loyalty redemption cannot create coupons when balance is insufficient', as
   h.state.client = { id: 'alice' }
   const tx = {
     $executeRaw: async () => 1,
+    clubRule: { findMany: async () => [] },
+    clubEntry: { findMany: async () => [] },
     loyaltyConfig: {
       findUnique: async () => ({
         active: true,
