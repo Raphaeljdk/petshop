@@ -8,3 +8,11 @@ describe('períodos fiscais SP',()=>{
  test('antes da meia-noite local',()=>expect(intervaloFiscal('hoje',new Date('2026-11-25T02:59:59Z'))!.gte.toISOString()).toBe('2026-11-24T03:00:00.000Z'))
  test('recentes',()=>expect(intervaloFiscal(periodoFiscal(null),agora)).toBeUndefined())
 })
+
+import {candidatosFiscal,semEmissaoFiscal,vendasPagasFiscal} from '../src/lib/fiscal-fila'
+test('fila fiscal inclui todos os canais sem aceitar venda não paga ou documento já emitido',()=>{
+ expect(candidatosFiscal).toEqual({AND:[vendasPagasFiscal,semEmissaoFiscal,{total:{gt:0},itens:{some:{}}}]})
+ expect(JSON.stringify(candidatosFiscal)).not.toContain('notIn')
+ expect(semEmissaoFiscal).toEqual({OR:[{notaFiscal:null},{notaFiscal:{is:{status:'rascunho',chaveAcesso:null,emissorDocumentoId:null,emissaoSolicitadaEm:null,numero:null,protocolo:null}}}]})
+ expect(vendasPagasFiscal.OR).toHaveLength(2)
+})
