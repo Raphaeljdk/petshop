@@ -11,7 +11,7 @@ import { PDFDocument } from 'pdf-lib'
 if(!/^postgresql:\/\/(?:[^@/]+@)?(?:localhost|127\.0\.0\.1)(?::\d+)?\/matilha_auth_test(?:\?|$)/.test(process.env.DATABASE_URL||'')||!process.env.PLAYWRIGHT_MODULE)throw Error('Use o banco local descartável matilha_auth_test e Playwright.')
 const db=new PrismaClient(), engine=process.env.PORTAL_BROWSER || 'chromium'
 const driver=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href)
-const browser=await driver[engine].launch({...process.env.PLAYWRIGHT_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{},args:JSON.parse(process.env.PLAYWRIGHT_LAUNCH_ARGS||'[]')})
+const browser=await driver[engine].launch({...process.env.PORTAL_CHANNEL?{channel:process.env.PORTAL_CHANNEL}:{},...process.env.PLAYWRIGHT_EXECUTABLE_PATH?{executablePath:process.env.PLAYWRIGHT_EXECUTABLE_PATH}:{},args:JSON.parse(process.env.PLAYWRIGHT_LAUNCH_ARGS||'[]')})
 const base='http://localhost:3158',server=spawn(process.execPath,[resolve('.next/standalone/server.js')],{env:{...process.env,PORT:'3158',HOSTNAME:'127.0.0.1',NODE_ENV:'production'},stdio:'ignore'})
 const clients=[], suffix=randomBytes(10).toString('hex'), password=randomBytes(24).toString('base64url')
 try{
