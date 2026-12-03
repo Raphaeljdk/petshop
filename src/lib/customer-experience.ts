@@ -185,5 +185,7 @@ export const petProfileInput = z
       }, 'Data de nascimento inválida.')
       .nullable(),
     notes: z.string().trim().max(2000).nullable(),
+    details: z.object({behavior:z.string().trim().max(500).optional(),allergies:z.string().trim().max(500).optional(),
+      restrictions:z.string().trim().max(500).optional(),preferences:z.string().trim().max(500).optional()}).strict().optional(),
   })
   .strict()

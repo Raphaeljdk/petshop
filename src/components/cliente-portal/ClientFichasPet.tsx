@@ -1,4 +1,5 @@
 'use client'
+import { CareTimeline } from './CareTimeline'
 import {useState} from 'react'
 import {toast} from 'sonner'
 import {Badge} from '@/components/ui/badge'
@@ -13,7 +14,8 @@ export type ClientFicha={
  id:string;petId:string;processoId:string;checkin:unknown;checkinStatus:string;
  checkinSubmittedAt:string|null;tutorAceiteAt:string|null;tutorAceiteNome:string|null;
  checkout:unknown;checkoutFinalizadoAt:string|null;createdAt:string;
- processo:{servico:string;createdAt:string;pet:{id:string;nome:string;raca:string|null}}
+ eventos?:Array<{acao:string;createdAt:string}>;
+ processo:{status?:string;fimAtendimento?:string|null;agendamento?:{createdAt:string}|null;servico:string;createdAt:string;pet:{id:string;nome:string;raca:string|null}}
 }
 const labels:Record<string,string>={rascunho:'Rascunho interno',pendente_aceite:'Aguardando seu aceite',
  aceito:'Autorizado',recusado:'Não autorizado'}
@@ -61,6 +63,7 @@ export function ClientFichasPet({petNome,fichas,onUpdated}:{petNome:string;ficha
     <DialogHeader><DialogTitle>Ficha do pet {petNome}</DialogTitle>
      <DialogDescription>{selected?.processo.servico} · {dateTime(selected?.createdAt)} · Histórico privado</DialogDescription></DialogHeader>
     {selected&&<>
+     <CareTimeline ficha={selected}/>
      <p className="rounded-md border p-2 text-xs"><b>Check-in enviado:</b> {dateTime(selected.checkinSubmittedAt)} · {labels[selected.checkinStatus]}</p>
      <p className="text-xs font-semibold">MATILHA PRADO — Avaliação inicial visual e preventiva</p>
      <FichaSections sections={CHECKIN_SECTIONS} answers={asAnswers(selected.checkin)} readonly/>

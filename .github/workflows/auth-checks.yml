@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, 'codex/auth-*']
   pull_request:
-    branches: [main]
+    branches: [main, 'feat/landing-husky-premium', 'feat/area-cliente-premium', 'feat/clube-matilha-premium', 'feat/gestao-matilha-premium']
 
 permissions:
   contents: read
@@ -61,18 +61,25 @@ jobs:
       - name: Install browser test runner
         run: |
           npm install --prefix "$RUNNER_TEMP/matilha-browser" playwright@1.58.2
-          "$RUNNER_TEMP/matilha-browser/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/matilha-browser/node_modules/.bin/playwright" install --with-deps chromium chrome msedge firefox webkit
       - name: Browser checks
         env:
           PLAYWRIGHT_MODULE: '${{ runner.temp }}/matilha-browser/node_modules/playwright/index.mjs'
         run: |
           node tests/auth-ui.mjs
           node tests/privacy-experience-ui.mjs
+          bun test tests/portal-premium.test.ts
+          PORTAL_CHANNEL=chrome node tests/portal-premium-ui.mjs
+          PORTAL_CHANNEL=msedge node tests/portal-premium-ui.mjs
+          PORTAL_BROWSER=firefox node tests/portal-premium-ui.mjs
+          PORTAL_BROWSER=webkit node tests/portal-premium-ui.mjs
       - name: Store interface previews
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: authentication-previews
-          path: test-results/auth
+          path: |
+            test-results/auth
+            test-results/portal
           if-no-files-found: ignore
           retention-days: 7

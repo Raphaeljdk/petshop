@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { authorizedInvoiceXml } from '@/lib/fiscal-nfe-email'
 import { db } from '@/lib/db'
 import { getClienteLogado } from '@/lib/auth-helpers'
 import { siggma } from '@/lib/siggma/service'
@@ -14,7 +15,7 @@ export async function GET() {
     const vendas = await db.venda.findMany({
       where: { clienteId: cliente.id },
       orderBy: { createdAt: 'desc' },
-      include: { itens: { include: { produto: true } } },
+      include: { itens: { include: { produto: true } }, notaFiscal: {select:{status:true,canceladaEm:true,chaveAcesso:true,protocolo:true,emissor:true,emissorDocumentoId:true,xmlAutorizado:true,modelo:true}} },
     })
 
     const siggmaSales = vendas
@@ -40,8 +41,11 @@ export async function GET() {
     return NextResponse.json(
       vendas.map((venda) => {
         const guid = guidByVenda.get(venda.id) || null
+        const {notaFiscal,...pedido}=venda
+        const marketplace=!!notaFiscal && !notaFiscal.canceladaEm && notaFiscal.status==='autorizada' && notaFiscal.emissor==='mercado_livre' && !!(notaFiscal.protocolo && notaFiscal.chaveAcesso && notaFiscal.emissorDocumentoId)
         return {
-          ...venda,
+          ...pedido,
+          documentosFiscais:{xml: marketplace || !!(notaFiscal && !notaFiscal.canceladaEm && authorizedInvoiceXml(notaFiscal)),danfe:marketplace},
           siggmaGuid: guid,
           statusFiscal: guid ? fiscalByGuid.get(guid) || 'EXCLUIDO' : null,
         }

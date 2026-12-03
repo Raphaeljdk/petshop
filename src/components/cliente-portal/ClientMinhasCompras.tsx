@@ -141,6 +141,7 @@ export function ClientMinhasCompras({ onRepeat, repeating }: { onRepeat?: (id: s
                     </div>
                   ))}
                   {v.status === 'concluida' && v.itens.map(it => <ReviewEditor key={it.id} productId={it.produtoId} name={it.produto?.nome || 'Produto'} />)}
+                  {v.documentosFiscais?.xml && <div className="flex flex-wrap gap-3"><a className="inline-flex min-h-11 items-center rounded-lg border px-3" href={'/api/cliente/compras/'+encodeURIComponent(v.id)+'/documento?tipo=xml'}>Baixar XML da NF-e</a>{v.documentosFiscais.danfe && <a className="inline-flex min-h-11 items-center rounded-lg border px-3" href={'/api/cliente/compras/'+encodeURIComponent(v.id)+'/documento?tipo=danfe'}>Baixar DANFE</a>}</div>}
                   {v.siggmaGuid && (
                     <div className="pt-2 mt-2 border-t border-border">
                       <p className="text-[10px] text-muted-foreground break-all">

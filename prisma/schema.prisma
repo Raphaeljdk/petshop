@@ -46,6 +46,7 @@ model Cliente {
   user         User?
   preferences CustomerPreference[]
   petProfiles CustomerPetProfile[]
+  pushSubscriptions PortalPushSubscription[]
   reviews ProductReview[]
   bookingRequests BookingRequest[]
   redemptions LoyaltyRedemption[]
@@ -429,6 +430,7 @@ model CustomerPetProfile {
   size String?
   birthday String?
   notes String?
+  details Json?
   updatedAt DateTime @updatedAt
   cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
   @@unique([clienteId, petKey])
@@ -746,6 +748,17 @@ model PortalPetMemory {
   @@index([blogStatus, blogConsentAt, createdAt])
   @@index([clienteId, petKey, eventAt])
   @@index([processoId])
+}
+
+model PortalPushSubscription {
+  id String @id @default(cuid())
+  clienteId String
+  endpoint String @unique
+  auth String
+  p256dh String
+  updatedAt DateTime @updatedAt
+  cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  @@index([clienteId])
 }
 
 model PortalClientPreferences {

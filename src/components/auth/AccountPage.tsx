@@ -12,7 +12,11 @@ import type { AccountMode, AccountRole } from './AccountForm'
 export function AccountPage({ mode, role = 'CLIENTE' }: { mode: AccountMode; role?: AccountRole }) {
   const { sessao, loading } = useAuth()
   const router = useRouter()
-  useEffect(() => { if (!loading && sessao.autenticado) router.replace('/') }, [loading, sessao.autenticado, router])
+  useEffect(() => {
+    if (loading || !sessao.autenticado) return
+    const key = new URLSearchParams(window.location.search).get('carteirinha')
+    router.replace(sessao.user?.role === 'CLIENTE' && key && /^[\w:-]{1,100}$/.test(key) ? '/carteirinha/' + encodeURIComponent(key) : '/')
+  }, [loading, sessao.autenticado, sessao.user?.role, router])
   return <main className="account-page min-h-dvh px-4 py-5 sm:px-6 sm:py-8">
     <div className="mx-auto mb-6 flex w-full max-w-[1040px] items-center justify-between gap-4">
       <Link href="/" className="flex items-center gap-2 rounded-lg py-2 text-sm text-muted-foreground hover:text-foreground"><ArrowLeft className="size-4" />Voltar ao site</Link>

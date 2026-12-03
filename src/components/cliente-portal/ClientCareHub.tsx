@@ -1,4 +1,5 @@
 'use client'
+import { PushPreferences } from './PushPreferences'
 
 import { useEffect, useState } from 'react'
 import { BookHeart, Camera, Gift, HeartHandshake, Syringe, Bell, Sparkles, Users, Repeat, Pencil, Trash2 } from 'lucide-react'
@@ -331,6 +332,7 @@ export function ClientCareHub({ onShop, initialPlan }: { onShop:()=>void; initia
     </Section>
 
     <Section title="Avisos dentro do portal" hint="Histórico de lembretes que a Matilha Prado registrou na sua conta.">
+      <PushPreferences/>
       {data.notifications?.length ? data.notifications.map((n)=><div key={n.id} className="rounded-lg border p-3 text-xs">
         <p>{n.text}</p>{n.sentAt&&<p className="mt-1 text-muted-foreground">{new Date(n.sentAt).toLocaleString('pt-BR')}</p>}
       </div>):<p className="text-xs text-muted-foreground">Nenhum aviso registrado no momento.</p>}
