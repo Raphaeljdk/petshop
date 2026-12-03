@@ -319,7 +319,8 @@ async function amazonRequest<T>(
 
 async function amazonGet<T>(
   pathname: string,
-  params: Record<string, string>
+  params: Record<string, string>,
+  signal?: AbortSignal,
 ): Promise<T> {
   const config = amazonSpApiConfig()
   const token = await amazonAccessToken()
@@ -330,6 +331,7 @@ async function amazonGet<T>(
   }
 
   const response = await fetch(url, {
+    signal,
     cache: 'no-store',
     headers: {
       'x-amz-access-token': token,
@@ -831,4 +833,22 @@ export async function amazonConfirmedOrderById(orderId:string) {
   const order=response.payload
   if(!order||order.AmazonOrderId!==orderId||!amazonConfirmedOrderStatus(order.OrderStatus))return null
   return {orderId,sellerId:config.sellerId,purchaseDate:order.PurchaseDate||order.LastUpdateDate||new Date().toISOString(),total:Math.max(0,Number(order.OrderTotal?.Amount||0)),buyerName:order.BuyerInfo?.BuyerName?.trim()||null}
+}
+
+export type PedidoAmazonFiscal={
+ orderId?:string; salesChannel?:{marketplaceId?:string};programs?:string[]
+ buyer?: { buyerName?: string; buyerEmail?: string }
+ proceeds?:{grandTotal?:{amount?:string|number;currencyCode?:string}}
+ fulfillment?:{fulfilledBy?:string;fulfillmentStatus?:string}
+ tax?:{
+   taxInvoicing?:{invoiceStatus?:string}
+   taxRegistrations?:Array<{entityType?:string;legalName?:string;taxRegistrationType?:string;taxRegistrationNumber?:string}>
+ }
+}
+export async function pedidoAmazonFiscal(id:string, incluirComprador=false){
+ const config=amazonSpApiConfig()
+ const result=await amazonGet<{order?:PedidoAmazonFiscal}>('/orders/2026-01-01/orders/'+encodeURIComponent(id),{
+  includedData:incluirComprador?'FULFILLMENT,TAX,PROCEEDS,BUYER':'FULFILLMENT,TAX,PROCEEDS',
+ },AbortSignal.timeout(12000))
+ return {order:result.order,sellerId:config.sellerId,marketplaceId:config.marketplaceId}
 }
