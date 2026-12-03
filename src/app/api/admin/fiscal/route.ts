@@ -37,6 +37,8 @@ export async function GET(req: NextRequest) {
     ] }
     const marketplaces = ['amazon', 'mercadolivre', 'mercado_livre']
     const vendasPagas: Prisma.VendaWhereInput = { OR: [paidSaleWhere, { status:'concluida', mercadoPagoStatus:'paid_gift' }] }
+    const candidatos: Prisma.VendaWhereInput = { AND: [vendasPagas, semEmissao, { total: { gt: 0 }, itens: { some: {} } }] }
+    const periodoWhere: Prisma.VendaWhereInput = intervalo ? { createdAt: intervalo } : {}
     const where: Prisma.VendaWhereInput = { AND: [
       ...(intervalo ? [{ createdAt: intervalo }] : []),
       filtro === 'emitidas' ? { notaFiscal: { is: { status: 'autorizada' } } } :
@@ -45,7 +47,7 @@ export async function GET(req: NextRequest) {
         { notaFiscal: { isNot: null }, NOT: [{ notaFiscal: { is: { status: 'autorizada' } } }, semEmissao] },
       ] } :
       filtro === 'pagamento' ? { status: 'pendente' } :
-      { AND: [vendasPagas, semEmissao, { canal: { notIn: marketplaces }, total: { gt: 0 }, itens: { some: {} } }] },
+      candidatos,
       ...(canal && canal !== 'todos' ? [{ canal: canal === 'mercadolivre' ? { in: ['mercadolivre','mercado_livre'] } : canal }] : []),
       ...(busca ? [{ OR: [
         { id: { contains: busca, mode: 'insensitive' as const } },
@@ -55,7 +57,7 @@ export async function GET(req: NextRequest) {
         { notaFiscal: { is: { chaveAcesso: { contains: busca } } } },
       ] }] : []),
     ] }
-    const [config, notas, vendas, produtosAtivos, produtosSemClassificacao, totalVendas] = await Promise.all([
+    const [config, notas, vendas, produtosAtivos, produtosSemClassificacao, totalVendas, gruposPendentes, autorizadasTotal] = await Promise.all([
       db.configuracaoFiscal.findUnique({ where: { id: 'matilha-prado' } }),
       db.notaFiscal.findMany({
         orderBy: { createdAt: 'desc' },
@@ -84,6 +86,8 @@ export async function GET(req: NextRequest) {
         {csosn:null},{csosn:''},{pisCst:null},{pisCst:''},{cofinsCst:null},{cofinsCst:''},{gtinFiscal:null},{gtinFiscal:''},
       ]}}),
       db.venda.count({ where }),
+      db.venda.groupBy({ by: ['canal'], where: { AND: [candidatos, periodoWhere] }, _count: { _all: true } }),
+      db.notaFiscal.count({ where: { status:'autorizada', venda: { is: periodoWhere } } }),
     ])
     const prontidaoNfeProducao = avaliarProntidaoNfeProducao({
       empresa:config,operacional:await situacaoEmissao(config),
@@ -92,6 +96,7 @@ export async function GET(req: NextRequest) {
     })
     return NextResponse.json({
       config, notas, vendas, prontidaoNfeProducao, totalVendas, pagina, porPagina,
+      pendenciasPorCanal: gruposPendentes.map(g=>({canal:g.canal,total:g._count._all})), autorizadasTotal,
       emissaoConfigurada: prontidaoNfeProducao.emissaoRealHabilitada,
       emissaoMercadoLivreHabilitada: process.env.MERCADO_LIVRE_NFE_EMISSAO_HABILITADA === 'true',
       emissaoAviso: 'Consulta de notas pelo Faturador Mercado Livre disponível. Solicitações reais exigem liberação operacional específica. Confira a liberação da série 2 no painel do emitente.',
