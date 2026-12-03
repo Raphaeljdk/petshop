@@ -1,3 +1,4 @@
+import { situacaoEmissao } from '@/lib/nfe-real-prontidao'
 import { NextRequest, NextResponse } from 'next/server'
 import { configSchema, erroConfigEmitente } from '@/lib/fiscal-emitente'
 import {apuracaoParaRegime} from '@/lib/fiscal-apuracao-simples'
@@ -7,6 +8,8 @@ import type { Prisma } from '@prisma/client'
 import { paidSaleWhere } from '@/lib/sales-policy'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { assertSameOrigin } from '@/lib/auth-http'
+
+import { intervaloFiscal, periodoFiscal } from '@/lib/fiscal-periodo'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,6 +25,7 @@ export async function GET(req: NextRequest) {
   const denied = await authorize()
   if (denied) return denied
   try {
+    const intervalo = intervaloFiscal(periodoFiscal(req.nextUrl.searchParams.get('periodo')||'todas'))
     const filtro = req.nextUrl.searchParams.get('filtro') || 'pendentes'
     const canal = req.nextUrl.searchParams.get('canal')
     const busca = (req.nextUrl.searchParams.get('busca') || '').trim().slice(0, 120)
@@ -34,6 +38,7 @@ export async function GET(req: NextRequest) {
     const marketplaces = ['amazon', 'mercadolivre', 'mercado_livre']
     const vendasPagas: Prisma.VendaWhereInput = { OR: [paidSaleWhere, { status:'concluida', mercadoPagoStatus:'paid_gift' }] }
     const where: Prisma.VendaWhereInput = { AND: [
+      ...(intervalo ? [{ createdAt: intervalo }] : []),
       filtro === 'emitidas' ? { notaFiscal: { is: { status: 'autorizada' } } } :
       filtro === 'conciliacao' ? { OR: [
         { AND: [vendasPagas, semEmissao, { canal: { in: marketplaces } }] },
@@ -81,15 +86,15 @@ export async function GET(req: NextRequest) {
       db.venda.count({ where }),
     ])
     const prontidaoNfeProducao = avaliarProntidaoNfeProducao({
-      empresa:config,
+      empresa:config,operacional:await situacaoEmissao(config),
       certificadoRegistrado:!!(process.env.SEFAZ_NFE_A1_PFX_BASE64?.trim() && process.env.SEFAZ_NFE_A1_SENHA),
       produtosAtivos,produtosSemClassificacao,
     })
     return NextResponse.json({
       config, notas, vendas, prontidaoNfeProducao, totalVendas, pagina, porPagina,
-      emissaoConfigurada: false,
+      emissaoConfigurada: prontidaoNfeProducao.emissaoRealHabilitada,
       emissaoMercadoLivreHabilitada: process.env.MERCADO_LIVRE_NFE_EMISSAO_HABILITADA === 'true',
-      emissaoAviso: 'Consulta de notas pelo Faturador Mercado Livre disponível. Solicitações reais exigem liberação operacional específica. Site e Amazon seguem aguardando provedor de emissão.',
+      emissaoAviso: 'Consulta de notas pelo Faturador Mercado Livre disponível. Solicitações reais exigem liberação operacional específica. Confira a liberação da série 2 no painel do emitente.',
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('fiscal GET', error)
