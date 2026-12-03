@@ -5,7 +5,7 @@ import {apuracaoParaRegime} from '@/lib/fiscal-apuracao-simples'
 import { avaliarProntidaoNfeProducao } from '@/lib/fiscal-prontidao-producao'
 import { db } from '@/lib/db'
 import type { Prisma } from '@prisma/client'
-import { paidSaleWhere } from '@/lib/sales-policy'
+import { candidatosFiscal as candidatos, semEmissaoFiscal as semEmissao, vendasPagasFiscal as vendasPagas } from '@/lib/fiscal-fila'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { assertSameOrigin } from '@/lib/auth-http'
 
@@ -31,13 +31,7 @@ export async function GET(req: NextRequest) {
     const busca = (req.nextUrl.searchParams.get('busca') || '').trim().slice(0, 120)
     const pagina = Math.max(1, Math.min(10000, Number.parseInt(req.nextUrl.searchParams.get('pagina') || '1', 10) || 1))
     const porPagina = 50
-    const semEmissao: Prisma.VendaWhereInput = { OR: [
-      { notaFiscal: null },
-      { notaFiscal: { is: { status: 'rascunho', chaveAcesso: null, emissorDocumentoId: null, emissaoSolicitadaEm: null, numero: null, protocolo: null } } },
-    ] }
     const marketplaces = ['amazon', 'mercadolivre', 'mercado_livre']
-    const vendasPagas: Prisma.VendaWhereInput = { OR: [paidSaleWhere, { status:'concluida', mercadoPagoStatus:'paid_gift' }] }
-    const candidatos: Prisma.VendaWhereInput = { AND: [vendasPagas, semEmissao, { total: { gt: 0 }, itens: { some: {} } }] }
     const periodoWhere: Prisma.VendaWhereInput = intervalo ? { createdAt: intervalo } : {}
     const where: Prisma.VendaWhereInput = { AND: [
       ...(intervalo ? [{ createdAt: intervalo }] : []),
