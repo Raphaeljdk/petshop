@@ -2,9 +2,16 @@
 import { useEffect, useState, useRef, type FormEvent } from 'react'
 import dynamic from 'next/dynamic'
 import { useAuth } from '@/components/providers/AuthProvider'
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog'
 const Booking = dynamic(() =>
-  import('@/components/cliente-portal/BookingRequests').then((m) => m.BookingRequests),
+  import('@/components/cliente-portal/BookingRequests').then(
+    (m) => m.BookingRequests,
+  ),
 )
 type Reply = { text: string; links?: { label: string; href: string }[] }
 type Entry = Reply & { speaker: 'Você' | 'Husky' }
@@ -22,6 +29,33 @@ export function HuskyAssistant({
     [history, setHistory] = useState<Entry[]>([])
   const { sessao } = useAuth()
   const [booking, setBooking] = useState(false)
+  const [pets, setPets] = useState<{ id: string; nome: string }[]>([])
+  const [petId, setPetId] = useState(''),
+    [usingProfile, setUsingProfile] = useState(false)
+  useEffect(() => {
+    setHistory([])
+    setPetId('')
+    setPets([])
+    setUsingProfile(false)
+    setBooking(false)
+    request.current?.abort()
+  }, [sessao.user?.id])
+  useEffect(() => {
+    if (!usingProfile || !open || sessao.user?.role !== 'CLIENTE') return
+    const ctl = new AbortController()
+    fetch('/api/cliente/pets', { cache: 'no-store', signal: ctl.signal })
+      .then(async (r) => (r.ok ? r.json() : []))
+      .then((list) => {
+        if (Array.isArray(list) && !ctl.signal.aborted)
+          setPets(
+            list
+              .filter((p) => p.ativo !== false && !p.id.startsWith('zetta:'))
+              .map((p) => ({ id: p.id, nome: p.nome })),
+          )
+      })
+      .catch(() => {})
+    return () => ctl.abort()
+  }, [usingProfile, open, sessao.user?.id, sessao.user?.role])
   const request = useRef<AbortController | null>(null),
     bottom = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -55,7 +89,10 @@ export function HuskyAssistant({
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         signal: c.signal,
-        body: JSON.stringify({ message: q }),
+        body: JSON.stringify({
+          message: q,
+          ...(usingProfile && petId ? { petId } : {}),
+        }),
       })
       const a = await res.json()
       if (!res.ok || typeof a.text !== 'string')
@@ -64,10 +101,16 @@ export function HuskyAssistant({
             ? 'Aguarde alguns minutos antes de enviar outra pergunta.'
             : 'A consulta está indisponível agora.',
         )
-      setHistory((h) => [...h, { speaker: 'Husky', text: a.text, links: a.links }])
+      setHistory((h) => [
+        ...h,
+        { speaker: 'Husky', text: a.text, links: a.links },
+      ])
     } catch (e) {
       if (!c.signal.aborted)
-        setHistory((h) => [...h, { speaker: 'Husky', text: (e as Error).message }])
+        setHistory((h) => [
+          ...h,
+          { speaker: 'Husky', text: (e as Error).message },
+        ])
     } finally {
       request.current = null
       setBusy(false)
@@ -88,13 +131,22 @@ export function HuskyAssistant({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85dvh] overflow-y-auto">
           <DialogTitle className="flex items-center gap-3">
-            <img src="/images/vitrine/husky-400.webp" alt="" width="54" height="54" />
+            <img
+              src="/images/vitrine/husky-400.webp"
+              alt=""
+              width="54"
+              height="54"
+            />
             Husky da Matilha
           </DialogTitle>
           <DialogDescription>
             Consulte produtos, banho e tosa, planos ou pedidos da sua conta.
           </DialogDescription>
-          <div role="log" aria-live="polite" className="max-h-[40dvh] space-y-3 overflow-auto">
+          <div
+            role="log"
+            aria-live="polite"
+            className="max-h-[40dvh] space-y-3 overflow-auto"
+          >
             {history.map((m, i) => (
               <div key={i}>
                 <b>{m.speaker}</b>
@@ -105,7 +157,10 @@ export function HuskyAssistant({
                       key={l.href}
                       className="block min-h-11 underline"
                       onClick={() => {
-                        if (l.href === 'agenda' && sessao.user?.role === 'CLIENTE') {
+                        if (
+                          l.href === 'agenda' &&
+                          sessao.user?.role === 'CLIENTE'
+                        ) {
                           setBooking(true)
                           return
                         }
@@ -117,7 +172,11 @@ export function HuskyAssistant({
                       {l.label}
                     </button>
                   ) : (
-                    <a key={l.href} className="block min-h-11 underline" href={l.href}>
+                    <a
+                      key={l.href}
+                      className="block min-h-11 underline"
+                      href={l.href}
+                    >
                       {l.label}
                     </a>
                   ),
@@ -141,8 +200,37 @@ export function HuskyAssistant({
                   ])
                 }}
               />
-              <button onClick={() => setBooking(false)}>Voltar à conversa</button>
+              <button onClick={() => setBooking(false)}>
+                Voltar à conversa
+              </button>
             </section>
+          )}
+          {sessao.user?.role === 'CLIENTE' && (
+            <div>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={usingProfile}
+                  onChange={(e) => setUsingProfile(e.target.checked)}
+                />{' '}
+                Usar o perfil do pet, favoritos e compras para recomendar
+                produtos
+              </label>
+              {usingProfile && (
+                <select
+                  aria-label="Pet para recomendações"
+                  value={petId}
+                  onChange={(e) => setPetId(e.target.value)}
+                >
+                  <option value="">Escolher pet</option>
+                  {pets.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.nome}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
           )}
           <form onSubmit={ask} className="flex gap-2">
             <input

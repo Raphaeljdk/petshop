@@ -14,21 +14,31 @@ test('distingue consultas privadas, saúde e agendamento', () => {
   expect(topicFor('preciso remarcar meu banho')).toBe('agendar')
 })
 test('integrações desligadas não efetuam chamadas externas', async () => {
-  const saved = [process.env.MATILHA_AI_APPROVED, process.env.MATILHA_HUSKY_WHATSAPP_APPROVED]
-  const calls = spyOn(globalThis, 'fetch').mockImplementation(() => {
-    throw Error('Rede desabilitada no teste')
-  })
+  const saved = [
+    process.env.MATILHA_AI_APPROVED,
+    process.env.MATILHA_HUSKY_WHATSAPP_APPROVED,
+  ]
+  const calls = spyOn(globalThis, 'fetch').mockRejectedValue(
+    new Error('Rede desabilitada no teste'),
+  )
   try {
     delete process.env.MATILHA_AI_APPROVED
     delete process.env.MATILHA_HUSKY_WHATSAPP_APPROVED
-    expect(await classifyPublic('quero um brinquedo', 'produtos')).toBe('produtos')
-    await handleAssistantWhatsApp({ object: 'whatsapp_business_account', entry: [] })
+    expect(await classifyPublic('quero um brinquedo', 'produtos')).toBe(
+      'produtos',
+    )
+    await handleAssistantWhatsApp({
+      object: 'whatsapp_business_account',
+      entry: [],
+    })
     expect(calls).not.toHaveBeenCalled()
   } finally {
     calls.mockRestore()
-    ;['MATILHA_AI_APPROVED', 'MATILHA_HUSKY_WHATSAPP_APPROVED'].forEach((k, i) => {
-      if (saved[i] === undefined) delete process.env[k]
-      else process.env[k] = saved[i]
-    })
+    ;['MATILHA_AI_APPROVED', 'MATILHA_HUSKY_WHATSAPP_APPROVED'].forEach(
+      (k, i) => {
+        if (saved[i] === undefined) delete process.env[k]
+        else process.env[k] = saved[i]
+      },
+    )
   }
 })

@@ -19,24 +19,37 @@ import { GET as storefront } from '@/app/api/public/vitrine/route'
 import type { ShopInfo } from '@/lib/storefront-content'
 import { managementAnswer } from '@/lib/assistant-management'
 import { classifyPublic } from '@/lib/assistant-provider'
+import { personalize } from '@/lib/assistant-recommendations'
 import { db } from '@/lib/db'
-const schema = z.object({ message: z.string().trim().min(1).max(450) }).strict()
+const schema = z
+  .object({
+    message: z.string().trim().min(1).max(450),
+    petId: z.string().min(1).max(100).optional(),
+  })
+  .strict()
 const human = { label: 'Conversar com a equipe', href: matilhaWhatsAppUrl() }
 export async function POST(req: NextRequest) {
   try {
     if (process.env.MATILHA_HUSKY_DISABLED === 'true')
-      return privateJson({ text: 'A equipe pode ajudar pelo WhatsApp.', links: [human] })
-    const { message } = schema.parse(await experienceBody(req, 2400))
+      return privateJson({
+        text: 'A equipe pode ajudar pelo WhatsApp.',
+        links: [human],
+      })
+    const { message, petId } = schema.parse(await experienceBody(req, 2400))
     const user = await getUsuarioLogado()
     const limited = await limitAuthAttempts(
       'assistente',
-      user?.id || req.headers.get('x-vercel-forwarded-for')?.split(',')[0] || 'visitante',
+      user?.id ||
+        req.headers.get('x-vercel-forwarded-for')?.split(',')[0] ||
+        'visitante',
       30,
       5,
     )
     if (limited) return limited
-    const reply = (text: string, links: { label: string; href: string }[] = []) =>
-      privateJson({ text, links })
+    const reply = (
+      text: string,
+      links: { label: string; href: string }[] = [],
+    ) => privateJson({ text, links })
     const topic = await classifyPublic(message, topicFor(message))
     switch (topic) {
       case 'saude':
@@ -54,7 +67,10 @@ export async function POST(req: NextRequest) {
           [human],
         )
       case 'equipe':
-        return reply('Você pode continuar a conversa com a equipe da Matilha.', [human])
+        return reply(
+          'Você pode continuar a conversa com a equipe da Matilha.',
+          [human],
+        )
       case 'agendar':
         return reply(
           'Na agenda, escolha o pet e consulte os serviços, valores e horários disponíveis. Confira a reserva antes de confirmar. Para remarcar, a equipe verifica o atendimento existente.',
@@ -69,14 +85,21 @@ export async function POST(req: NextRequest) {
           where: { clienteId: user.cliente.id },
           orderBy: { createdAt: 'desc' },
           take: 3,
-          select: { status: true, statusEntrega: true, total: true, createdAt: true },
+          select: {
+            status: true,
+            statusEntrega: true,
+            total: true,
+            createdAt: true,
+          },
         })
         return reply(
           rows.length
             ? rows
                 .map(
                   (r) =>
-                    r.createdAt.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' }) +
+                    r.createdAt.toLocaleDateString('pt-BR', {
+                      timeZone: 'America/Sao_Paulo',
+                    }) +
                     ' · ' +
                     money(r.total) +
                     ' · ' +
@@ -89,7 +112,8 @@ export async function POST(req: NextRequest) {
         )
       }
       case 'gestao': {
-        if (user?.role !== 'ADMIN') return reply('Essa consulta é exclusiva da gestão.')
+        if (user?.role !== 'ADMIN')
+          return reply('Essa consulta é exclusiva da gestão.')
         return reply(await managementAnswer(message))
       }
       case 'planos':
@@ -100,7 +124,12 @@ export async function POST(req: NextRequest) {
             info.plans?.length
               ? info.plans
                   .map(
-                    (p) => p.title + ' · ' + p.sessions + ' sessões · ' + money(p.priceCents / 100),
+                    (p) =>
+                      p.title +
+                      ' · ' +
+                      p.sessions +
+                      ' sessões · ' +
+                      money(p.priceCents / 100),
                   )
                   .join('\n')
               : 'No momento não há planos com contratação confirmada na vitrine.',
@@ -108,22 +137,41 @@ export async function POST(req: NextRequest) {
           )
         return reply(
           Object.entries(info.services || {})
-            .map(([k, v]) => k + ' · ' + money(v.min) + (v.max > v.min ? ' a ' + money(v.max) : ''))
-            .join('\n') || 'Consulte o serviço para a raça e a pelagem do seu pet na agenda.',
+            .map(
+              ([k, v]) =>
+                k +
+                ' · ' +
+                money(v.min) +
+                (v.max > v.min ? ' a ' + money(v.max) : ''),
+            )
+            .join('\n') ||
+            'Consulte o serviço para a raça e a pelagem do seu pet na agenda.',
           [{ label: 'Consultar agenda', href: 'agenda' }, human],
         )
       }
       case 'produtos': {
         const response = await products()
-        if (!response.ok) return reply('O catálogo está indisponível agora.', [human])
+        if (!response.ok)
+          return reply('O catálogo está indisponível agora.', [human])
         const rows: ShopProduct[] = await response.json(),
           limit = ceiling(message),
           q = productQuery(message)
-        const stock = rows.filter((p) => available(p) && (limit === null || price(p) <= limit))
-        const list = (q ? searchCatalog(makeSearchIndex(stock), q, 'relevancia') : stock).slice(
-          0,
-          4,
+        const stock = rows.filter(
+          (p) => available(p) && (limit === null || price(p) <= limit),
         )
+        const matches = q
+          ? searchCatalog(makeSearchIndex(stock), q, 'relevancia')
+          : stock
+        let ranked = matches
+        if (petId) {
+          if (!user?.cliente || user.role !== 'CLIENTE')
+            return reply('Entre com sua conta para escolher um pet.')
+          const personal = await personalize(matches, user.cliente.id, petId)
+          if (!personal)
+            return reply('Este pet não está disponível na sua conta.')
+          ranked = personal
+        }
+        const list = ranked.slice(0, 4)
         return reply(
           list.length
             ? 'Encontrei estas opções disponíveis na loja.'
