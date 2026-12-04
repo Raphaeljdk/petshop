@@ -1,4 +1,5 @@
 'use client'
+import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarDays, House, Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
@@ -352,6 +353,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
               }}
             />
           </section>}
+          <HuskyAssistant onAccount={()=>account()} onAgenda={book}/>
           <StoreFooter
             onRegister={() => account({ destination: 'perfil' }, 'cadastro')}
             onStaff={() => account({ destination: 'perfil' }, 'login', 'ADMIN')}
