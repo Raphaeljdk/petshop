@@ -14,4 +14,6 @@ A reserva de pontos usa o bloqueio transacional do resgate atual. Em cada lote d
 
 `GET /api/cliente/clube` lê o extrato do titular. `POST` no mesmo endereço atualiza os lançamentos a partir dos registros efetivos. Os endpoints administrativos em `/api/admin/clube` exigem papel ADMIN e validam a origem das alterações. O sistema conserva a regra de pontos por compras e os cupons existentes. As consultas privadas enviam `Cache-Control: private, no-store`.
 
+No servidor próprio atrás de um proxy HTTPS, defina `MATILHA_PUBLIC_ORIGIN` com a origem canônica. A origem e o host recebido devem coincidir. Na Vercel os domínios fornecidos pelo deployment são reconhecidos automaticamente.
+
 A migração `20261203083000_clube_matilha` acrescenta tabelas, índices e duas colunas opcionais. Para testar, aplique o schema em PostgreSQL descartável com nome `matilha_auth_test` e rode `bun test tests/club-premium.test.ts`. A suíte testa habilitação, duas titularidades, concessão concorrente, expiração, estorno e valores inteiros. A homologação usa banco dedicado. Para retornar, encerre as regras ativas, desabilite a concessão adicional e restaure o deployment anterior. Preserve lançamentos e resgates. Se houver benefícios reais emitidos, concilie a carteira antes de retornar o atendimento.

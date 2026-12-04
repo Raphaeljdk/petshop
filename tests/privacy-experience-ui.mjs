@@ -41,6 +41,7 @@ try {
     const body = path === '/api/comandas' ? { items: [] }
       : path === '/api/auth/me' ? (signedIn ? { autenticado: true, user: { ...customer, role: 'CLIENTE', clienteId: customer.id }, cliente: customer } : { autenticado: false })
       : path === '/api/cliente/dashboard' ? currentDashboard
+        : path === '/api/cliente/clube' ? {points:0,cashbackCents:0,creditCents:0,milestones:[],history:[],coupons:[],gifts:[],referrals:[]}
         : path === '/api/cliente/fidelidade' ? { config: null, earned: 0, used: 0, balance: 0, redemptions: [] }
           : path === '/api/cliente/agendamentos/horarios' ? {horarios:['10:00','10:10','10:13','10:20'],motivo:null}
           : path === '/api/cliente/agendamentos/servicos' ? { configured: false, writeConfigured: false, services: [], fallback: 'solicitacao-equipe', ...(url.searchParams.has('petKey')?{catalogo:{motivo:'escolher-horario',servicos:[],opcoes:[{chave:'banho',nome:'Banho',precoCentavos:15000,duracaoMinutos:120}],pendentes:[{chave:'tosa-higienica',nome:'Tosa higiênica'}]}}:{}) }

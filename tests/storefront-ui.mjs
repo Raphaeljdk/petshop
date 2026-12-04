@@ -70,6 +70,7 @@ try {
   })
   console.log('Navegador', engine, browser.version())
   const ctx = await browser.newContext({
+    serviceWorkers: 'block',
     hasTouch: true,
     viewport: { width: 1280, height: 900 },
     reducedMotion: 'reduce',
@@ -325,7 +326,10 @@ try {
   await page.goto(base + '/loja')
   await page.getByText(/catálogo está temporariamente/).waitFor()
   mode = 'vazio'
-  await page.locator('#produtos').getByRole('button', { name: 'Tentar novamente' }).click()
+  await Promise.all([
+    page.waitForResponse(r => new URL(r.url()).pathname === '/api/public/produtos' && r.status() === 200),
+    page.locator('#produtos').getByRole('button', { name: 'Tentar novamente' }).click(),
+  ])
   await page.getByText(/Nenhum produto em estoque/).waitFor()
   mode = 'lento'
   await page.goto(base + '/loja', { waitUntil: 'domcontentloaded' })

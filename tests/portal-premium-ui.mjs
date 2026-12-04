@@ -93,6 +93,7 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      MATILHA_PUBLIC_ORIGIN: base,
       PORT: '3158',
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
