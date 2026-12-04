@@ -28,6 +28,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { toast } from 'sonner'
 import type { Notificacao } from '@/lib/types'
 import { InstallAppCard } from '@/components/pwa/InstallAppCard'
+import { EditorialManager } from './EditorialManager'
 import { ManagementConsole } from './ManagementConsole'
 import { ClubManagement } from './ClubManagement'
 import { CustomerExperienceAdmin } from './CustomerExperienceAdmin'
@@ -274,7 +275,7 @@ function AdminPanelImpl() {
             {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
             {tab === 'relacionamento' && <ClubManagement />}
-            {tab === 'relacionamento' && <PortalEditorialAdmin />}
+            {tab === 'relacionamento' && <><PortalEditorialAdmin /><EditorialManager /></>}
           </div>
         </main>
       </div>

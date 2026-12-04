@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { listarServicosParaConfiguracao } from '@/lib/catalogo-servicos-matilha'
 
+import { editionView } from '@/lib/management-editorial'
 export const dynamic = 'force-dynamic'
 async function publicCoupons(now: Date) {
   const codes = (process.env.MATILHA_CUPONS_PUBLICOS || '')
@@ -48,7 +49,7 @@ async function servicePrices() {
   return prices
 }
 export async function GET() {
-  const [plans, coupons, services] = await Promise.allSettled([
+  const [plans, coupons, services, edition] = await Promise.allSettled([
     db.portalCarePlan.findMany({
       where: { active: true },
       select: {
@@ -63,6 +64,7 @@ export async function GET() {
     }),
     publicCoupons(new Date()),
     servicePrices(),
+    editionView(),
   ])
   // An approved, explicit equivalence is required to compare a plan with a single service.
   let equivalent: Record<string, unknown> = {}
@@ -96,6 +98,7 @@ export async function GET() {
   } catch {}
   return NextResponse.json(
     {
+      edition: edition.status === 'fulfilled' ? edition.value : null,
       mascotProducts,
       featured: [
         ...new Set(
