@@ -17,6 +17,7 @@ export function trackingChoices(): Consent {
 export function saveTrackingChoices(c: Consent) {
   try {
     localStorage.setItem(consentKey, JSON.stringify(c))
+    window.dispatchEvent(new Event('matilha:preferencias-medicao'))
     if (!c.analytics && !c.ads) {
       localStorage.removeItem(dedupKey)
       sent.clear()

@@ -223,7 +223,6 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
   }
   function navTo(id: string) {
     if (id === 'marcas' && hidden.includes('marcas') || id === 'categorias' && hidden.includes('categorias')) shop()
-    else if(id === 'blog' && hidden.includes('blog')) location.assign('/blog')
     else if(id === 'servicos' && hidden.includes('banho')) book()
     else if(id === 'planos' && hidden.includes('planos')) account({destination:'planos'})
     else if (id === 'ofertas') shop('ofertas')
@@ -265,6 +264,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
           </nav>
           <div className="mp-tools">
             <StoreMenu
+              hidden={hidden.map(s=>s==='banho'?'servicos':s)}
               navigate={navTo}
               register={
                 !sessao.autenticado ? () => account({ destination: 'perfil' }, 'cadastro') : undefined

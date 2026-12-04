@@ -15,7 +15,9 @@ const sections = [
 export function StoreMenu({
   navigate,
   register,
+  hidden = [],
 }: {
+  hidden?: string[]
   navigate: (id: string) => void
   register?: () => void
 }) {
@@ -41,7 +43,7 @@ export function StoreMenu({
         <Menu size={21} />
       </summary>
       <nav aria-label="Todas as seções">
-        {sections.map(([id, label]) => (
+        {sections.filter(([id])=>!hidden.includes(id)).map(([id, label]) => (
           <a
             key={id}
             href={'#' + id}

@@ -103,6 +103,15 @@ export function ClientStore({
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>(() => repeatItems || [])
+  const [signals,setSignals]=useState(false)
+  const touchedCart=useRef(false)
+  const cartCount=carrinho.reduce((n,i)=>n+i.quantidade,0)
+  useEffect(()=>{
+    if(!signals||(!cartCount&&!touchedCart.current))return
+    touchedCart.current=true
+    const timer=setTimeout(()=>{void fetch('/api/cliente/portal/carrinho-sinal',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({count:cartCount}),keepalive:true}).catch(()=>{})},400)
+    return ()=>clearTimeout(timer)
+  },[signals,cartCount])
   const [checkoutOpen, setCheckoutOpen] = useState(() => Boolean(repeatItems?.length || initialCart))
   const [observacoes, setObservacoes] = useState('')
   const [finalizando, setFinalizando] = useState(false)
@@ -119,7 +128,7 @@ export function ClientStore({
     let live=true
     fetch('/api/cliente/portal/capacidades',{credentials:'same-origin',cache:'no-store'})
       .then(async(res)=>res.ok?res.json():null)
-      .then((result)=>{if(live)setGiftRedemptionEnabled(Boolean(result?.giftRedemptionEnabled))})
+      .then((result)=>{if(live)setGiftRedemptionEnabled(Boolean(result?.giftRedemptionEnabled));setSignals(result?.marketingSignalsEnabled===true)})
       .catch(()=>{if(live)setGiftRedemptionEnabled(false)})
     return ()=>{live=false}
   },[])

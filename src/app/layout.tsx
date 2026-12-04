@@ -3,6 +3,7 @@ import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/components/providers/AuthProvider";
+import {StoreMeasurement} from "@/components/landing/StoreMeasurement";
 import { InstallProvider } from "@/components/pwa/InstallProvider";
 
 export const metadata: Metadata = {
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem>
           <AuthProvider>
             <InstallProvider>
+              {process.env.NEXT_PUBLIC_MATILHA_METRICAS === "true" && <StoreMeasurement />}
               {children}
               <Toaster />
             </InstallProvider>
