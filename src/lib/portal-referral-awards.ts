@@ -34,7 +34,7 @@ export async function awardReferralForPaidSale(tx:Prisma.TransactionClient,saleI
     influenciadorNome:null,comissaoPercentual:0,
   }})
   await tx.portalReferralClaim.update({where:{id:claim.id},data:{
-    rewardCouponId:coupon.id,status:'beneficio_emitido',verifiedAt:new Date(),
+    qualifiedSaleId:sale.id,rewardCouponId:coupon.id,status:'beneficio_emitido',verifiedAt:new Date(),
   }})
   return {awarded:true,couponId:coupon.id}
 }

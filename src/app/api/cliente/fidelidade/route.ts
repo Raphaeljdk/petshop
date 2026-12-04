@@ -5,14 +5,25 @@ import { db } from '@/lib/db'
 import { getClienteLogado } from '@/lib/auth-helpers'
 import { experienceError, loyaltyBalance } from '@/lib/customer-experience'
 
+import { clubBalances, pointAllocations, syncClub } from '@/lib/club-ledger'
+
 export async function GET() {
   try {
     const cliente = await getClienteLogado()
     if (!cliente)
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    return NextResponse.json(await loyaltyBalance(db, cliente.id), {
-      headers: { 'Cache-Control': 'private, no-store' },
-    })
+    const base = await loyaltyBalance(db, cliente.id),
+      bonus = await clubBalances(db, cliente.id)
+    return NextResponse.json(
+      {
+        ...base,
+        earned: base.earned + bonus.pointsEarned,
+        balance: base.balance + bonus.pointsEarned,
+      },
+      {
+        headers: { 'Cache-Control': 'private, no-store' },
+      },
+    )
   } catch (error) {
     return experienceError(error)
   }
@@ -28,7 +39,10 @@ export async function POST(req: NextRequest) {
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${cliente.id}))`
         const { config, balance } = await loyaltyBalance(tx, cliente.id)
-        if (!config?.active || balance < config.rewardPoints) return null
+        if (!config?.active) return null
+        await syncClub(tx, cliente.id)
+        const bonus = await clubBalances(tx, cliente.id)
+        if (balance + bonus.pointsEarned < config.rewardPoints) return null
         const code = 'CLUBE-' + randomBytes(8).toString('hex').toUpperCase()
         await tx.cupom.create({
           data: {
@@ -42,13 +56,21 @@ export async function POST(req: NextRequest) {
             fimEm: new Date(Date.now() + 90 * 86400000),
           },
         })
-        return tx.loyaltyRedemption.create({
+        const redemption = await tx.loyaltyRedemption.create({
           data: {
             clienteId: cliente.id,
             points: config.rewardPoints,
             couponCode: code,
           },
         })
+        const allocations = pointAllocations(
+          bonus.lots,
+          config.rewardPoints,
+          redemption.id,
+        )
+        if (allocations.length)
+          await tx.clubAllocation.createMany({ data: allocations })
+        return redemption
       },
       { isolationLevel: 'Serializable' },
     )

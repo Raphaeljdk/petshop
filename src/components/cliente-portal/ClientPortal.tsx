@@ -46,7 +46,7 @@ export function ClientPortal() {
     if(initialized.current)return
     initialized.current=true
     const intent=consumeIntent()
-    const mapped:Record<ShopIntent['destination'],TabClient>={perfil:'inicio',loja:'loja',carrinho:'loja',agendamentos:'agendamentos',planos:'pets',blog:'blog'}
+    const mapped:Record<ShopIntent['destination'],TabClient>={perfil:'inicio',loja:'loja',carrinho:'loja',agendamentos:'agendamentos',planos:'pets',indicacao:'pets',blog:'blog'}
     const tab=intent?mapped[intent.destination]:TABS.find(t=>'#'+t.id===location.hash)?.id || 'inicio'
     if(location.hash!=='#'+tab)window.history.replaceState({tab},'',location.pathname+location.search+'#'+tab)
     setEntry({tab,intent})
@@ -235,7 +235,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
             />
           )}
           {tab === 'agendamentos' && <ClientAgendamentos openBooking={intent?.destination === 'agendamentos'} />}
-          {tab === 'pets' && <><ClientMeusPets /><ClientCareHub initialPlan={intent?.destination==='planos'?intent.id:undefined} onShop={() => setTab('loja')} /></>}
+          {tab === 'pets' && <><ClientMeusPets /><ClientCareHub referral={intent?.destination==='indicacao'?intent.id:undefined} initialPlan={intent?.destination==='planos'?intent.id:undefined} onShop={() => setTab('loja')} /></>}
           {tab === 'vacinas' && <ClientVacinas />}
           {tab === 'compras' && <ClientMinhasCompras onRepeat={repeatPurchase} repeating={repeating} />}
           {tab === 'blog' && <ClientBlog onShop={() => setTab('loja')} />}

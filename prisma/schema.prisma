@@ -50,6 +50,7 @@ model Cliente {
   reviews ProductReview[]
   bookingRequests BookingRequest[]
   redemptions LoyaltyRedemption[]
+  clubEntries ClubEntry[]
 }
 
 model Pet {
@@ -486,6 +487,83 @@ model BookingRequest {
   @@index([status, desiredAt])
 }
 
+model ClubRule {
+  id String @id @default(cuid())
+  title String
+  source String
+  asset String
+  fixed Int
+  rateBps Int @default(0)
+  minimumCents Int @default(0)
+  maximumGrant Int?
+  minUseCents Int @default(0)
+  maxUseCents Int?
+  category String?
+  productId String?
+  service String?
+  validDays Int?
+  createdBy String
+  createdAt DateTime @default(now())
+  startsAt DateTime?
+  endsAt DateTime?
+  approvedBy String?
+  stoppedBy String?
+  entries ClubEntry[]
+  @@index([source, startsAt])
+}
+
+model ClubEntry {
+  id String @id @default(cuid())
+  clienteId String
+  ruleId String
+  sourceKey String
+  amount Int
+  basisCents Int
+  happenedAt DateTime
+  expiresAt DateTime?
+  createdAt DateTime @default(now())
+  operator String?
+  reason String?
+  rule ClubRule @relation(fields:[ruleId],references:[id],onDelete:Restrict)
+  cliente Cliente @relation(fields:[clienteId],references:[id],onDelete:Restrict)
+  reversal ClubReversal?
+  allocations ClubAllocation[]
+  @@unique([ruleId, clienteId, sourceKey])
+  @@index([clienteId, happenedAt])
+}
+
+model ClubReversal {
+  entryId String @id
+  createdAt DateTime @default(now())
+  reason String
+  operator String?
+  entry ClubEntry @relation(fields:[entryId],references:[id],onDelete:Restrict)
+}
+
+model ClubAllocation {
+  entryId String
+  redemptionId String
+  amount Int
+  entry ClubEntry @relation(fields:[entryId],references:[id],onDelete:Restrict)
+  redemption LoyaltyRedemption @relation(fields:[redemptionId],references:[id],onDelete:Restrict)
+  @@id([entryId, redemptionId])
+}
+
+model ClubMilestone {
+  id String @id @default(cuid())
+  kind String
+  title String
+  description String
+  points Int
+  createdAt DateTime @default(now())
+  createdBy String
+  publishedAt DateTime?
+  approvedBy String?
+  retiredAt DateTime?
+  retiredBy String?
+  @@index([kind, points])
+}
+
 model LoyaltyConfig {
   id String @id @default("default")
   active Boolean @default(false)
@@ -500,6 +578,7 @@ model LoyaltyRedemption {
   id String @id @default(cuid())
   clienteId String
   points Int
+  allocations ClubAllocation[]
   couponCode String @unique
   createdAt DateTime @default(now())
   cliente Cliente @relation(fields: [clienteId], references: [id], onDelete: Cascade)
@@ -824,6 +903,7 @@ model PortalReferralClaim {
   createdAt DateTime @default(now())
   verifiedAt DateTime?
   verifiedByUserId String?
+  qualifiedSaleId String?
   rewardCouponId String?
   @@index([inviterId, status])
 }
@@ -837,6 +917,7 @@ model PortalGiftRequest {
   message String?
   amountCents Int
   status String @default("solicitado")
+  expiresAt DateTime?
   voucherCode String? @unique
   balanceCents Int @default(0)
   paidAt DateTime?

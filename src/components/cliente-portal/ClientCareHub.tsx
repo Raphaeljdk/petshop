@@ -81,7 +81,7 @@ function Section({ title, hint, children, open=false }: {
   </details>
 }
 
-export function ClientCareHub({ onShop, initialPlan }: { onShop:()=>void; initialPlan?:string }) {
+export function ClientCareHub({ onShop, initialPlan, referral }: { onShop:()=>void; initialPlan?:string; referral?:string }) {
   const [data,setData] = useState<PortalData|null>(null)
   const [loading,setLoading] = useState(true)
   const [err,setErr] = useState('')
@@ -96,7 +96,7 @@ export function ClientCareHub({ onShop, initialPlan }: { onShop:()=>void; initia
   const [autorizarBlog,setAutorizarBlog] = useState(false)
   const [nextDate,setNextDate] = useState('')
   const [prefs,setPrefs] = useState<Prefs>(defaultPrefs)
-  const [refCode,setRefCode] = useState('')
+  const [refCode,setRefCode] = useState(referral || '')
   const [giftName,setGiftName] = useState('')
   const [giftPhone,setGiftPhone] = useState('')
   const [giftValue,setGiftValue] = useState('50')
@@ -416,6 +416,7 @@ export function ClientCareHub({ onShop, initialPlan }: { onShop:()=>void; initia
           <Button size="sm" variant="outline" onClick={()=>
             void navigator.clipboard?.writeText(data.referralCode||'').then(()=>toast.success('Código copiado.')).catch(()=>toast.error('Não foi possível copiar.'))
           }>Copiar código</Button>
+          <Button size="sm" variant="outline" onClick={()=>{const link=new URL('/indicacao/'+encodeURIComponent(data.referralCode!),window.location.origin);window.location.assign('https://wa.me/?text='+encodeURIComponent('Meu convite para a Matilha Prado '+link.href))}}>Compartilhar no WhatsApp</Button>
         </> : <Button size="sm" disabled={busy} onClick={()=>void act({action:'referral-code'},'Código criado.')}>Gerar meu código</Button>}
       </div>
       <div className="flex flex-wrap gap-2">

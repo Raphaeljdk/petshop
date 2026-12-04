@@ -93,6 +93,7 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      MATILHA_PUBLIC_ORIGIN: base,
       PORT: '3158',
       HOSTNAME: '127.0.0.1',
       NODE_ENV: 'production',
@@ -157,6 +158,11 @@ try {
     ).status(),
     200,
   )
+  assert.equal((await ctx.request.get(base + '/api/admin/clube')).status(),403)
+  const wallet=await ctx.request.get(base+'/api/cliente/clube')
+  assert.equal(wallet.status(),200)
+  assert.match(wallet.headers()['cache-control'],/no-store/)
+  assert.equal((await wallet.json()).points,0)
   await page.goto(base + '/login?carteirinha=' + key)
   await page.getByRole('heading', { name: 'Pet de teste 1' }).waitFor()
   assert.equal((await ctx.request.get(file + other)).status(), 404)
@@ -207,6 +213,17 @@ try {
         fullPage: true,
       })
   }
+  await page.goto(base + '/#inicio')
+  const walletPanel=page.getByRole('region',{name:'Minha carteira Matilha'})
+  await walletPanel.getByText('0 pontos',{exact:true}).waitFor()
+  await walletPanel.getByRole('button',{name:'Atualizar carteira'}).click()
+  await walletPanel.getByRole('button',{name:'Atualizar carteira'}).waitFor()
+  for(const width of [320,375,390,430,768,1024,1440,1920]){
+    await page.setViewportSize({width,height:900})
+    assert.ok(await walletPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    if(width===390||width===1440)await walletPanel.screenshot({path:'test-results/portal/carteira-'+width+'-'+engine+'.png'})
+  }
+  await page.goto(base+'/carteirinha/'+key)
   if (engine === 'chromium') {
     await page.waitForFunction(
       async () =>

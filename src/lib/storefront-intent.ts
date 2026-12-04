@@ -1,5 +1,5 @@
 export type ShopIntent = {
-  destination: 'perfil' | 'agendamentos' | 'carrinho' | 'loja' | 'planos' | 'blog'
+  destination: 'perfil' | 'agendamentos' | 'carrinho' | 'loja' | 'planos' | 'blog' | 'indicacao'
   id?: string
 }
 const KEY = 'matilha:vitrine:destino'
@@ -17,7 +17,7 @@ export function consumeIntent(): ShopIntent | null {
     sessionStorage.removeItem(KEY)
     if (!raw) return null
     const value = JSON.parse(raw)
-    if (!['perfil', 'agendamentos', 'carrinho', 'loja', 'planos', 'blog'].includes(value?.destination))
+    if (!['perfil', 'agendamentos', 'carrinho', 'loja', 'planos', 'blog', 'indicacao'].includes(value?.destination))
       return null
     return {
       destination: value.destination,

@@ -28,6 +28,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { toast } from 'sonner'
 import type { Notificacao } from '@/lib/types'
 import { InstallAppCard } from '@/components/pwa/InstallAppCard'
+import { ClubManagement } from './ClubManagement'
 import { CustomerExperienceAdmin } from './CustomerExperienceAdmin'
 import { PortalEditorialAdmin } from './PortalEditorialAdmin'
 import { SalesInsights } from '@/components/dashboard/SalesInsights'
@@ -271,6 +272,7 @@ function AdminPanelImpl() {
             {tab === 'cupons' && <CuponsView />}
             {tab === 'dashboard' && <SalesInsights />}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
+            {tab === 'relacionamento' && <ClubManagement />}
             {tab === 'relacionamento' && <PortalEditorialAdmin />}
           </div>
         </main>

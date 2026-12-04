@@ -10,7 +10,13 @@ export class AuthError extends Error {
 
 export function assertSameOrigin(req: NextRequest) {
   const origin = req.headers.get('origin')
-  if (req.headers.get('sec-fetch-site') === 'cross-site' || (origin && origin !== req.nextUrl.origin)) {
+  const behindConfiguredProxy = origin && [
+    process.env.MATILHA_PUBLIC_ORIGIN,
+    process.env.VERCEL_URL && 'https://' + process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL && 'https://' + process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL && 'https://' + process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ].some(value => value === origin && origin === 'https://' + req.headers.get('host'))
+  if (req.headers.get('sec-fetch-site') === 'cross-site' || (origin && origin !== req.nextUrl.origin && !behindConfiguredProxy)) {
     throw new AuthError('Solicitação não permitida.', 403)
   }
 }
