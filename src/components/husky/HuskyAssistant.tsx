@@ -129,7 +129,7 @@ export function HuskyAssistant({
         {hidden ? 'Reativar Husky' : 'Conversar com o Husky'}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent className="max-h-[85dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto [overflow-wrap:anywhere] [&>*]:min-w-0">
           <DialogTitle className="flex items-center gap-3">
             <img
               src="/images/vitrine/husky-400.webp"
@@ -232,7 +232,7 @@ export function HuskyAssistant({
               )}
             </div>
           )}
-          <form onSubmit={ask} className="flex gap-2">
+          <form onSubmit={ask} className="flex min-w-0 gap-2">
             <input
               className="min-w-0 flex-1 rounded border p-2"
               aria-label="Sua pergunta"
