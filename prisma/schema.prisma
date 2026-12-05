@@ -487,6 +487,60 @@ model BookingRequest {
   @@index([status, desiredAt])
 }
 
+model ManagementEdition {
+  id String @id @default(cuid())
+  title String
+  content Json
+  author String
+  createdAt DateTime @default(now())
+  startsAt DateTime?
+  endsAt DateTime?
+  publishedAt DateTime?
+  withdrawnAt DateTime?
+  @@index([startsAt, endsAt])
+}
+model ManagementCampaign {
+  id String @id @default(cuid())
+  title String
+  trigger String
+  channel String
+  message String
+  days Int
+  frequencyDays Int
+  targetId String @default("")
+  startsAt DateTime
+  endsAt DateTime
+  active Boolean @default(false)
+  author String
+  cursor String?
+  createdAt DateTime @default(now())
+  @@index([active, startsAt, endsAt])
+}
+model ManagementAudit {
+  id String @id @default(cuid())
+  actor String
+  action String
+  record String
+  before Json?
+  after Json?
+  createdAt DateTime @default(now())
+  @@index([record, createdAt])
+  @@index([createdAt])
+}
+model ManagementVisit {
+  id String @id
+  day DateTime
+  campaign String?
+  purchase Boolean @default(false)
+  booking Boolean @default(false)
+  @@index([day, campaign])
+}
+model ManagementCartSignal {
+  clienteId String @id
+  itemCount Int
+  updatedAt DateTime @updatedAt
+}
+
 model ClubRule {
   id String @id @default(cuid())
   title String

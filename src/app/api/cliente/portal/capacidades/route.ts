@@ -6,6 +6,7 @@ export async function GET() {
   try {
     await portalCliente()
     return NextResponse.json({
+      marketingSignalsEnabled: process.env.MATILHA_MARKETING_APPROVED === 'true',
       subscriptionsEnabled: process.env.PORTAL_SUBSCRIPTIONS_ENABLED === 'true',
       giftRedemptionEnabled: process.env.PORTAL_GIFT_REDEMPTION_ENABLED === 'true',
       notificationsEnabled: process.env.PORTAL_NOTIFICATIONS_ENABLED === 'true',

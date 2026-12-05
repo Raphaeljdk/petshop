@@ -1912,3 +1912,12 @@
     display: flex;
   }
 }
+.mp-store [hidden]{display:none!important}
+.mp-campaign-product{float:right;margin:.5rem;background:#fff;border-radius:1rem;overflow:hidden}
+.mp-campaign-product img{object-fit:contain}
+.mp-store[data-intensidade="suave"] .mp-stage{--tilt:0deg!important;--look-y:0px!important}
+.mp-store[data-intensidade="suave"] .mp-sparks{display:none}
+.mp-store[data-tema="natal"] .mp-orbit,.mp-store[data-tema="aniversario"] .mp-orbit{border-color:#f2c07b}
+.mp-store[data-tema="halloween"] .mp-orbit,.mp-store[data-tema="carnaval"] .mp-orbit{border-color:#b999ef}
+.mp-store[data-tema="pascoa"] .mp-orbit,.mp-store[data-tema="dia-dos-animais"] .mp-orbit{border-color:#85d5bf}
+.mp-store[data-tema="ano-novo"] .mp-orbit,.mp-store[data-tema="black-friday"] .mp-orbit{border-color:#eee7d6}

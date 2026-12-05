@@ -49,7 +49,7 @@ function moveTo(id: string, focus = false) {
     behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
   })
 }
-export function AuthScreen({ initialProductId }: { initialProductId?: string } = {}) {
+export function AuthScreen({ initialProductId, editorialPreview }: { initialProductId?: string; editorialPreview?: ShopInfo['edition'] } = {}) {
   const { sessao, loading } = useAuth()
   const catalog = useStoreFeed<ShopProduct[]>('/api/public/produtos')
   const info = useStoreFeed<ShopInfo>('/api/public/vitrine')
@@ -57,7 +57,14 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
     () => (Array.isArray(catalog.data) ? catalog.data.filter(available) : empty),
     [catalog.data],
   )
-  const groups = useMemo(() => catalogGroups(products), [products])
+  const edition = editorialPreview ?? info.data?.edition
+  const groups = useMemo(() => {
+    const groups = catalogGroups(products)
+    if (!edition?.categoryOrder.length) return groups
+    const index = new Map(edition.categoryOrder.map((key,i) => [key,i]))
+    return groups.sort((a,b) => (index.get(a.id) ?? Infinity) - (index.get(b.id) ?? Infinity))
+  }, [products, edition])
+  const hidden = edition?.hidden || []
   const [viewed, setViewed] = useState<string[]>([])
   const categoryIds = useMemo(() => new Set(groups.map((g) => g.id)), [groups])
   const [filter, setFilter] = useState<ShopFilter>({ shelf: 'catalogo' })
@@ -71,7 +78,8 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
   const [role, setRole] = useState<AccountRole>('CLIENTE')
   const [busy, setBusy] = useState(false)
   const [paused, setPaused] = useState(false)
-  useStoreEntrances(paused)
+  const still = paused || edition?.motion === 'estatico'
+  useStoreEntrances(still)
   const [activeNav, setActiveNav] = useState('inicio')
   const trigger = useRef<HTMLElement | null>(null)
   const requested = useRef(false)
@@ -143,6 +151,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
     const id = initialProductId || params.get('produto'),
       campaign = params.get('campanha')
     if (id && catalog.status === 'error') return
+    if (campaign && info.status === 'loading' && !editorialPreview) return
     started.current = true
     if (id) {
       const match = catalog.data?.find((p) => p.id === id || p.variantes?.some((v) => v.id === id))
@@ -154,14 +163,14 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
         toast.info('Este produto saiu da vitrine.')
       }
     } else if (campaign) {
-      const season = activeSeason()
-      const shelf = season && campaign === season ? seasonalCampaigns[season].destination : campaign
-      if (shelf === 'novidades' || shelf === 'ofertas') {
+      const season = edition?.theme || activeSeason()
+      const shelf = edition && campaign === edition.id ? edition.shelf : season && campaign === season ? seasonalCampaigns[season].destination : campaign
+      if (shelf === 'novidades' || shelf === 'ofertas' || shelf === 'catalogo') {
         setFilter({ shelf })
         moveTo('produtos', true)
       }
     }
-  }, [catalog.status, catalog.data, initialProductId])
+  }, [catalog.status, catalog.data, initialProductId, edition, editorialPreview, info.status])
   function account(
     intent: ShopIntent = { destination: 'perfil' },
     m: AccountMode = 'login',
@@ -213,7 +222,10 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
     account({ destination: 'agendamentos' })
   }
   function navTo(id: string) {
-    if (id === 'ofertas') shop('ofertas')
+    if (id === 'marcas' && hidden.includes('marcas') || id === 'categorias' && hidden.includes('categorias')) shop()
+    else if(id === 'servicos' && hidden.includes('banho')) book()
+    else if(id === 'planos' && hidden.includes('planos')) account({destination:'planos'})
+    else if (id === 'ofertas') shop('ofertas')
     else if (id === 'produtos') shop()
     else moveTo(id, true)
   }
@@ -228,7 +240,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
         .slice(0, 4)
     : []
   return (
-    <div className="mp-store">
+    <div className="mp-store" data-tema={edition?.theme} data-intensidade={edition?.motion}>
       <a href="#conteudo" className="skip-link">
         Pular para o conteúdo
       </a>
@@ -238,7 +250,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
             <img className="mp-official-logo" src="/images/vitrine/logo-oficial.webp" alt="Matilha Prado" width="150" height="196" />
           </a>
           <nav className="mp-nav" aria-label="Navegação principal">
-            {nav.map(([name, id]) => (
+            {nav.filter(([,id]) => !(id === 'marcas' && hidden.includes('marcas') || id === 'servicos' && hidden.includes('banho') || id === 'planos' && hidden.includes('planos'))).map(([name, id]) => (
               <button
                 key={id}
                 aria-current={
@@ -252,6 +264,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
           </nav>
           <div className="mp-tools">
             <StoreMenu
+              hidden={hidden.map(s=>s==='banho'?'servicos':s)}
               navigate={navTo}
               register={
                 !sessao.autenticado ? () => account({ destination: 'perfil' }, 'cadastro') : undefined
@@ -279,17 +292,18 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
       </header>
       <main id="conteudo" tabIndex={-1}>
         <StoreHero
-          paused={paused}
+          paused={still}
+          edition={edition}
           onPause={() => setPaused((v) => !v)}
           onShop={shop}
           onBook={book}
-          onSpa={() => moveTo('servicos', true)}
+          onSpa={() => navTo('servicos')}
           categories={categoryIds}
-          productFor={(slot) => products.find((p) => p.id === info.data?.mascotProducts?.[slot])}
+          productFor={(slot) => products.find((p) => p.id === (edition?.mascotProducts[slot] || info.data?.mascotProducts?.[slot]))}
           onProduct={setProduct}
         />
         <div className="mp-wrap mp-body">
-          <CategoryNav
+          {!hidden.includes('categorias') && <CategoryNav
             groups={groups}
             loading={catalog.status === 'loading'}
             offers={products.some(
@@ -297,17 +311,17 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
             )}
             onSelect={(id) => shop('catalogo', id)}
             onOffers={() => shop('ofertas')}
-            onServices={() => moveTo('servicos', true)}
-          />
-          <SpaBanner paused={paused} onOpen={() => moveTo('servicos', true)} />
-          <BrandNav products={products} onSelect={(b) => shop('catalogo', undefined, b)} />
-          <PlansRibbon onOpen={() => moveTo('planos', true)} />
-          <Campaigns info={info.data} onShop={shop} />
+            onServices={() => navTo('servicos')}
+          />}
+          {!hidden.includes('banho') && <SpaBanner paused={still} onOpen={() => navTo('servicos')} />}
+          {!hidden.includes('marcas') && <BrandNav products={products} onSelect={(b) => shop('catalogo', undefined, b)} />}
+          {!hidden.includes('planos') && <PlansRibbon onOpen={() => navTo('planos')} />}
+          {!hidden.includes('campanha') && <Campaigns info={info.data} edition={edition} product={products.find(p=>p.id===edition?.bannerProductId)} onProduct={setProduct} onShop={shop} />}
           <PublicProducts
             key={revision}
             products={Array.isArray(catalog.data) ? catalog.data : empty}
             viewed={viewed}
-            featured={info.data?.featured || noIds}
+            featured={edition?.featured.length ? edition.featured : info.data?.featured || noIds}
             onSignIn={() => account({ destination: 'loja' })}
             groups={groups}
             filter={filter}
@@ -319,14 +333,14 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
             onFavorite={favorite}
             favoriteBusy={favoriteBusy}
           />
-          <CareDetails
+          <CareDetails hidden={hidden}
             info={info.data}
             loading={info.status === 'loading'}
             retry={info.retry}
             onBook={book}
             onPlan={(id) => account({ destination: 'planos', id })}
           />
-          <section id="blog" className="mp-section">
+          {!hidden.includes('blog') && <section id="blog" className="mp-section">
             <ClientBlog
               publicView
               onShop={() => shop()}
@@ -337,7 +351,7 @@ export function AuthScreen({ initialProductId }: { initialProductId?: string } =
                 else shop()
               }}
             />
-          </section>
+          </section>}
           <StoreFooter
             onRegister={() => account({ destination: 'perfil' }, 'cadastro')}
             onStaff={() => account({ destination: 'perfil' }, 'login', 'ADMIN')}

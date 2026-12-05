@@ -53,6 +53,7 @@ export function StoreHero({
   onBook,
   onSpa,
   categories,
+  edition,
   productFor,
   onProduct,
 }: {
@@ -61,6 +62,7 @@ export function StoreHero({
   onShop: (s: Shelf, c?: string) => void
   onBook: () => void
   onSpa: () => void
+  edition?: import('@/lib/storefront-content').ShopInfo['edition']
   categories: Set<string>
   productFor: (slot: string) => ShopProduct | undefined
   onProduct: (p: ShopProduct) => void
@@ -83,7 +85,8 @@ export function StoreHero({
     setReaction('carinho')
     timer.current = setTimeout(() => setReaction(null), 850)
   }
-  const current = slides[slide]
+  const base = slides[slide]
+  const current = slide === 0 && edition ? { ...base, label:edition.badge||base.label, title:edition.headline||base.title, accent:edition.accent||base.accent, description:edition.description||base.description, shelf:edition.shelf } : base
   function follow(e: PointerEvent<HTMLElement>) {
     const node = stage.current
     if (!node || frame.current?.dataset.motion !== 'true' || e.pointerType !== 'mouse') return
@@ -225,6 +228,7 @@ export function StoreHero({
         <button
           type="button"
           className="mp-motion-control"
+          hidden={edition?.motion === 'estatico'}
           onClick={onPause}
           aria-label={paused ? 'Ativar animações' : 'Pausar animações'}
           aria-pressed={paused}

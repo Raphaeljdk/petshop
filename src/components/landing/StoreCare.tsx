@@ -38,8 +38,10 @@ export function CareDetails({
   retry,
   onBook,
   onPlan,
+  hidden = [],
 }: {
   info: ShopInfo | null
+  hidden?: NonNullable<ShopInfo['edition']>['hidden']
   loading: boolean
   retry: () => void
   onBook: () => void
@@ -55,7 +57,7 @@ export function CareDetails({
   }
   return (
     <>
-      <section className="mp-section" id="servicos">
+      <section hidden={hidden.includes('banho')} className="mp-section" id="servicos">
         <div className="mp-heading">
           <Scissors className="mp-heading-icon" />
           <div>
@@ -102,7 +104,7 @@ export function CareDetails({
           </details>
         </div>
       </section>
-      <section className="mp-section" id="planos">
+      <section hidden={hidden.includes('planos')} className="mp-section" id="planos">
         <div className="mp-heading">
           <Crown className="mp-heading-icon" />
           <div>
@@ -189,15 +191,15 @@ export function CareDetails({
     </>
   )
 }
-export function Campaigns({
-  info,
-  onShop,
-}: {
+export function Campaigns({info,onShop,edition,product,onProduct}: {
   info: ShopInfo | null
-  onShop: (s: 'ofertas' | 'novidades') => void
+  edition?: ShopInfo['edition']
+  product?: import('@/lib/storefront-catalog').ShopProduct
+  onProduct: (product: import('@/lib/storefront-catalog').ShopProduct) => void
+  onShop: (s: 'ofertas' | 'novidades' | 'catalogo') => void
 }) {
-  const season = activeSeason(),
-    campaign = season ? seasonalCampaigns[season] : null
+  const season = edition?.theme ?? activeSeason()
+  const campaign = edition ? {label:edition.title,title:edition.description,destination:edition.shelf} : season ? seasonalCampaigns[season] : null
   const coupons = info?.coupons || []
   if (!campaign && !coupons.length) return null
   return (
@@ -208,6 +210,7 @@ export function Campaigns({
       </div>
       {campaign && (
         <div className={'mp-season ' + season}>
+          {product?.imageUrl && <button className="mp-campaign-product" onClick={()=>onProduct(product)}><img src={product.imageUrl} alt={product.nome} loading="lazy" width="112" height="112"/></button>}
           <h3>{campaign.label}</h3>
           <p>{campaign.title}</p>
           <button className="mp-btn mp-light" onClick={() => onShop(campaign.destination)}>
@@ -223,7 +226,7 @@ export function Campaigns({
                   ' ' +
                   ((typeof window === 'undefined' ? '' : window.location.origin) +
                     '/loja?campanha=' +
-                    season),
+                    encodeURIComponent(edition?.id || season || '')),
               )
             }
           >

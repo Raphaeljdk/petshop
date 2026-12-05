@@ -28,6 +28,8 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { toast } from 'sonner'
 import type { Notificacao } from '@/lib/types'
 import { InstallAppCard } from '@/components/pwa/InstallAppCard'
+import { EditorialManager } from './EditorialManager'
+import { ManagementConsole } from './ManagementConsole'
 import { ClubManagement } from './ClubManagement'
 import { CustomerExperienceAdmin } from './CustomerExperienceAdmin'
 import { PortalEditorialAdmin } from './PortalEditorialAdmin'
@@ -270,10 +272,10 @@ function AdminPanelImpl() {
             {tab === 'pagamentos' && <PagamentosView refreshSignal={pagamentosRefreshSignal} />}
             {tab === 'fiscal' && <FiscalView />}
             {tab === 'cupons' && <CuponsView />}
-            {tab === 'dashboard' && <SalesInsights />}
+            {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
             {tab === 'relacionamento' && <ClubManagement />}
-            {tab === 'relacionamento' && <PortalEditorialAdmin />}
+            {tab === 'relacionamento' && <><PortalEditorialAdmin /><EditorialManager /></>}
           </div>
         </main>
       </div>
