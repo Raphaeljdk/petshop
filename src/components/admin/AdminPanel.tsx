@@ -1,5 +1,6 @@
 'use client'
 
+import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import { useCallback, useEffect, useState } from 'react'
 import { LogOut, Radio, ChevronRight, Menu, Search, Command as CommandIcon } from 'lucide-react'
 import { Sidebar, type TabId } from '@/components/layout/Sidebar'
@@ -272,7 +273,7 @@ function AdminPanelImpl() {
             {tab === 'pagamentos' && <PagamentosView refreshSignal={pagamentosRefreshSignal} />}
             {tab === 'fiscal' && <FiscalView />}
             {tab === 'cupons' && <CuponsView />}
-            {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /></>}
+            {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
             {tab === 'relacionamento' && <ClubManagement />}
             {tab === 'relacionamento' && <><PortalEditorialAdmin /><EditorialManager /></>}

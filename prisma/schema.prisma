@@ -1253,3 +1253,22 @@ model ComandaPagamentoPOS {
  @@unique([adquirente,terminal,referencia])
  @@index([processoId])
 }
+
+model AssistantUsage {
+ month String @id
+ requests Int @default(0)
+ tokens Int @default(0)
+ reservedCents Int @default(0)
+}
+model AssistantInbound {
+ event String @id
+ month String
+ topic String
+ status String @default("recebido")
+ createdAt DateTime @default(now())
+ @@index([month])
+}
+model AssistantOptIn {
+ contact String @id
+ createdAt DateTime @default(now())
+}
