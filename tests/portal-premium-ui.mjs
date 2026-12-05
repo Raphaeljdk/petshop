@@ -213,6 +213,11 @@ try {
         fullPage: true,
       })
   }
+  // O convite de instalação abre após 3,5 s e torna a carteira inacessível até ser dispensado.
+  await page.addLocatorHandler(page.getByRole('dialog', { name: 'Adicionar à tela inicial?' }), async () => {
+    await page.getByRole('button', { name: 'Agora não' }).click()
+  })
+  await page.evaluate(() => sessionStorage.setItem('matilha:install:seen:v1', '1'))
   await page.goto(base + '/#inicio')
   const walletPanel=page.getByRole('region',{name:'Minha carteira Matilha'})
   await walletPanel.getByText('0 pontos',{exact:true}).waitFor()
