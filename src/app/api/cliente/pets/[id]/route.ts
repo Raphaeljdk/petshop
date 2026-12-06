@@ -19,6 +19,7 @@ export async function PUT(
         especie: z.string().trim().min(1).max(50),
         raca: z.string().max(100).nullable(),
         idade: z.string().max(50).nullable(),
+        sexo: z.string().trim().max(30).nullable().optional(),
         peso: z.string().max(30).nullable(),
       })
       .strict()

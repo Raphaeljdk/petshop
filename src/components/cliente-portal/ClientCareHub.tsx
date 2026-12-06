@@ -1,4 +1,5 @@
 'use client'
+import { PushPreferences } from './PushPreferences'
 
 import { useEffect, useState } from 'react'
 import { BookHeart, Camera, Gift, HeartHandshake, Syringe, Bell, Sparkles, Users, Repeat, Pencil, Trash2 } from 'lucide-react'
@@ -80,7 +81,7 @@ function Section({ title, hint, children, open=false }: {
   </details>
 }
 
-export function ClientCareHub({ onShop }: { onShop:()=>void }) {
+export function ClientCareHub({ onShop, initialPlan, referral }: { onShop:()=>void; initialPlan?:string; referral?:string }) {
   const [data,setData] = useState<PortalData|null>(null)
   const [loading,setLoading] = useState(true)
   const [err,setErr] = useState('')
@@ -95,7 +96,7 @@ export function ClientCareHub({ onShop }: { onShop:()=>void }) {
   const [autorizarBlog,setAutorizarBlog] = useState(false)
   const [nextDate,setNextDate] = useState('')
   const [prefs,setPrefs] = useState<Prefs>(defaultPrefs)
-  const [refCode,setRefCode] = useState('')
+  const [refCode,setRefCode] = useState(referral || '')
   const [giftName,setGiftName] = useState('')
   const [giftPhone,setGiftPhone] = useState('')
   const [giftValue,setGiftValue] = useState('50')
@@ -104,6 +105,12 @@ export function ClientCareHub({ onShop }: { onShop:()=>void }) {
   const [pdfTitle,setPdfTitle]=useState('')
   const [pdfFile,setPdfFile]=useState<File|null>(null)
 
+  useEffect(()=>{
+    if(initialPlan && data && !loading) {
+      const el=document.getElementById('plano-'+initialPlan)
+      el?.focus({preventScroll:true});el?.scrollIntoView({block:'center'})
+    }
+  },[initialPlan, Boolean(data),loading])
   useEffect(()=>{
     let alive=true
     portalRequest<PortalData>('/api/cliente/portal').then((value)=>{
@@ -325,14 +332,15 @@ export function ClientCareHub({ onShop }: { onShop:()=>void }) {
     </Section>
 
     <Section title="Avisos dentro do portal" hint="Histórico de lembretes que a Matilha Prado registrou na sua conta.">
+      <PushPreferences/>
       {data.notifications?.length ? data.notifications.map((n)=><div key={n.id} className="rounded-lg border p-3 text-xs">
         <p>{n.text}</p>{n.sentAt&&<p className="mt-1 text-muted-foreground">{new Date(n.sentAt).toLocaleString('pt-BR')}</p>}
       </div>):<p className="text-xs text-muted-foreground">Nenhum aviso registrado no momento.</p>}
     </Section>
 
-    <Section title="Planos de banho e cuidados" hint="Pacotes disponíveis, mediante aprovação da loja; solicitar não efetua pagamento nem ativa sessões automaticamente.">
+    <Section open={Boolean(initialPlan)} title="Planos de banho e cuidados" hint="Pacotes disponíveis, mediante aprovação da loja; solicitar não efetua pagamento nem ativa sessões automaticamente.">
       <div className="grid gap-3 sm:grid-cols-2">
-        {data.plans.map((plan)=><div className="space-y-2 rounded-xl border p-3" key={plan.id}>
+        {data.plans.map((plan)=><div id={'plano-'+plan.id} tabIndex={-1} className="space-y-2 rounded-xl border p-3" key={plan.id}>
           <h3 className="font-semibold">{plan.title}</h3><p className="text-xs text-muted-foreground">{plan.description}</p>
           <p className="text-sm">{plan.sessions} sessões · {plan.durationDays} dias · <strong>{money(plan.priceCents)}</strong></p>
           <Button size="sm" disabled={!petKey||busy} onClick={()=>void act({action:'plan-request',planId:plan.id,petKey},'Solicitação enviada.')}>Solicitar para {petName}</Button>
@@ -408,6 +416,7 @@ export function ClientCareHub({ onShop }: { onShop:()=>void }) {
           <Button size="sm" variant="outline" onClick={()=>
             void navigator.clipboard?.writeText(data.referralCode||'').then(()=>toast.success('Código copiado.')).catch(()=>toast.error('Não foi possível copiar.'))
           }>Copiar código</Button>
+          <Button size="sm" variant="outline" onClick={()=>{const link=new URL('/indicacao/'+encodeURIComponent(data.referralCode!),window.location.origin);window.location.assign('https://wa.me/?text='+encodeURIComponent('Meu convite para a Matilha Prado '+link.href))}}>Compartilhar no WhatsApp</Button>
         </> : <Button size="sm" disabled={busy} onClick={()=>void act({action:'referral-code'},'Código criado.')}>Gerar meu código</Button>}
       </div>
       <div className="flex flex-wrap gap-2">

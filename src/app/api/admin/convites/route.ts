@@ -40,10 +40,12 @@ export async function POST(req: NextRequest) {
     const code = randomBytes(32).toString('hex')
     const invitation = await db.$transaction(async tx => {
       await tx.adminInvitation.updateMany({ where: { email, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } })
-      return tx.adminInvitation.create({
+      const invitation=await tx.adminInvitation.create({
         data: { email, tokenHash: createHash('sha256').update(code).digest('hex'), expiresAt: new Date(Date.now() + 48 * 60 * 60_000), createdById: admin.id },
         select: publicFields,
       })
+      await tx.managementAudit.create({data:{actor:admin.id,action:'convidar_administrador',record:invitation.id,after:{role:'ADMIN'}}})
+      return invitation
     })
     // O código é exibido uma única vez. Não há envio automático de mensagens.
     return authJson({ success: true, invitation, code }, 201)
@@ -53,14 +55,17 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   try {
     assertSameOrigin(req)
-    await requireAdmin()
+    const admin=await requireAdmin()
     const id = req.nextUrl.searchParams.get('id')
     if (!id || id.length > 100) throw new AuthError('Convite inválido.')
-    const result = await db.adminInvitation.updateMany({
+    await db.$transaction(async tx=>{
+    const result = await tx.adminInvitation.updateMany({
       where: { id, usedAt: null, revokedAt: null, expiresAt: { gt: new Date() } },
       data: { revokedAt: new Date() },
     })
     if (!result.count) throw new AuthError('O convite não está mais ativo.', 409)
+    await tx.managementAudit.create({data:{actor:admin.id,record:id,action:'revogar_convite',after:{active:false}}})
+    })
     return authJson({ success: true })
   } catch (error) { return authFailure(error) }
 }

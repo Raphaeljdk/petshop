@@ -1,0 +1,9 @@
+.client-portal .app-header {background:#121a27;border-bottom:2px solid #aa5815;color:white}
+.client-portal .app-header .text-muted-foreground{color:#e5e7eb}
+.client-portal .app-header button{color:white}
+.client-portal .app-header button:hover{color:#121a27;background:white}
+.client-portal .portal-logo{display:block;height:51px;width:auto;object-fit:contain;border-radius:5px;background:white}
+.client-portal [aria-labelledby="proximo-cuidado"]{color:white;background:linear-gradient(112deg,#111924 38%,#342a26);border-color:#725038}
+.client-portal [aria-labelledby="proximo-cuidado"] .text-muted-foreground{color:#e2dfdc}
+.client-portal :focus-visible{outline:3px solid #c3660d;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.client-portal *,.client-portal *::before,.client-portal *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}

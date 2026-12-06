@@ -1,6 +1,8 @@
 'use client'
+import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
+import './client-premium.css'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { LogOut, ShoppingCart, CalendarClock, Dog, ShoppingBag, Home, Syringe, BookOpen } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
@@ -16,6 +18,7 @@ import { ClientCareHub } from '@/components/cliente-portal/ClientCareHub'
 import { Button } from '@/components/ui/button'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { useAuth } from '@/components/providers/AuthProvider'
+import { consumeIntent, type ShopIntent } from '@/lib/storefront-intent'
 import { useTabHistory } from '@/hooks/use-tab-history'
 import { toast } from 'sonner'
 import { cn } from '@/lib/utils'
@@ -38,12 +41,25 @@ const TABS: { id: TabClient; label: string; icon: React.ComponentType<{ classNam
 ]
 
 export function ClientPortal() {
-  return <ExperienceProvider><ClientPortalContent /></ExperienceProvider>
+  const [entry,setEntry]=useState<{tab:TabClient;intent:ShopIntent|null}|null>(null)
+  const initialized=useRef(false)
+  useEffect(()=>{
+    if(initialized.current)return
+    initialized.current=true
+    const intent=consumeIntent()
+    const mapped:Record<ShopIntent['destination'],TabClient>={perfil:'inicio',loja:'loja',carrinho:'loja',agendamentos:'agendamentos',planos:'pets',indicacao:'pets',blog:'blog'}
+    const tab=intent?mapped[intent.destination]:TABS.find(t=>'#'+t.id===location.hash)?.id || 'inicio'
+    if(location.hash!=='#'+tab)window.history.replaceState({tab},'',location.pathname+location.search+'#'+tab)
+    setEntry({tab,intent})
+  },[])
+  return entry ? <ExperienceProvider><ClientPortalContent initialTab={entry.tab} initialIntent={entry.intent}/></ExperienceProvider>:null
 }
 
-function ClientPortalContent() {
+function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;initialIntent:ShopIntent|null}) {
+  const [intent,setIntent]=useState(initialIntent)
   const { sessao, logout } = useAuth()
-  const { tab, setTab } = useTabHistory<TabClient>('inicio')
+  const { tab, setTab } = useTabHistory<TabClient>(initialTab)
+  useEffect(()=>{if(tab!==initialTab)setIntent(null)},[tab,initialTab])
   const [confettiTrigger, setConfettiTrigger] = useState(0)
   const [repeatItems, setRepeatItems] = useState<CarrinhoItem[] | null>(null)
   const [repeating, setRepeating] = useState(false)
@@ -98,7 +114,14 @@ function ClientPortalContent() {
 
   const handleLogout = async () => {
     try {
+      try{
+        if('serviceWorker' in navigator){
+          const sub=await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription()
+          if(sub){try{await portalRequest('/api/cliente/push',{method:'DELETE',body:JSON.stringify({endpoint:sub.endpoint})})}finally{await sub.unsubscribe()}}
+        }
+      }catch{}
       await logout()
+      try{sessionStorage.removeItem('matilha:carrinho:'+user.id)}catch{}
       toast.success('Sessão encerrada')
     } catch (error) { toast.error(error instanceof Error ? error.message : 'Não foi possível sair.') }
   }
@@ -116,7 +139,7 @@ function ClientPortalContent() {
       {/* Header */}
       <header className="app-header sticky top-0 z-40 border-b border-border">
         <div className="container max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-18 flex items-center justify-between gap-2">
-          <Logo size="sm" />
+          <Link href="/loja" aria-label="Visitar a vitrine pública"><img src="/images/vitrine/logo-oficial.webp" alt="Matilha Prado" width={43} height={56} className="portal-logo"/></Link>
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <span className="hidden sm:inline text-sm font-medium truncate">
               Olá, <strong className="text-primary">{nome.split(' ')[0]}</strong>
@@ -201,18 +224,20 @@ function ClientPortalContent() {
               onIrParaCompras={() => setTab('compras')}
             />
           )}
+          {tab === 'inicio' && <HuskyAssistant onAgenda={()=>setTab('agendamentos')} onAccount={()=>setTab('compras')}/>}
           {tab === 'inicio' && <CustomerClub onShop={() => setTab('loja')} />}
           {tab === 'inicio' && <ClientBlog compact onOpenBlog={() => setTab('blog')} />}
           {tab === 'loja' && (
             <ClientStore
               onCompraFinalizada={onCompraFinalizada}
+              initialCart={intent?.destination==='carrinho'} initialProduct={intent?.destination==='loja'?intent.id:undefined}
               repeatItems={repeatItems}
               onRepeatConsumed={() => setRepeatItems(null)}
               onCartUiChange={setCartUi}
             />
           )}
-          {tab === 'agendamentos' && <ClientAgendamentos />}
-          {tab === 'pets' && <><ClientMeusPets /><ClientCareHub onShop={() => setTab('loja')} /></>}
+          {tab === 'agendamentos' && <ClientAgendamentos openBooking={intent?.destination === 'agendamentos'} />}
+          {tab === 'pets' && <><ClientMeusPets /><ClientCareHub referral={intent?.destination==='indicacao'?intent.id:undefined} initialPlan={intent?.destination==='planos'?intent.id:undefined} onShop={() => setTab('loja')} /></>}
           {tab === 'vacinas' && <ClientVacinas />}
           {tab === 'compras' && <ClientMinhasCompras onRepeat={repeatPurchase} repeating={repeating} />}
           {tab === 'blog' && <ClientBlog onShop={() => setTab('loja')} />}

@@ -77,9 +77,14 @@ export async function PUT(
     if (imageUrl !== undefined) dados.imageUrl = imageUrl
     if (ativo !== undefined) dados.ativo = Boolean(ativo)
 
-    const produto = await db.produto.update({
-      where: { id },
-      data: dados,
+    const produto = await db.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM "Produto" WHERE id=${id} FOR UPDATE`
+      const select={preco:true,precoPromo:true,estoque:true,ativo:true} as const
+      const before=await tx.produto.findUniqueOrThrow({where:{id},select})
+      const updated=await tx.produto.update({where:{id},data:dados})
+      const after={preco:updated.preco,precoPromo:updated.precoPromo,estoque:updated.estoque,ativo:updated.ativo}
+      if(Object.keys(before).some(k=>before[k as keyof typeof before]!==after[k as keyof typeof after]))await tx.managementAudit.create({data:{actor:usuario.id,record:id,action:'produto_preco_estoque',before,after}})
+      return updated
     })
 
     // O Hub sempre salva primeiro. O retorno distingue "salvo no Hub"
@@ -138,14 +143,11 @@ export async function DELETE(
       produtoExistente.mlItemId ||
       produtoExistente.amazonAsin
     ) {
-      await db.produto.update({
-        where: { id },
-        data: { ativo: false },
-      })
+      await db.$transaction([db.produto.update({where:{id},data:{ativo:false}}),db.managementAudit.create({data:{actor:usuario.id,record:id,action:'desativar_produto',before:{ativo:produtoExistente.ativo},after:{ativo:false}}})])
       return NextResponse.json({ success: true, disabled: true })
     }
 
-    await db.produto.delete({ where: { id } })
+    await db.$transaction([db.produto.delete({where:{id}}),db.managementAudit.create({data:{actor:usuario.id,record:id,action:'excluir_produto',before:{preco:produtoExistente.preco,estoque:produtoExistente.estoque}}})])
 
     return NextResponse.json({ success: true })
   } catch (e) {

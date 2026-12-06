@@ -7,15 +7,20 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { portalRequest } from './ExperienceProvider'
+import { careGuides } from '@/lib/storefront-guides'
 
 type Article = {
   id:string; title:string; category:string; summary:string; body:string
-  imageUrl:string|null; productId:string|null; createdAt:string; isPetStory?:boolean
+  imageUrl:string|null; productId:string|null; createdAt:string|null; isPetStory?:boolean
+  guideAction?:'agendamento'|'produtos'
 }
+const publicGuides: Article[] = careGuides.map((guide) => ({
+  ...guide, imageUrl: guide.imageUrl ?? null, createdAt: null, productId: null,
+}))
 type BlogData = { articles:Article[]; favorites:string[] }
-type Props = { compact?:boolean; onOpenBlog?:()=>void; onShop?:()=>void }
+type Props = { publicView?:boolean; onProduct?:(id:string)=>void; onBook?:()=>void; compact?:boolean; onOpenBlog?:()=>void; onShop?:()=>void }
 
-export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
+export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false, onProduct, onBook }: Props) {
   const [articles,setArticles] = useState<Article[]>([])
   const [favorites,setFavorites] = useState<string[]>([])
   const [loading,setLoading] = useState(true)
@@ -27,7 +32,7 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
   const [retry,setRetry] = useState(0)
   useEffect(() => {
     let live = true
-    portalRequest<BlogData>('/api/cliente/portal').then((res) => {
+    portalRequest<BlogData>(publicView ? '/api/public/blog' : '/api/cliente/portal').then((res) => {
       if (!live) return
       setArticles(res.articles || [])
       setFavorites(res.favorites || [])
@@ -35,12 +40,18 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
     }).catch((e) => { if (live) setError((e as Error).message) })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  },[retry])
-  const categories = useMemo(() => ['Todas', ...new Set(articles.map((x) => x.category))],[articles])
-  const filtered = useMemo(() => articles.filter((p) =>
+  },[retry,publicView])
+  const readable = useMemo(() => publicView ? [...publicGuides, ...articles] : articles, [publicView, articles])
+  const categories = useMemo(() => ['Todas', ...new Set(readable.map((x) => x.category))],[readable])
+  const filtered = useMemo(() => readable.filter((p) =>
     (category === 'Todas' || p.category === category) &&
     [p.title,p.summary,p.body].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
-  ),[articles,query,category])
+  ),[readable,query,category])
+
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set())
+  function hideImage(url: string) {
+    setFailedImages(previous => new Set(previous).add(url))
+  }
 
   async function toggle(id:string) {
     if (busy || id.startsWith('historia-pet:')) return
@@ -76,19 +87,21 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
     {selected ? <>
       <Button variant="ghost" size="sm" onClick={() => setSelected(null)}><ArrowLeft className="mr-2 size-4"/>Voltar ao blog</Button>
       <article className="overflow-hidden rounded-2xl border bg-card">
-        {selected.imageUrl && <img src={selected.imageUrl} alt="" className="h-44 w-full object-cover sm:h-64" loading="lazy"/>}
+        {selected.imageUrl && !failedImages.has(selected.imageUrl) && <img onError={() => hideImage(selected.imageUrl!)} src={selected.imageUrl} alt="" className="h-44 w-full object-cover sm:h-64" loading="lazy"/>}
         <div className="space-y-4 p-5 sm:p-8">
-          <p className="text-xs font-semibold uppercase text-primary">{selected.category} · {new Date(selected.createdAt).toLocaleDateString('pt-BR')}</p>
-          <h1 className="text-2xl font-bold sm:text-3xl">{selected.title}</h1>
+          <p className="text-xs font-semibold uppercase text-primary">{selected.category}{selected.createdAt && ' · ' + new Date(selected.createdAt).toLocaleDateString('pt-BR')}</p>
+          <h2 className="text-2xl font-bold sm:text-3xl">{selected.title}</h2>
           <p className="text-sm font-medium text-muted-foreground">{selected.summary}</p>
           <div className="space-y-4 text-sm leading-7">{selected.body.split(/\n{2,}/).filter(Boolean).map((p,i) =>
             <p key={i} className="whitespace-pre-line">{p}</p>)}</div>
           <div className="flex flex-wrap gap-2 border-t pt-4">
-            {!selected.isPetStory&&<Button size="sm" variant="outline" disabled={busy} onClick={() => toggle(selected.id)}>
+            {!publicView&&!selected.isPetStory&&<Button size="sm" variant="outline" disabled={busy} onClick={() => toggle(selected.id)}>
               <Heart className={'mr-2 size-4 '+(favorites.includes(selected.id)?'fill-red-500 text-red-500':'')}/>
               {favorites.includes(selected.id)?'Salvo':'Salvar artigo'}
             </Button>}
-            {selected.productId && <Button size="sm" variant="outline" onClick={onShop}><ShoppingBag className="mr-2 size-4"/>Ver produtos na loja</Button>}
+            {selected.guideAction === 'agendamento' && <Button size="sm" variant="outline" onClick={onBook}>Consultar o primeiro banho</Button>}
+            {selected.guideAction === 'produtos' && <Button size="sm" variant="outline" onClick={onShop}>Explorar produtos</Button>}
+            {selected.productId && <Button size="sm" variant="outline" onClick={()=>onProduct && selected.productId ? onProduct(selected.productId) : onShop?.()}><ShoppingBag className="mr-2 size-4"/>Ver produtos na loja</Button>}
             <Button size="sm" variant="outline" onClick={() => {
               if (navigator.share) void navigator.share({ title:selected.title, text:selected.summary }).catch(()=>{})
               else { void navigator.clipboard?.writeText(selected.title+' — '+selected.summary).then(()=>toast.success('Resumo copiado.')).catch(()=>toast.error('Não foi possível copiar.')) }
@@ -98,14 +111,21 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
       </article>
     </> : <>
       <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Blog para tutores</p>
-        <h1 className="text-2xl font-bold">Dicas & Conteúdos</h1>
+        <h2 className="text-2xl font-bold">Dicas da Matilha</h2>
         <p className="text-sm text-muted-foreground">Cuidados, brincadeiras e novidades selecionados pela Matilha Prado.</p></div>
       <label className="relative block">
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground"/>
-        <Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar artigos..."/>
+        <Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar artigos do blog" placeholder="Buscar artigos..."/>
       </label>
-      <div className="flex flex-wrap gap-2">
-        {categories.map((c) => <Button key={c} size="sm" variant={category===c?'default':'outline'} onClick={() => setCategory(c)}>{c}</Button>)}
+      <label className="flex items-center gap-3 text-sm font-medium sm:hidden">
+        Categoria
+        <select value={category} onChange={event => setCategory(event.target.value)}
+          className="min-h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-base">
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <div className="hidden flex-wrap gap-2 sm:flex">
+        {categories.map((c) => <Button key={c} aria-pressed={category === c} size="sm" variant={category===c?'default':'outline'} onClick={() => setCategory(c)}>{c}</Button>)}
       </div>
       {loading && <p role="status" className="text-sm text-muted-foreground">Carregando artigos...</p>}
       {error && <Card><CardContent className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
@@ -113,16 +133,16 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop }: Props) {
       </CardContent></Card>}
       {!loading && !error && filtered.length===0 && <p className="rounded-xl border p-5 text-sm text-muted-foreground">Nenhum artigo disponível para estes filtros.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((p)=><Card key={p.id} className="overflow-hidden">
-          {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="h-40 w-full object-cover"/> :
-            <div className="flex h-28 items-center justify-center bg-primary/5"><BookOpen className="size-10 text-primary/40"/></div>}
+        {filtered.map((p)=><Card key={p.id} className="gap-0 overflow-hidden py-0">
+          {p.imageUrl && !failedImages.has(p.imageUrl) && <img src={p.imageUrl} alt="" loading="lazy"
+            onError={() => hideImage(p.imageUrl!)} className="h-24 w-full object-cover sm:h-40"/>}
           <CardContent className="space-y-3 p-4">
             <p className="text-xs font-semibold text-primary">{p.category}</p>
             <h2 className="line-clamp-2 font-bold">{p.title}</h2>
             <p className="line-clamp-3 text-sm text-muted-foreground">{p.summary}</p>
             <div className="flex justify-between gap-2">
-              <Button size="sm" onClick={()=>setSelected(p)}>Ler artigo</Button>
-              {!p.isPetStory&&<Button size="icon" variant="outline" disabled={busy} aria-label="Salvar artigo" onClick={()=>toggle(p.id)}>
+              <Button size="sm" onClick={()=>setSelected(p)} aria-label={(p.guideAction ? 'Ler guia' : 'Ler artigo') + ' ' + p.title}>{p.guideAction ? 'Ler guia' : 'Ler artigo'}</Button>
+              {!publicView&&!p.isPetStory&&<Button size="icon" variant="outline" disabled={busy} aria-label="Salvar artigo" onClick={()=>toggle(p.id)}>
                 <Heart className={'size-4 '+(favorites.includes(p.id)?'fill-red-500 text-red-500':'')}/>
               </Button>}
             </div>

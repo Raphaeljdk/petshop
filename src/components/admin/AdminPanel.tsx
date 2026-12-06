@@ -1,5 +1,6 @@
 'use client'
 
+import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import { useCallback, useEffect, useState } from 'react'
 import { LogOut, Radio, ChevronRight, Menu, Search, Command as CommandIcon } from 'lucide-react'
 import { Sidebar, type TabId } from '@/components/layout/Sidebar'
@@ -28,6 +29,9 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { toast } from 'sonner'
 import type { Notificacao } from '@/lib/types'
 import { InstallAppCard } from '@/components/pwa/InstallAppCard'
+import { EditorialManager } from './EditorialManager'
+import { ManagementConsole } from './ManagementConsole'
+import { ClubManagement } from './ClubManagement'
 import { CustomerExperienceAdmin } from './CustomerExperienceAdmin'
 import { PortalEditorialAdmin } from './PortalEditorialAdmin'
 import { SalesInsights } from '@/components/dashboard/SalesInsights'
@@ -269,9 +273,10 @@ function AdminPanelImpl() {
             {tab === 'pagamentos' && <PagamentosView refreshSignal={pagamentosRefreshSignal} />}
             {tab === 'fiscal' && <FiscalView />}
             {tab === 'cupons' && <CuponsView />}
-            {tab === 'dashboard' && <SalesInsights />}
+            {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
-            {tab === 'relacionamento' && <PortalEditorialAdmin />}
+            {tab === 'relacionamento' && <ClubManagement />}
+            {tab === 'relacionamento' && <><PortalEditorialAdmin /><EditorialManager /></>}
           </div>
         </main>
       </div>

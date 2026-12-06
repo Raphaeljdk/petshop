@@ -10,9 +10,9 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { diaBrasilia, horariosDoDia, LIMITE_AGENDA_DIAS } from '@/lib/agenda-horarios-portal'
 import { portalRequest } from './ExperienceProvider'
 
-type Props={petKey:string;servicoChave:string;value:string;onChange:(v:string)=>void;disabled?:boolean;direct?:boolean}
+type Props={agendamentoId?:string;petKey:string;servicoChave:string;value:string;onChange:(v:string)=>void;disabled?:boolean;direct?:boolean}
 
-export function AgendaDateTimePicker({petKey,servicoChave,value,onChange,disabled=false,direct=false}:Props){
+export function AgendaDateTimePicker({agendamentoId,petKey,servicoChave,value,onChange,disabled=false,direct=false}:Props){
  const [dia,setDia]=useState(value.slice(0,10))
  const [dataAberta,setDataAberta]=useState(false)
  const [horaAberta,setHoraAberta]=useState(false)
@@ -30,11 +30,11 @@ export function AgendaDateTimePicker({petKey,servicoChave,value,onChange,disable
   let ativo=true
   if(!dia||!habilitado)return
   if(direct){setResultado({dia,chave,horarios:horariosDoDia(dia),motivo:null});return}
-  portalRequest<{horarios:string[];motivo:string|null}>('/api/cliente/agendamentos/horarios?'+new URLSearchParams({petKey,dia,servico:servicoChave}))
+  portalRequest<{horarios:string[];motivo:string|null}>('/api/cliente/agendamentos/horarios?'+new URLSearchParams({petKey,dia,servico:servicoChave,...(agendamentoId?{agendamentoId}:{})}))
    .then(r=>{if(ativo)setResultado({dia,chave,horarios:r.horarios,motivo:r.motivo})})
    .catch(()=>{if(ativo)setErro('Não foi possível consultar os horários. Tente novamente.')})
   return()=>{ativo=false}
- },[dia,chave,petKey,servicoChave,habilitado,direct,tentativa])
+ },[dia,chave,agendamentoId,petKey,servicoChave,habilitado,direct,tentativa])
  const horariosValidos=new Set(horariosDoDia(dia))
  const slots=(atual?.horarios??[]).filter(h=>horariosValidos.has(h))
  const periodos=[{nome:'Manhã',de:6,ate:12},{nome:'Tarde',de:12,ate:18},{nome:'Noite',de:18,ate:24},{nome:'Madrugada',de:0,ate:6}]

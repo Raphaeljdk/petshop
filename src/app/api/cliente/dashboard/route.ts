@@ -15,6 +15,11 @@ export async function GET() {
     }
 
     const cadastro = await db.cliente.findUnique({ where: { id: cliente.id }, select: { numeroCliente: true } })
+    const [profiles, avisos] = await Promise.all([
+      db.customerPetProfile.findMany({where:{clienteId:cliente.id,photo:{not:null}},select:{petKey:true,photo:true}}),
+      db.portalMessageDelivery.findMany({where:{clienteId:cliente.id,channel:'app',status:'enviado'},select:{id:true,text:true,sentAt:true},orderBy:{createdAt:'desc'},take:5}),
+    ])
+    const photos=new Map(profiles.map(row=>[row.petKey,row.photo]))
     let petsResumo: Array<{
       id: string
       nome: string
@@ -49,7 +54,7 @@ export async function GET() {
         nome: pet.nome,
         especie: pet.especie,
         raca: pet.raca,
-        fotoUrl: pet.fotoUrl,
+        fotoUrl: photos.get(pet.id) || pet.fotoUrl,
         ultimoProcesso: pet.processos[0]
           ? {
               status: pet.processos[0].status,
@@ -184,6 +189,7 @@ export async function GET() {
         totalGasto,
         processosAtivos,
       },
+      avisos,
       pets: petsResumo,
       proximosAgendamentos,
       ultimasCompras: ultimasCompras.map((venda) => ({

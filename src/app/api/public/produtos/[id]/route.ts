@@ -7,12 +7,9 @@ import {
   zettaProductStock,
 } from '@/lib/zetta-products'
 import { mercadoLivreAccessToken } from '@/lib/mercado-livre'
-import {
-  mercadoLivreCategoryNames,
-  mercadoLivreItemDetails,
-} from '@/lib/mercado-livre-items'
 import { legacyProductById } from '@/lib/product-compat'
-import { officialStockFromSources } from '@/lib/product-stock'
+import { isServiceProduct, officialStockFromSources } from '@/lib/product-stock'
+import { getProductBrand, SEM_MARCA } from '@/lib/product-brands'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,7 +50,7 @@ function localPayload(local: {
   amazonAsin?: string | null
   imageUrl: string | null
   sku: string | null
-}) {
+}, brand: string | null) {
   return {
     id: local.id,
     nome: local.nome,
@@ -67,7 +64,7 @@ function localPayload(local: {
     estoqueIlimitado: local.estoqueIlimitado,
     imageUrl: local.imageUrl,
     imagens: local.imageUrl ? [local.imageUrl] : [],
-    marca: null,
+    marca: brand,
     modelo: null,
     peso: null,
     altura: null,
@@ -78,7 +75,7 @@ function localPayload(local: {
 }
 
 export async function GET(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -97,12 +94,27 @@ export async function GET(
       local = await legacyProductById(id)
     }
 
-    if (!local || !local.ativo) {
+    const storefront = new URL(request.url).searchParams.get('vitrine') === '1'
+    if (!local || !local.ativo || (storefront && isServiceProduct(local))) {
       return NextResponse.json({ error: 'Produto não encontrado.' }, { status: 404 })
     }
 
+    const brand = storefront ? getProductBrand(local) : null
+    const shopItem = localPayload(local, brand === SEM_MARCA ? null : brand)
+    // Em Preview, a vitrine lê somente o ERP. Abrir uma ficha não renova tokens comerciais.
+    if (storefront && process.env.VERCEL_ENV === 'preview') {
+      const origem = local.zettaProCod ? 'zetta'
+        : local.mlItemId ? 'mercado_livre'
+        : local.amazonAsin ? 'amazon'
+        : 'hub'
+      return NextResponse.json({ ...shopItem, origem })
+    }
+    const shopPricesAndStock = storefront
+      ? { preco: shopItem.preco, precoPromo: shopItem.precoPromo, estoque: shopItem.estoque }
+      : {}
     if (local.mlItemId && !local.zettaProCod) {
       try {
+        const { mercadoLivreCategoryNames, mercadoLivreItemDetails } = await import('@/lib/mercado-livre-items')
         const { token } = await mercadoLivreAccessToken()
         const official = await mercadoLivreItemDetails(local.mlItemId, token)
         const categoryNames = await mercadoLivreCategoryNames(
@@ -129,7 +141,7 @@ export async function GET(
           estoqueIlimitado: local.estoqueIlimitado,
           imageUrl: images[0] || local.imageUrl,
           imagens: images,
-          marca: null,
+          marca: shopItem.marca,
           modelo: null,
           peso: null,
           altura: null,
@@ -138,6 +150,7 @@ export async function GET(
           sku: official.sku || local.sku,
           origem: 'mercado_livre',
           marketplaceUrl: official.permalink,
+          ...shopPricesAndStock,
         })
       } catch (mercadoLivreError) {
         console.error(
@@ -146,7 +159,7 @@ export async function GET(
         )
 
         return NextResponse.json({
-          ...localPayload(local),
+          ...shopItem,
           origem: 'mercado_livre',
         })
       }
@@ -154,7 +167,7 @@ export async function GET(
 
     if (!local.zettaProCod) {
       return NextResponse.json({
-        ...localPayload(local),
+        ...shopItem,
         origem: local.amazonAsin
           ? 'amazon'
           : local.mlItemId
@@ -189,7 +202,7 @@ export async function GET(
             : local.imageUrl
               ? [local.imageUrl]
               : [],
-        marca: official.marca || null,
+        marca: official.marca || shopItem.marca,
         modelo: official.modelo || null,
         peso: official.peso ?? null,
         altura: official.altura ?? null,
@@ -197,6 +210,7 @@ export async function GET(
         comprimento: official.comprimento ?? null,
         sku: local.sku,
         origem: 'zetta',
+        ...shopPricesAndStock,
       })
     } catch (siggmaError) {
       console.error(
@@ -205,7 +219,7 @@ export async function GET(
       )
 
       return NextResponse.json({
-        ...localPayload(local),
+        ...shopItem,
         origem: 'zetta',
       })
     }

@@ -79,6 +79,7 @@ export async function PATCH(
         data: dados,
         include: { cliente: true, itens: { include: { produto: true } } },
       })
+      if(atual.status!==updated.status||atual.canal!==updated.canal)await tx.managementAudit.create({data:{actor:usuario.id,record:id,action:'alterar_venda',before:{status:atual.status,canal:atual.canal},after:{status:updated.status,canal:updated.canal}}})
       return {updated,produtoIds:movimento==='release-reservation'
         ?[...new Set(atual.itens.filter(item=>!item.produto?.estoqueIlimitado).map(item=>item.produtoId))]:[]}
     })
@@ -135,6 +136,7 @@ export async function DELETE(
           produtoIds.push(item.produtoId)
         }
       }
+      await tx.managementAudit.create({data:{actor:usuario.id,record:id,action:'excluir_venda',before:{status:venda.status,total:venda.total,canal:venda.canal}}})
       await tx.venda.delete({where:{id}})
       return {status:'deleted' as const,produtoIds:[...new Set(produtoIds)]}
     })

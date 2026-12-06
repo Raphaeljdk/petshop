@@ -50,6 +50,7 @@ export function PortalEditorialAdmin() {
   const [sessions,setSessions]=useState('4')
   const [duration,setDuration]=useState('30')
   const [price,setPrice]=useState('100')
+  const [giftExpiry,setGiftExpiry]=useState<Record<string,string>>({})
   const [reference,setReference]=useState('')
   const [processId,setProcessId]=useState('')
   const [sessionProcessId,setSessionProcessId]=useState('')
@@ -256,8 +257,9 @@ export function PortalEditorialAdmin() {
           {data?.gifts.map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
             <div><strong>{g.recipientName}</strong><p>{money(g.amountCents)} · {g.status} · Cliente {g.clienteId}</p><p>{g.recipientPhone ? 'Telefone: +' + g.recipientPhone : 'Vale anterior à exigência de telefone'}</p></div>
             <div className="flex flex-wrap gap-2">
+              <label>Validade acordada (opcional)<Input type="date" value={giftExpiry[g.id]||''} onChange={e=>setGiftExpiry({...giftExpiry,[g.id]:e.target.value})}/></label>
               <Button size="sm" disabled={busy||reference.trim().length<4}
-                onClick={()=>void submit({action:'gift-review',id:g.id,status:'pago',paymentVerified:true,paymentReference:reference})}>Confirmar pagamento</Button>
+                onClick={()=>void submit({...(giftExpiry[g.id]?{expiresAt:new Date(giftExpiry[g.id]+'T23:59:59-03:00').toISOString()}:{}),action:'gift-review',id:g.id,status:'pago',paymentVerified:true,paymentReference:reference})}>Confirmar pagamento</Button>
               <Button size="sm" variant="outline" disabled={busy}
                 onClick={()=>void submit({action:'gift-review',id:g.id,status:'aguardando_pagamento',paymentVerified:false})}>Aguardar</Button>
             </div>

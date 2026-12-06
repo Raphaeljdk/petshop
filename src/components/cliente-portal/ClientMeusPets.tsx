@@ -322,6 +322,7 @@ export function ClientMeusPets() {
       raca: p.raca || '',
       idade: p.idade || '',
       peso: p.peso || '',
+      sexo: p.sexo || '',
     })
     setDialogOpen(true)
   }
@@ -338,6 +339,7 @@ export function ClientMeusPets() {
         raca: form.raca || null,
         idade: form.idade || null,
         peso: form.peso || null,
+        sexo: form.sexo || null,
       }
       const isEdit = !!editando
       const url = isEdit ? `/api/cliente/pets/${editando!.id}` : '/api/cliente/pets'
@@ -431,6 +433,7 @@ export function ClientMeusPets() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
+                <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 font-medium" href={'/carteirinha/' + encodeURIComponent(p.id)}><FileText className="size-4" aria-hidden="true"/>Carteirinha digital</a>
                 {profiles && <PetProfileEditor petKey={p.id} name={p.nome} profile={profiles.find(row => row.petKey === p.id)} onSaved={carregar} />}
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
                   {p.idade && (
@@ -601,6 +604,12 @@ export function ClientMeusPets() {
               <Label htmlFor="raca">Raça</Label>
               <Input id="raca" placeholder="Ex: Husky Siberiano" value={form.raca || ''} onChange={(e) => setForm({ ...form, raca: e.target.value })} />
             </div>
+            <label className="grid gap-1 text-sm font-medium">Sexo
+              <select className="min-h-11 rounded-lg border bg-background px-3" value={form.sexo || ''} onChange={e=>setForm({...form,sexo:e.target.value})}>
+                <option value="">Não informado</option><option>Macho</option><option>Fêmea</option>
+                {form.sexo && !['Macho','Fêmea'].includes(form.sexo) && <option>{form.sexo}</option>}
+              </select>
+            </label>
             <div>
               <Label htmlFor="idade">Idade</Label>
               <Input id="idade" placeholder="2 anos" value={form.idade || ''} onChange={(e) => setForm({ ...form, idade: e.target.value })} />

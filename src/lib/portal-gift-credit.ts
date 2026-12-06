@@ -13,6 +13,7 @@ export async function quoteGiftCredit(db:GiftDb,code:string,clienteId:string,cli
   const voucher=await db.portalGiftRequest.findUnique({where:{voucherCode:giftCode(code)}})
   if(!voucher||voucher.status!=='pago'||!voucher.paidAt||voucher.balanceCents<=0)
     throw new GiftCreditError('Vale-presente inválido ou sem saldo disponível.')
+  if(voucher.expiresAt && voucher.expiresAt <= new Date()) throw new GiftCreditError('Este vale-presente venceu.')
   // Vales antigos continuam vinculados ao e-mail já registrado; novos, ao telefone.
   if(voucher.recipientEmail && voucher.recipientEmail.toLowerCase()!==clientEmail.toLowerCase())
     throw new GiftCreditError('Este vale-presente pertence a outra conta.',403)

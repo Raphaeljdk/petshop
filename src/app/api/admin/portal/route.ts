@@ -34,7 +34,7 @@ const actions = z.discriminatedUnion('action', [
   z.object({ action:z.literal('plan-review'), id:z.string().min(1), status:z.enum(['recusado','ativo']),
     paymentVerified:z.boolean(), paymentReference:z.string().trim().min(4).max(150).optional() }).strict(),
   z.object({ action:z.literal('gift-review'), id:z.string().min(1),
-    status:z.enum(['cancelado','aguardando_pagamento','pago']),
+    status:z.enum(['cancelado','aguardando_pagamento','pago']), expiresAt:z.string().datetime().optional(),
     paymentVerified:z.boolean(), paymentReference:z.string().trim().min(4).max(150).optional() }).strict(),
   z.object({ action:z.literal('referral-review'), id:z.string().min(1) }).strict(),
   z.object({action:z.literal('referral-config'),active:z.boolean(),
@@ -191,6 +191,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({success:true,note:'Sessão abatida com vínculo ao atendimento concluído.'})
     }
     if (data.action === 'gift-review') {
+      if(data.expiresAt && (process.env.MATILHA_CLUB_APPROVED!=='true' || data.status!=='pago' || new Date(data.expiresAt)<=new Date()))
+        return NextResponse.json({error:'A validade exige a condição comercial aprovada e uma data futura.'},{status:409})
       if (data.status === 'pago' && (!data.paymentVerified || !data.paymentReference))
         return NextResponse.json({ error:'A emissão exige pagamento verificado com referência.' }, { status:400 })
       const voucher = await db.portalGiftRequest.findFirst({ where:{ id:data.id,status:{ in:['solicitado','aguardando_pagamento'] } } })
@@ -199,7 +201,7 @@ export async function POST(req: NextRequest) {
       await db.portalGiftRequest.updateMany({
         where:{ id:voucher.id, status:{ in:['solicitado','aguardando_pagamento'] } },
         data:{ status:data.status, paidAt:data.status==='pago'?new Date():null, voucherCode:code,
-          balanceCents:data.status==='pago'?voucher.amountCents:0,
+          balanceCents:data.status==='pago'?voucher.amountCents:0,expiresAt:data.expiresAt?new Date(data.expiresAt):null,
           paymentReference:data.status==='pago'?data.paymentReference:null,approvedByUserId:staff.id },
       })
       return NextResponse.json({ success:true, note:data.status==='pago'?'Código gerado após verificação manual. O resgate no checkout ainda precisa de integração.':'Status registrado.' })

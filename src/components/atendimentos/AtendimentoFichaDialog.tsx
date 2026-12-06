@@ -1,4 +1,5 @@
 'use client'
+import { GroomingStageControl } from './GroomingStageControl'
 import {useEffect,useState} from 'react'
 import {toast} from 'sonner'
 import {Printer,Send,ShieldCheck} from 'lucide-react'
@@ -82,6 +83,7 @@ export function AtendimentoFichaDialog({processo,onClose}:{processo:Processo|nul
       <Printer className="mr-1 size-4"/> Imprimir fichas completas
      </Button>
     </div>
+    {id && f && canCheckout && !edited && <GroomingStageControl id={id} events={f.eventos} reload={()=>reload(id)}/>}
     {view==='comanda'&&id?<ComandaAtendimento processoId={id} equipe/>:view==='checkin'?<>
      <p className="text-xs">1. Identificação · Pet: {data.processo.pet.nome} · {data.processo.pet.raca||data.processo.pet.especie} · Tutor: {data.processo.pet.cliente.nome} · {data.processo.pet.cliente.telefone}</p>
      <FichaSections sections={CHECKIN_SECTIONS} answers={checkin} onChange={canCheckin?v=>{setCheckin(v);setEdited(true)}:undefined} initialOpen/>

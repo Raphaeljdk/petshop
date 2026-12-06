@@ -15,6 +15,9 @@ export async function GET(req:NextRequest){
   if(!user?.cliente)return NextResponse.json({error:'Não autenticado.'},{status:401,headers})
   const pet=await db.pet.findFirst({where:{id:petKey,clienteId:user.cliente.id,ativo:true},select:{raca:true}})
   if(!pet)return NextResponse.json({error:'Pet não encontrado.'},{status:404,headers})
-  return NextResponse.json(await consultarHorariosPublicos(pet.raca,dia.data,chave),{headers})
+  const id=req.nextUrl.searchParams.get('agendamentoId')
+  const reserva=id?await db.agendamento.findFirst({where:{id,clienteId:user.cliente.id,petId:petKey},select:{id:true,profissionalId:true,servico:true}}):null
+  if(id&&!reserva)return NextResponse.json({error:'Agendamento não encontrado.'},{status:404,headers})
+  return NextResponse.json(await consultarHorariosPublicos(pet.raca,dia.data,chave,reserva?.id,reserva?.profissionalId,reserva?.servico),{headers})
  }catch{ return NextResponse.json({error:'Não foi possível consultar os horários.'},{status:500,headers}) }
 }

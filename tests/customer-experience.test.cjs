@@ -182,7 +182,7 @@ test('reviews require a completed paid purchase owned by the signed-in client', 
 
 test('pet profiles reject a pet belonging to another ERP customer', async () => {
   const h = harness()
-  h.state.user = { cliente: { id: 'alice' }, siggmaCliCod: 10 }
+  h.state.user = { role: 'CLIENTE', clienteId:'alice', cliente: { id: 'alice' }, siggmaCliCod: 10 }
   h.state.animals = [{ id: 22, nome: 'Luna' }]
   const route = h.load('src/app/api/cliente/perfil-pet/route.ts')
   const body = {
@@ -284,6 +284,8 @@ test('loyalty redemption cannot create coupons when balance is insufficient', as
   h.state.client = { id: 'alice' }
   const tx = {
     $executeRaw: async () => 1,
+    clubRule: { findMany: async () => [] },
+    clubEntry: { findMany: async () => [] },
     loyaltyConfig: {
       findUnique: async () => ({
         active: true,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-helpers'
-import { getZettaAnimalsByClient } from '@/lib/zetta-client'
+import { ownsPet } from '@/lib/portal-care'
 import {
   experienceBody,
   experienceError,
@@ -11,7 +11,7 @@ import {
 export async function GET() {
   try {
     const user = await getUsuarioLogado()
-    if (!user?.cliente)
+    if (!user?.cliente || user.role !== 'CLIENTE')
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     return NextResponse.json(
       await db.customerPetProfile.findMany({
@@ -26,20 +26,12 @@ export async function GET() {
 export async function PUT(req: NextRequest) {
   try {
     const user = await getUsuarioLogado()
-    if (!user?.cliente)
+    if (!user?.cliente || user.role !== 'CLIENTE')
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const { petKey, ...data } = petProfileInput.parse(
       await experienceBody(req, 410000),
     )
-    const owned = user.siggmaCliCod
-      ? (await getZettaAnimalsByClient(user.siggmaCliCod)).some(
-          (pet) => `zetta:${pet.id}` === petKey,
-        )
-      : Boolean(
-          await db.pet.findFirst({
-            where: { id: petKey, clienteId: user.cliente.id },
-          }),
-        )
+    const owned = await ownsPet(user, petKey)
     if (!owned)
       return NextResponse.json({ error: 'Pet não encontrado' }, { status: 404 })
     return NextResponse.json(

@@ -18,6 +18,7 @@ import {
   Search,
   ArrowUpDown,
 } from 'lucide-react'
+import { trackStoreEvent } from '@/lib/storefront-events'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -45,6 +46,8 @@ export interface ClientCartUiState {
 }
 
 interface ClientStoreProps {
+  initialCart?:boolean
+  initialProduct?:string
   onCompraFinalizada?: () => void
   repeatItems?: CarrinhoItem[] | null
   onRepeatConsumed?: () => void
@@ -83,7 +86,7 @@ interface CupomAplicado {
 const searchText = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
 
 export function ClientStore({
-  onCompraFinalizada,
+  onCompraFinalizada, initialCart, initialProduct,
   repeatItems,
   onRepeatConsumed,
   onCartUiChange,
@@ -100,7 +103,16 @@ export function ClientStore({
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [carrinho, setCarrinho] = useState<CarrinhoItem[]>(() => repeatItems || [])
-  const [checkoutOpen, setCheckoutOpen] = useState(() => Boolean(repeatItems?.length))
+  const [signals,setSignals]=useState(false)
+  const touchedCart=useRef(false)
+  const cartCount=carrinho.reduce((n,i)=>n+i.quantidade,0)
+  useEffect(()=>{
+    if(!signals||(!cartCount&&!touchedCart.current))return
+    touchedCart.current=true
+    const timer=setTimeout(()=>{void fetch('/api/cliente/portal/carrinho-sinal',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({count:cartCount}),keepalive:true}).catch(()=>{})},400)
+    return ()=>clearTimeout(timer)
+  },[signals,cartCount])
+  const [checkoutOpen, setCheckoutOpen] = useState(() => Boolean(repeatItems?.length || initialCart))
   const [observacoes, setObservacoes] = useState('')
   const [finalizando, setFinalizando] = useState(false)
   const [cepCliente, setCepCliente] = useState<string | null>(null)
@@ -116,7 +128,7 @@ export function ClientStore({
     let live=true
     fetch('/api/cliente/portal/capacidades',{credentials:'same-origin',cache:'no-store'})
       .then(async(res)=>res.ok?res.json():null)
-      .then((result)=>{if(live)setGiftRedemptionEnabled(Boolean(result?.giftRedemptionEnabled))})
+      .then((result)=>{if(live)setGiftRedemptionEnabled(Boolean(result?.giftRedemptionEnabled));setSignals(result?.marketingSignalsEnabled===true)})
       .catch(()=>{if(live)setGiftRedemptionEnabled(false)})
     return ()=>{live=false}
   },[])
@@ -124,6 +136,7 @@ export function ClientStore({
   const [vendaEmPagamento, setVendaEmPagamento] = useState<Venda | null>(null)
   const [sucessoVisivel, setSucessoVisivel] = useState(false)
   const [siggmaOrderWriteConfigured, setSiggmaOrderWriteConfigured] = useState(false)
+  const openedFromShop=useRef(false)
   const [selectedProduct, setSelectedProduct] = useState<StoreProduct | null>(null)
   const [busca, setBusca] = useState('')
   const [marcaSelecionada, setMarcaSelecionada] = useState('todas')
@@ -165,6 +178,14 @@ export function ClientStore({
     void carregar()
     return () => { active = false }
   }, [refreshKey])
+
+  useEffect(()=>{
+    if(!initialProduct || openedFromShop.current || loading || loadError)return
+    const p=produtos.find(p=>p.id===initialProduct || p.variantes?.some(v=>v.id===initialProduct))
+    openedFromShop.current=true
+    if(p)setSelectedProduct(p)
+    else toast.info('Este produto não está disponível na loja.')
+  },[initialProduct,produtos,loading,loadError])
 
   const marcas = useMemo(
     () => [...new Set([...produtos.map(getProductBrand), MARCA_PERSONALIZAVEIS])]
@@ -256,6 +277,7 @@ export function ClientStore({
       return [...prev, { produto, quantidade: quantidadeAdicionar }]
     })
 
+    trackStoreEvent('add_to_cart',{id:produto.id,quantity:quantidadeAdicionar,value:(produto.precoPromo??produto.preco)*quantidadeAdicionar})
     toast.success(
       quantidadeAdicionar > 1
         ? `${quantidadeAdicionar}x ${produto.nome} adicionados`
@@ -384,7 +406,7 @@ export function ClientStore({
       }
       const created=await res.json()
       if(created.status==='concluida'&&created.mercadoPagoStatus==='paid_gift') {
-        onPagamentoAprovado()
+        onPagamentoAprovado(created)
         return
       }
       setVendaEmPagamento(created)
@@ -396,7 +418,8 @@ export function ClientStore({
     }
   }
 
-  const onPagamentoAprovado = () => {
+  const onPagamentoAprovado = (paid:Pick<Venda,'id'|'total'>|null=vendaEmPagamento) => {
+    if(paid)trackStoreEvent('purchase',{id:paid.id,value:paid.total})
     toast.success('Pagamento aprovado! Compra realizada com sucesso.')
     setSucessoVisivel(true)
     setCarrinho([])
@@ -667,7 +690,7 @@ export function ClientStore({
         ))}
       </div>
 
-      <ProductDetailsDialog
+      <ProductDetailsDialog initialVariant={initialProduct}
         product={selectedProduct}
         open={Boolean(selectedProduct)}
         onOpenChange={(open) => {

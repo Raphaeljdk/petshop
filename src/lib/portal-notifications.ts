@@ -1,12 +1,14 @@
+import {marketingDeliveryAllowed,unsubscribeUrl} from './marketing-campaigns'
+import { pushConfig,sendPortalPush } from '@/lib/portal-push'
 import { db } from '@/lib/db'
 import { invitationMailConfig } from '@/lib/client-invitations'
 
 // Explicit opt-in, idempotent queue and an authenticated Vercel cron.
 // Email uses the existing Resend setup; WhatsApp only approved Cloud API templates.
-function whatsappConfig(){
+function whatsappConfig(marketing=false){
   const token=process.env.META_WHATSAPP_ACCESS_TOKEN?.trim()
   const phone=process.env.META_WHATSAPP_PHONE_NUMBER_ID?.trim()
-  const template=process.env.META_WHATSAPP_TEMPLATE_APPOINTMENT?.trim()
+  const template=(marketing?process.env.META_WHATSAPP_TEMPLATE_MARKETING:process.env.META_WHATSAPP_TEMPLATE_APPOINTMENT)?.trim()
   const version=process.env.META_WHATSAPP_GRAPH_VERSION?.trim()
   return {token,phone,template,version,ready:Boolean(token&&phone&&template&&/^v[0-9]+\.[0-9]+$/.test(version||''))}
 }
@@ -32,6 +34,7 @@ export async function enqueueAppointmentReminders(now=new Date()){
     for(const [channel,enabled] of [
       ['app',preferences.remindersInApp],
       ['email',preferences.remindersEmail],
+      ['push',Boolean(pushConfig() && preferences.remindersInApp && await db.portalPushSubscription.findFirst({where:{clienteId:row.clienteId},select:{id:true}}))],
       ['whatsapp',preferences.remindersWhatsapp],
     ] as Array<[string,boolean]>){
       if(!enabled)continue
@@ -54,15 +57,15 @@ async function sendEmail(to:string,delivery:{uniqueKey:string;text:string;kind?:
     Authorization:'Bearer '+config.key,'Content-Type':'application/json',
     'Idempotency-Key':'portal-'+delivery.uniqueKey,
   },body:JSON.stringify({
-    from:config.from,to:[to],subject:delivery.kind==='autorizacao_servico'?'Autorize um serviço adicional | Matilha Prado':'Lembrete de agendamento | Matilha Prado',
+    from:config.from,to:[to],subject:delivery.kind?.startsWith('marketing:')?'Novidades da Matilha Prado':delivery.kind==='autorizacao_servico'?'Autorize um serviço adicional | Matilha Prado':'Lembrete de agendamento | Matilha Prado',
     text:delivery.text,...(config.replyTo?{reply_to:config.replyTo}:{}),
   }),signal:AbortSignal.timeout(10000)})
   const json=await response.json().catch(()=>null)
   if(!response.ok||!json?.id)throw Error('Resend não confirmou entrega HTTP '+response.status)
   return String(json.id)
 }
-async function sendWhatsApp(to:string,delivery:{text:string}){
-  const conf=whatsappConfig()
+async function sendWhatsApp(to:string,delivery:{text:string;kind?:string}){
+  const conf=whatsappConfig(delivery.kind?.startsWith('marketing:'))
   if(!conf.ready)throw Error('WhatsApp Cloud API não configurada com template aprovado')
   const phone=phoneBR(to)
   if(!phone)throw Error('Número de WhatsApp inválido')
@@ -71,7 +74,7 @@ async function sendWhatsApp(to:string,delivery:{text:string}){
     method:'POST',headers:{Authorization:'Bearer '+conf.token,'Content-Type':'application/json'},
     body:JSON.stringify({messaging_product:'whatsapp',to:phone,type:'template',
       template:{name:conf.template,language:{code:'pt_BR'},components:[{
-        type:'body',parameters:[{type:'text',text:delivery.text.slice(0,500)}],
+        type:'body',parameters:[{type:'text',text:delivery.text.slice(0,1024)}],
       }]}}),signal:AbortSignal.timeout(10000),
   })
   const json=await response.json().catch(()=>null)
@@ -90,16 +93,18 @@ export async function dispatchPortalMessages(){
     },data:{status:'enviando',attempts:{increment:1}}})
     if(!claimed.count)continue
     const prefs=await db.portalClientPreferences.findUnique({where:{clienteId:row.clienteId}})
-    const allowed=row.channel==='email' ? prefs?.remindersEmail :row.channel==='whatsapp'?prefs?.remindersWhatsapp:false
+    const marketing=row.kind.startsWith('marketing:')
+    const allowed=marketing ? Boolean((row.channel==='email'?prefs?.marketingEmail:prefs?.marketingWhatsapp)&&await marketingDeliveryAllowed(row.kind,row.clienteId,row.channel)) : row.channel==='email' ? prefs?.remindersEmail :row.channel==='whatsapp'?prefs?.remindersWhatsapp:row.channel==='push'?Boolean(pushConfig() && prefs?.remindersInApp):false
     if(!allowed){
       await db.portalMessageDelivery.update({where:{id:row.id},data:{status:'cancelado'}})
       continue
     }
     const client=await db.cliente.findUnique({where:{id:row.clienteId},select:{email:true,telefone:true}})
     try{
+      const delivery=marketing?{...row,text:row.text+'\n\nCancelar promoções: '+unsubscribeUrl(row.clienteId,row.channel)}:row
       const id=row.channel==='email'
-        ?await sendEmail(client?.email?.trim()||'',row)
-        :await sendWhatsApp(client?.telefone||'',row)
+        ?await sendEmail(client?.email?.trim()||'',delivery)
+        :row.channel==='push'?await sendPortalPush(row.clienteId,row.id):await sendWhatsApp(client?.telefone||'',delivery)
       await db.portalMessageDelivery.update({where:{id:row.id},data:{
         status:'enviado',sentAt:now,providerId:id,
       }})
