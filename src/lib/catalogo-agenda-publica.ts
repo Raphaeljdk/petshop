@@ -7,7 +7,7 @@ import { diaSaoPaulo, profissionaisDisponiveis } from '@/lib/agenda-servicos-dia
 import {diaDaSemana,resolverEscala,dentroDoExpediente} from '@/lib/agenda-escala-semanal'
 import { horariosDoDia } from '@/lib/agenda-horarios-portal'
 
-async function carregarDia(dia:string,todosServicos:ReturnType<typeof listarServicosParaConfiguracao>, banco:Prisma.TransactionClient=db) {
+async function carregarDia(dia:string,todosServicos:ReturnType<typeof listarServicosParaConfiguracao>, banco:Prisma.TransactionClient=db, ignorarId?:string) {
   const [escala,profissionais,semanal]=await Promise.all([
     banco.agendaServicoDia.findUnique({where:{dia}}),
     banco.profissionalAgenda.findMany({where:{ativo:true},select:{id:true}}),
@@ -26,7 +26,7 @@ async function carregarDia(dia:string,todosServicos:ReturnType<typeof listarServ
   // Os horários em andamento e futuros ocupam toda a duração do serviço, não só o minuto inicial.
   // Registros legados sem duração conhecida são tratados conservadoramente (até 12h).
   const agendados = await banco.agendamento.findMany({
-    where:{profissionalId:{in:ids},status:{in:['agendado','confirmado']},dataHora:{gte:new Date(inicioDia.getTime()-1440*60_000),lt:fimMaximo}},
+    where:{...(ignorarId?{id:{not:ignorarId}}:{}),profissionalId:{in:ids},status:{in:['agendado','confirmado']},dataHora:{gte:new Date(inicioDia.getTime()-1440*60_000),lt:fimMaximo}},
     select:{profissionalId:true,dataHora:true,duracaoMinutos:true,servico:true,pet:{select:{raca:true}}},
   })
   const ocupados=agendados.flatMap(a=>{
@@ -63,31 +63,31 @@ export async function consultarCatalogoPublico(raca: string | null, desiredAt?: 
 }
 
 /** Consulta somente leitura: uma carga da escala e dos bloqueios por dia. Não reserva horário. */
-export async function consultarHorariosPublicos(raca:string|null,dia:string,chave:string) {
+export async function consultarHorariosPublicos(raca:string|null,dia:string,chave:string, ignorarId?:string, profissionalId?:string|null, nomeReservado?:string) {
   const configs=await db.servicoEsteticoConfig.findMany()
   const {todos,opcoes}=catalogoPorRaca(configs,raca)
-  const servico=opcoes.find(s=>s.chave===chave)
+  const servico=opcoes.find(s=>nomeReservado?s.nome===nomeReservado:s.chave===chave)
   if(!servico)return {horarios:[],motivo:'servico-indisponivel'}
   const horarios=horariosDoDia(dia)
   if(!horarios.length)return {horarios:[],motivo:'dia-fora-do-limite'}
-  const ctx=await carregarDia(dia,todos)
+  const ctx=await carregarDia(dia,todos,db,ignorarId)
   if(!ctx)return {horarios:[],motivo:'dia-sem-escala'}
-  const equipe=ctx.escalaDia.find(s=>s.chave===chave)?.profissionais.filter(id=>ctx.ativos.has(id))??[]
+  const equipe=ctx.escalaDia.find(s=>s.chave===servico.chave)?.profissionais.filter(id=>ctx.ativos.has(id))??[]
   if(!equipe.length)return {horarios:[],motivo:'sem-profissional-servico'}
-  const disponiveis=horarios.filter(h=>servicoDisponivel(ctx,dia,servico,new Date(dia+'T'+h+':00-03:00')))
+  const disponiveis=horarios.filter(h=>profissionaisDoHorario(ctx,dia,servico,new Date(dia+'T'+h+':00-03:00')).some(id=>!profissionalId||id===profissionalId))
   return {horarios:disponiveis,motivo:disponiveis.length?null:'sem-horarios'}
 }
 
 /** Chamado dentro da mesma transação da reserva. Não confia no horário exibido pelo navegador. */
-export async function selecionarReservaAutomatica(tx:Prisma.TransactionClient,raca:string|null,servicoNome:string,inicio:Date){
+export async function selecionarReservaAutomatica(tx:Prisma.TransactionClient,raca:string|null,servicoNome:string,inicio:Date, ignorarId?:string, manterProfissional?:string|null){
  const configs=await tx.servicoEsteticoConfig.findMany()
  const {todos,opcoes}=catalogoPorRaca(configs,raca)
  const servico=opcoes.find(s=>s.nome===servicoNome)
  if(!servico)return null
  const dia=diaSaoPaulo(inicio)
- const ctx=await carregarDia(dia,todos,tx)
+ const ctx=await carregarDia(dia,todos,tx,ignorarId)
  if(!ctx)return null
- const ids=profissionaisDoHorario(ctx,dia,servico,inicio)
+ const ids=profissionaisDoHorario(ctx,dia,servico,inicio).filter(id=>!manterProfissional||id===manterProfissional)
  if(!ids.length)return null
  const carga=(id:string)=>ctx.intervalos.filter(x=>x.profissionalId===id).length
  const profissionalId=ids.sort((a,b)=>carga(a)-carga(b)||a.localeCompare(b))[0]

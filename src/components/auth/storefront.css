@@ -1274,7 +1274,7 @@
     right: 0;
     bottom: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 1px;
     background: #fffcf8f7;
     color: #45382f;
@@ -1283,7 +1283,7 @@
       max(4px, env(safe-area-inset-left));
     box-shadow: 0 -3px 12px #43230a14;
   }
-  .mp-bottom button {
+  .mp-bottom :is(button, a) {
     min-height: 49px;
     display: grid;
     align-content: center;
@@ -1292,7 +1292,7 @@
     font-size: 11px;
     font-weight: 660;
   }
-  .mp-bottom button svg {
+  .mp-bottom :is(button, a) svg {
     height: 21px;
     width: 21px;
   }
@@ -1771,9 +1771,11 @@
   --tilt: -1.3deg;
 }
 .mp-stage .mp-prop.acessorios {
-  left: 4%;
-  top: 11%;
-  width: 18%;
+  left: 3%;
+  top: 12%;
+  width: clamp(62px, 22%, 128px);
+  min-height: 44px;
+  filter: drop-shadow(0 1px 1px #f6b67355) drop-shadow(0 4px 6px #160b08aa);
 }
 .mp-sparks {
   position: absolute;
@@ -1921,3 +1923,85 @@
 .mp-store[data-tema="halloween"] .mp-orbit,.mp-store[data-tema="carnaval"] .mp-orbit{border-color:#b999ef}
 .mp-store[data-tema="pascoa"] .mp-orbit,.mp-store[data-tema="dia-dos-animais"] .mp-orbit{border-color:#85d5bf}
 .mp-store[data-tema="ano-novo"] .mp-orbit,.mp-store[data-tema="black-friday"] .mp-orbit{border-color:#eee7d6}
+
+/* A busca inicia a compra. As coleções compartilham o mesmo filtro em todos os tamanhos. */
+.mp-shop {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(14px, 2.4vw, 32px);
+}
+.mp-shop .mp-shop-tools { margin-top: 0; }
+.mp-shop .mp-shelves {
+  border-top: 1px solid var(--line);
+  padding-block: 14px 4px;
+}
+.mp-mobile-shelf, .mp-sort-caption { display: none; }
+
+@media (max-width: 767px) {
+  .mp-shop { border-radius: 16px; }
+  .mp-shop .mp-shelves { display: none; }
+  .mp-shop .mp-shop-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .mp-shop .mp-search { grid-column: 1 / -1; min-width: 0; }
+  .mp-shop .mp-sort, .mp-mobile-shelf {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 9px;
+    border: 1px solid #cabbab;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .mp-shop .mp-sort > svg { display: none; }
+  .mp-sort-caption { display: block; }
+  .mp-mobile-shelf select, .mp-shop .mp-sort select {
+    min-width: 0;
+    width: 100%;
+    min-height: 32px;
+    color: var(--ink);
+    font-size: 16px;
+  }
+  .mp-shop .mp-facet-panel { margin: 4px 0 12px; border-bottom: 1px solid var(--line); }
+  .mp-shop .mp-facet-panel[open] { padding-bottom: 14px; }
+}
+
+.mp-service-menu {
+  margin-block: 16px;
+  padding-inline: 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+}
+.mp-service-menu summary {
+  cursor: pointer;
+  padding-block: 14px;
+  font-weight: 650;
+}
+.mp-service-menu summary span {
+  float: right;
+  color: var(--muted);
+  font-size: .85em;
+}
+.mp-service-menu p { color: var(--muted); font-size: .875rem; }
+.mp-service-menu .mp-services { gap: 0 18px; padding-block: 8px; }
+.mp-service-menu .mp-services li {
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 0;
+}
+.mp-care-answers { padding-bottom: 16px; }
+.mp-care-answers dt { font-weight: 700; margin-block: 12px 4px; }
+.mp-care-answers dd { margin: 0; color: var(--muted); line-height: 1.5; }
+.mp-hours { min-height: 44px; justify-content: center; }
+@media (max-width: 639px) {
+  #servicos .mp-actions { display: grid; grid-template-columns: 1fr; gap: 2px; }
+  #servicos .mp-btn { justify-content: center; min-height: 46px; }
+  #servicos .mp-service-menu { margin-block: 8px; }
+}

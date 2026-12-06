@@ -1,4 +1,5 @@
 import { NextRequest,NextResponse } from 'next/server'
+import {handleAssistantWhatsApp} from '@/lib/assistant-whatsapp'
 import { db } from '@/lib/db'
 import { metaChallenge,metaSignatureValid,extractMetaStatuses,metaDeliveryTransitions } from '@/lib/meta-whatsapp-webhook'
 
@@ -30,6 +31,7 @@ export async function POST(req:NextRequest){
    const t=metaDeliveryTransitions[item.status]
    await db.bookingRequest.updateMany({where:{gravataWhatsId:item.id,gravataWhatsStatus:{in:[...t.from]}},data:{gravataWhatsStatus:t.next}})
   }
+  await handleAssistantWhatsApp(payload)
   // Não armazenamos textos, fotos recebidas ou números de telefone neste webhook.
   return NextResponse.json({ok:true},{headers})
  }catch{console.error('[meta-whatsapp] falha ao processar status');return NextResponse.json({error:'Falha temporária.'},{status:503,headers})}

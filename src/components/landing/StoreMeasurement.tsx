@@ -1,6 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import { trackingChoices } from '@/lib/storefront-events'
+import { StoreVitals } from './StoreVitals'
 export function StoreMeasurement() {
   useEffect(() => {
     if (process.env.NEXT_PUBLIC_MATILHA_METRICAS !== 'true') return
@@ -58,5 +59,5 @@ export function StoreMeasurement() {
       window.removeEventListener('matilha:preferencias-medicao', consent)
     }
   }, [])
-  return null
+  return <StoreVitals/>
 }

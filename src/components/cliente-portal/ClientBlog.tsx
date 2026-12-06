@@ -48,6 +48,11 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
     [p.title,p.summary,p.body].join(' ').toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'))
   ),[readable,query,category])
 
+  const [failedImages, setFailedImages] = useState<Set<string>>(() => new Set())
+  function hideImage(url: string) {
+    setFailedImages(previous => new Set(previous).add(url))
+  }
+
   async function toggle(id:string) {
     if (busy || id.startsWith('historia-pet:')) return
     setBusy(true)
@@ -82,7 +87,7 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
     {selected ? <>
       <Button variant="ghost" size="sm" onClick={() => setSelected(null)}><ArrowLeft className="mr-2 size-4"/>Voltar ao blog</Button>
       <article className="overflow-hidden rounded-2xl border bg-card">
-        {selected.imageUrl && <img src={selected.imageUrl} alt="" className="h-44 w-full object-cover sm:h-64" loading="lazy"/>}
+        {selected.imageUrl && !failedImages.has(selected.imageUrl) && <img onError={() => hideImage(selected.imageUrl!)} src={selected.imageUrl} alt="" className="h-44 w-full object-cover sm:h-64" loading="lazy"/>}
         <div className="space-y-4 p-5 sm:p-8">
           <p className="text-xs font-semibold uppercase text-primary">{selected.category}{selected.createdAt && ' · ' + new Date(selected.createdAt).toLocaleDateString('pt-BR')}</p>
           <h2 className="text-2xl font-bold sm:text-3xl">{selected.title}</h2>
@@ -112,8 +117,15 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground"/>
         <Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar artigos do blog" placeholder="Buscar artigos..."/>
       </label>
-      <div className="flex flex-wrap gap-2">
-        {categories.map((c) => <Button key={c} size="sm" variant={category===c?'default':'outline'} onClick={() => setCategory(c)}>{c}</Button>)}
+      <label className="flex items-center gap-3 text-sm font-medium sm:hidden">
+        Categoria
+        <select value={category} onChange={event => setCategory(event.target.value)}
+          className="min-h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-base">
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <div className="hidden flex-wrap gap-2 sm:flex">
+        {categories.map((c) => <Button key={c} aria-pressed={category === c} size="sm" variant={category===c?'default':'outline'} onClick={() => setCategory(c)}>{c}</Button>)}
       </div>
       {loading && <p role="status" className="text-sm text-muted-foreground">Carregando artigos...</p>}
       {error && <Card><CardContent className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
@@ -121,9 +133,9 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
       </CardContent></Card>}
       {!loading && !error && filtered.length===0 && <p className="rounded-xl border p-5 text-sm text-muted-foreground">Nenhum artigo disponível para estes filtros.</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {filtered.map((p)=><Card key={p.id} className="overflow-hidden">
-          {p.imageUrl ? <img src={p.imageUrl} alt="" loading="lazy" className="h-40 w-full object-cover"/> :
-            <div className="flex h-28 items-center justify-center bg-primary/5"><BookOpen className="size-10 text-primary/40"/></div>}
+        {filtered.map((p)=><Card key={p.id} className="gap-0 overflow-hidden py-0">
+          {p.imageUrl && !failedImages.has(p.imageUrl) && <img src={p.imageUrl} alt="" loading="lazy"
+            onError={() => hideImage(p.imageUrl!)} className="h-24 w-full object-cover sm:h-40"/>}
           <CardContent className="space-y-3 p-4">
             <p className="text-xs font-semibold text-primary">{p.category}</p>
             <h2 className="line-clamp-2 font-bold">{p.title}</h2>

@@ -138,3 +138,38 @@ test('cron exige segredo e portal não libera páginas privadas sem sessão',asy
   const portal=await fetch(base+'/api/cliente/portal')
   expect(portal.status).toBe(401)
 })
+
+test('Husky confirma uma remarcação do próprio tutor, preservando a venda e o horário em caso de conflito',async()=>{
+  const {gruposPorteVazios}=await import('../src/lib/servicos-grupos-porte')
+  const pet=await db.pet.update({where:{id:petId},data:{raca:'Husky'}})
+  const clienteId=pet.clienteId
+  const profissional=await db.profissionalAgenda.create({data:{nome:prefix}})
+  const dia=new Date(Date.now()+84*86400000).toISOString().slice(0,10)
+  const anterior=new Date(dia+'T13:00:00Z'), novo=new Date(dia+'T13:10:00Z'), ocupado=new Date(dia+'T15:00:00Z')
+  const chave='personalizado-'+prefix
+  const grupos=gruposPorteVazios()
+  grupos[0]={...grupos[0],racas:['Husky'],precoCentavos:5000,duracaoMinutos:30}
+  await db.servicoEsteticoConfig.create({data:{chave,nome:prefix,confirmado:true,gruposPorte:grupos}})
+  const escala={servicos:[{chave,profissionais:[profissional.id]}],atualizadoPorId:prefix}
+  await db.agendaServicoDia.upsert({where:{dia},create:{dia,...escala},update:escala})
+  const item=await db.agendamento.create({data:{clienteId,petId,profissionalId:profissional.id,servico:prefix,dataHora:anterior,duracaoMinutos:30,status:'confirmado'}})
+  const venda=await db.venda.create({data:{clienteId,total:50,status:'concluida'}})
+  const pedido=await db.bookingRequest.create({data:{clienteId,petKey:petId,petName:pet.nome,service:prefix,agendamentoId:item.id,desiredAt:anterior,confirmedAt:anterior,status:'confirmado',servicoPrecoCentavos:5000,pagamentoVendaId:venda.id}})
+  const trocar=(cookie:string,de:Date,para:Date,confirmar=true)=>fetch(base+'/api/cliente/agendamentos/'+item.id,{
+    method:'PATCH',headers:{Origin:base,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify({anterior:de,novo:para,confirmar})
+  })
+  expect((await trocar(a,anterior,novo,false)).status).toBe(400)
+  expect((await trocar(b,anterior,novo)).status).toBe(404)
+  await db.agendaBloqueio.create({data:{profissionalId:profissional.id,inicio:ocupado,fim:new Date(+ocupado+3600000),motivo:'Teste',criadoPorId:prefix}})
+  expect((await trocar(a,anterior,ocupado)).status).toBe(409)
+  const response=await fetch(base+'/api/cliente/agendamentos/horarios?'+new URLSearchParams({petKey:petId,servico:prefix,agendamentoId:item.id,dia}),{headers:{Cookie:a}})
+  expect((await response.json()).horarios).toContain('10:10')
+  expect((await trocar(a,anterior,novo)).status).toBe(200)
+  expect((await trocar(a,anterior,novo)).status).toBe(200)
+  expect((await trocar(a,anterior,ocupado)).status).toBe(409)
+  const atualizado=await db.bookingRequest.findUniqueOrThrow({where:{id:pedido.id}})
+  expect(atualizado.desiredAt).toEqual(novo)
+  expect(atualizado.confirmedAt).toEqual(novo)
+  expect(atualizado.pagamentoVendaId).toBe(venda.id)
+  expect(await db.agendaEvento.count({where:{agendamentoId:item.id,acao:'remarcado_cliente'}})).toBe(1)
+})

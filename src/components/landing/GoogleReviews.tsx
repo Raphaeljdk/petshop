@@ -98,19 +98,9 @@ export function GoogleReviews() {
 
   if (reviews.length === 0) {
     return (
-      <Card className="mx-auto max-w-xl border-dashed">
-        <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Confira as avaliações mais recentes da Matilha Prado diretamente no Google Maps.
-          </p>
-          <Button asChild variant="outline">
-            <a href={googleUrl} target="_blank" rel="noreferrer">
-              Ver avaliações no Google Maps
-              <ExternalLink className="size-4" />
-            </a>
-          </Button>
-        </CardContent>
-      </Card>
+      <Button asChild variant="outline">
+        <a href={googleUrl}>Ver avaliações no Google Maps <ExternalLink className="size-4" /></a>
+      </Button>
     )
   }
 

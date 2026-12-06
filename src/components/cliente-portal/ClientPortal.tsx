@@ -1,4 +1,5 @@
 'use client'
+import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import './client-premium.css'
 
 import { useEffect, useRef, useState } from 'react'
@@ -223,6 +224,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
               onIrParaCompras={() => setTab('compras')}
             />
           )}
+          {tab === 'inicio' && <HuskyAssistant onAgenda={()=>setTab('agendamentos')} onAccount={()=>setTab('compras')}/>}
           {tab === 'inicio' && <CustomerClub onShop={() => setTab('loja')} />}
           {tab === 'inicio' && <ClientBlog compact onOpenBlog={() => setTab('blog')} />}
           {tab === 'loja' && (

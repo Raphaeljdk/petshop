@@ -168,6 +168,11 @@ export function PublicProducts({
     setLimit(8)
     onFilter({ shelf: 'catalogo' })
   }
+  function selectShelf(shelf: Shelf) {
+    setQuery('')
+    setLimit(8)
+    onFilter({ shelf })
+  }
   return (
     <section className="mp-section mp-shop" id="produtos" aria-labelledby="shop-title">
       <div className="mp-heading">
@@ -178,21 +183,6 @@ export function PublicProducts({
           </h2>
           <p>Produtos disponíveis para o seu pet.</p>
         </div>
-      </div>
-      <div className="mp-shelves" aria-label="Coleções da vitrine">
-        {(Object.keys(shelfLabels) as Shelf[]).map((s) => (
-          <button
-            key={s}
-            aria-pressed={filter.shelf === s}
-            onClick={() => {
-              setQuery('')
-              setLimit(8)
-              onFilter({ shelf: s })
-            }}
-          >
-            {shelfLabels[s]}
-          </button>
-        ))}
       </div>
       <div className="mp-shop-tools">
         <form
@@ -217,7 +207,7 @@ export function PublicProducts({
             type="search"
             autoComplete="off"
             maxLength={80}
-            placeholder="Buscar por produto, marca ou categoria"
+            placeholder="Buscar na loja"
             aria-label="Buscar por produto, marca ou categoria"
             value={query}
             onFocus={() => {
@@ -242,10 +232,16 @@ export function PublicProducts({
             </div>
           )}
         </form>
+        <label className="mp-mobile-shelf">
+          Coleção
+          <select value={filter.shelf} onChange={(e) => selectShelf(e.target.value as Shelf)}>
+            {(Object.keys(shelfLabels) as Shelf[]).map((s) => <option key={s} value={s}>{s === 'catalogo' ? 'Todas' : shelfLabels[s]}</option>)}
+          </select>
+        </label>
         <label className="mp-sort">
           <SlidersHorizontal />
-          <span className="sr-only">Ordenar produtos</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as ShopSort)}>
+          <span className="mp-sort-caption" aria-hidden="true">Ordenar</span>
+          <select aria-label="Ordenar produtos" value={sort} onChange={(e) => setSort(e.target.value as ShopSort)}>
             <option value="relevancia">Relevância</option>
             <option value="menor">Menor preço</option>
             <option value="maior">Maior preço</option>
@@ -315,6 +311,17 @@ export function PublicProducts({
           </label>
         </div>
       </details>
+      <div className="mp-shelves" aria-label="Coleções da vitrine">
+        {(Object.keys(shelfLabels) as Shelf[]).map((s) => (
+          <button
+            key={s}
+            aria-pressed={filter.shelf === s}
+            onClick={() => selectShelf(s)}
+          >
+            {shelfLabels[s]}
+          </button>
+        ))}
+      </div>
       {(filter.category || filter.brand || filter.variation || filter.availability) && (
         <button className="mp-chip" aria-label="Limpar filtro" onClick={clear}>
           {[group?.label, filter.brand, filter.variation, filter.availability && 'Disponibilidade']
