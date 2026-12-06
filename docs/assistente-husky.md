@@ -9,3 +9,13 @@ O funcionamento local dispensa serviços pagos. O administrador pode interromper
 O webhook Meta existente verifica a assinatura e o número comercial. O canal exige MATILHA_HUSKY_WHATSAPP_APPROVED, credenciais Meta e MATILHA_HUSKY_WHATSAPP_MONTHLY_LIMIT. O cliente inicia com ATIVAR HUSKY. SAIR ou HUMANO interrompem as respostas automáticas. O histórico técnico contém hash da mensagem, assunto e situação da entrega. Não contém o telefone ou a conversa integral. Uma falha ambígua fica para conferência e não dispara novo envio automático.
 
 A migração 20261204150000_husky adiciona AssistantUsage, AssistantInbound e AssistantOptIn. Para rollback, desligue as integrações, restaure o deployment da fase de gestão e conserve as tabelas. Para verificar, rode bun test tests/husky-assistant.test.ts, a suíte completa com PostgreSQL descartável, o build, TypeScript e lint. Use contas sintéticas na Preview.
+
+## Remarcar pelo Husky
+
+No portal, o tutor pede para remarcar, seleciona o atendimento e escolhe uma data. A conversa mostra o horário anterior e o novo no fuso de Brasília. A troca acontece quando o tutor toca em **Confirmar troca de horário**. O servidor confere titularidade, pet, expediente, profissional, bloqueios e sobreposições dentro da mesma transação usada para atualizar a agenda e o pedido vinculado. O evento `remarcado_cliente` registra a troca. Atendimentos em andamento e divergências de condições são encaminhados à equipe. A transação conserva o vínculo com o pagamento.
+
+## Medir a experiência em uso real
+
+A loja coleta LCP e INP em milissegundos e CLS sem unidade quando a medição está habilitada no cliente e no servidor e o visitante aceita analytics. Nos logs de execução, filtre por `matilha_store_vital`, separe os ambientes e calcule o percentil 75 por métrica no período observado. Registre a quantidade de amostras de cada métrica. Uma visita sem interação pode não gerar INP. As amostras contêm apenas o nome e o valor da métrica.
+
+Para a conferência física, abra a Preview no Safari do iPhone, use uma conta de homologação e um atendimento de teste. Verifique se o teclado permite ler a resposta, se o seletor de datas cabe na tela, se o botão de confirmação continua acessível e se a agenda mostra o horário escolhido. Registre o modelo, a versão do iOS e o resultado.

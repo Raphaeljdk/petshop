@@ -13,6 +13,7 @@ const Booking = dynamic(() =>
     (m) => m.BookingRequests,
   ),
 )
+const Reschedule=dynamic(()=>import('./HuskyReschedule'))
 type Reply = { text: string; links?: { label: string; href: string }[] }
 type Entry = Reply & { speaker: 'Você' | 'Husky' }
 export function HuskyAssistant({
@@ -28,12 +29,14 @@ export function HuskyAssistant({
     [message, setMessage] = useState(''),
     [history, setHistory] = useState<Entry[]>([])
   const { sessao } = useAuth()
+  const [remarcando,setRemarcando]=useState(false)
   const [booking, setBooking] = useState(false)
   const [pets, setPets] = useState<{ id: string; nome: string }[]>([])
   const [petId, setPetId] = useState(''),
     [usingProfile, setUsingProfile] = useState(false)
   useEffect(() => {
     setHistory([])
+    setRemarcando(false)
     setPetId('')
     setPets([])
     setUsingProfile(false)
@@ -152,11 +155,17 @@ export function HuskyAssistant({
                 <b>{m.speaker}</b>
                 <p className="whitespace-pre-line">{m.text}</p>
                 {m.links?.map((l) =>
-                  l.href === 'agenda' || l.href === 'conta' ? (
+                  l.href === 'remarcar' || l.href === 'agenda' || l.href === 'conta' ? (
                     <button
                       key={l.href}
                       className="block min-h-11 underline"
                       onClick={() => {
+                        setRemarcando(false)
+                        setBooking(false)
+                        if(l.href==='remarcar' && sessao.user?.role==='CLIENTE'){
+                          setRemarcando(true)
+                          return
+                        }
                         if (
                           l.href === 'agenda' &&
                           sessao.user?.role === 'CLIENTE'
@@ -186,6 +195,7 @@ export function HuskyAssistant({
             {busy && <p>Consultando…</p>}
             <div ref={bottom} />
           </div>
+          {remarcando && open && sessao.user?.role === 'CLIENTE' && <Reschedule key={sessao.user.id}/>}
           {booking && (
             <section aria-label="Agendamento pelo Husky">
               <Booking
@@ -253,6 +263,7 @@ export function HuskyAssistant({
               request.current?.abort()
               setHistory([])
               setBooking(false)
+              setRemarcando(false)
               visibility(true)
             }}
           >

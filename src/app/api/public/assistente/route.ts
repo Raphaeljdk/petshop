@@ -71,9 +71,13 @@ export async function POST(req: NextRequest) {
           'Você pode continuar a conversa com a equipe da Matilha.',
           [human],
         )
+      case 'remarcar':
+        return user?.role === 'CLIENTE' && user.cliente
+          ? reply('Escolha seu atendimento e confira o novo horário antes de confirmar.', [{label:'Remarcar atendimento',href:'remarcar'}, human])
+          : reply('Entre na sua conta para remarcar seu atendimento.', [{label:'Entrar na minha conta',href:'conta'}])
       case 'agendar':
         return reply(
-          'Na agenda, escolha o pet e consulte os serviços, valores e horários disponíveis. Confira a reserva antes de confirmar. Para remarcar, a equipe verifica o atendimento existente.',
+          'Na agenda, escolha o pet e consulte os serviços, valores e horários disponíveis. Confira a reserva antes de confirmar.',
           [{ label: 'Abrir minha agenda', href: 'agenda' }, human],
         )
       case 'pedidos': {

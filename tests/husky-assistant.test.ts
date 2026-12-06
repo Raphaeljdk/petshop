@@ -11,7 +11,8 @@ test('distingue consultas privadas, saúde e agendamento', () => {
   expect(topicFor('quanto vendemos hoje?')).toBe('gestao')
   expect(topicFor('acompanhar meus pedidos')).toBe('pedidos')
   expect(topicFor('meu cão sente dor, quero um produto')).toBe('saude')
-  expect(topicFor('preciso remarcar meu banho')).toBe('agendar')
+  expect(topicFor('preciso remarcar meu banho')).toBe('remarcar')
+  expect(topicFor('quero trocar o horário')).toBe('remarcar')
 })
 test('integrações desligadas não efetuam chamadas externas', async () => {
   const saved = [

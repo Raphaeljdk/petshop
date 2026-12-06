@@ -5,6 +5,7 @@ export const topics = [
   'servicos',
   'planos',
   'agendar',
+  'remarcar',
   'pedidos',
   'endereco',
   'horarios',
@@ -29,6 +30,7 @@ export function topicFor(message: string): Topic {
   )
     return 'gestao'
   if (/pedido|rastre|minha compra/.test(s)) return 'pedidos'
+  if (/remarc|reagend|(?:trocar|mudar|alterar).{0,24}(?:horario|data|agendamento)/.test(s)) return 'remarcar'
   if (/agend|marcar|reserv|remarc|cancel|vaga|horario disponivel/.test(s)) return 'agendar'
   if (/onde|endereco|localiza|chegar/.test(s)) return 'endereco'
   if (/horario|funciona|abre|fecha/.test(s)) return 'horarios'

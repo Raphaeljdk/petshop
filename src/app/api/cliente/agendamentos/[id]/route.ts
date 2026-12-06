@@ -1,3 +1,7 @@
+import { z } from "zod"
+import { remarcarAgendamento } from "@/lib/remarcar-agendamento"
+import { portalCliente } from "@/lib/portal-care"
+import { experienceBody, experienceError } from "@/lib/customer-experience"
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-helpers'
@@ -26,4 +30,13 @@ export async function DELETE(req: NextRequest, { params }: { params: Promise<{ i
     console.error('portal agenda DELETE:', e)
     return NextResponse.json({ error: 'Não foi possível cancelar a reserva.' }, { status: 500 })
   }
+}
+
+export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const {user,clienteId}=await portalCliente()
+    const input=z.object({anterior:z.string().datetime(),novo:z.string().datetime(),confirmar:z.literal(true)}).strict().parse(await experienceBody(req))
+    const result=await remarcarAgendamento((await params).id,clienteId,user.id,new Date(input.anterior),new Date(input.novo))
+    return NextResponse.json(result,{headers:{'Cache-Control':'private, no-store'}})
+  } catch(error) { return experienceError(error) }
 }
