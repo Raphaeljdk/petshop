@@ -1994,12 +1994,12 @@
   border-radius: 0;
   padding: 10px 0;
 }
+.mp-care-answers { padding-bottom: 16px; }
+.mp-care-answers dt { font-weight: 700; margin-block: 12px 4px; }
+.mp-care-answers dd { margin: 0; color: var(--muted); line-height: 1.5; }
+.mp-hours { min-height: 44px; justify-content: center; }
 @media (max-width: 639px) {
-  #servicos .mp-actions { display: grid; justify-items: start; }
-  #blog .space-y-5 > .flex:has([aria-pressed]) {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding: 2px 2px 5px;
-  }
-  #blog button[aria-pressed] { flex-shrink: 0; }
+  #servicos .mp-actions { display: grid; grid-template-columns: 1fr; gap: 2px; }
+  #servicos .mp-btn { justify-content: center; min-height: 46px; }
+  #servicos .mp-service-menu { margin-block: 8px; }
 }

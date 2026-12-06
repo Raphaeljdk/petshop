@@ -75,9 +75,9 @@ export function CareDetails({
         <div className="mp-actions">
           <button className="mp-btn mp-orange" onClick={onBook}>
             <CalendarDays />
-            Agendar pelo portal
+            Agendar um serviço
           </button>
-          <AtendimentoMenu label="Consultar horários" className="mp-btn mp-light" />
+          <AtendimentoMenu label="Horários de atendimento" className="mp-text-link mp-hours" />
         </div>
         <details className="mp-service-menu">
           <summary>Ver serviços e valores <span>{services.length}</span></summary>
@@ -91,29 +91,17 @@ export function CareDetails({
           ))}
         </ul>
         </details>
-        <div className="mp-faqs">
-          <details className="mp-faq">
-            <summary>Como escolho a modalidade de tosa?</summary>
-            <p>
-              Informe a raça, a pelagem e o resultado desejado. A equipe confirma a modalidade, o valor e a
-              duração antes do atendimento.
-            </p>
-          </details>
-          <details className="mp-faq">
-            <summary>Quando o meu horário fica reservado?</summary>
-            <p>
-              No portal, selecione o pet, o serviço e um horário disponível. A reserva aparece em Meus
-              Agendamentos após a confirmação. Pelo WhatsApp, a equipe consulta a disponibilidade.
-            </p>
-          </details>
-          <details className="mp-faq">
-            <summary>Como acompanho os banhos de um plano?</summary>
-            <p>
-              Na sua conta, abra Meus Pets para consultar o plano, os atendimentos utilizados e o saldo de
-              sessões.
-            </p>
-          </details>
-        </div>
+        <details className="mp-service-menu">
+          <summary>Dúvidas sobre o atendimento</summary>
+          <dl className="mp-care-answers">
+            <dt>Qual tosa escolher?</dt>
+            <dd>Conte à equipe a raça, o tipo de pelagem e o resultado que deseja. Ela confirma a modalidade, o valor e a duração antes do atendimento.</dd>
+            <dt>Quando meu horário fica reservado?</dt>
+            <dd>Escolha o pet, o serviço e o horário no portal. Após confirmar, consulte a reserva em Meus Agendamentos. Pelo WhatsApp, a equipe verifica a disponibilidade.</dd>
+            <dt>Onde vejo o saldo do plano?</dt>
+            <dd>Na sua conta, abra Meus Pets para conferir o plano, os banhos utilizados e as sessões restantes.</dd>
+          </dl>
+        </details>
       </section>
       {!hidden.includes('planos') && !!plans?.length && <PlansRibbon onOpen={() => onSection('planos')} />}
       <section hidden={hidden.includes('planos')} className="mp-section" id="planos">

@@ -117,7 +117,14 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground"/>
         <Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar artigos do blog" placeholder="Buscar artigos..."/>
       </label>
-      <div className="flex flex-wrap gap-2">
+      <label className="flex items-center gap-3 text-sm font-medium sm:hidden">
+        Categoria
+        <select value={category} onChange={event => setCategory(event.target.value)}
+          className="min-h-11 min-w-0 flex-1 rounded-xl border bg-card px-3 text-base">
+          {categories.map(c => <option key={c} value={c}>{c}</option>)}
+        </select>
+      </label>
+      <div className="hidden flex-wrap gap-2 sm:flex">
         {categories.map((c) => <Button key={c} aria-pressed={category === c} size="sm" variant={category===c?'default':'outline'} onClick={() => setCategory(c)}>{c}</Button>)}
       </div>
       {loading && <p role="status" className="text-sm text-muted-foreground">Carregando artigos...</p>}
