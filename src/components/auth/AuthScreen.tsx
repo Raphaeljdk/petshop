@@ -1,13 +1,13 @@
 'use client'
 import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CalendarDays, House, Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
+import { CalendarDays, House, MessageCircle, Search, ShoppingBag, ShoppingCart, UserRound } from 'lucide-react'
 import { toast } from 'sonner'
 import dynamic from 'next/dynamic'
 import type { AccountMode, AccountRole } from '@/components/auth/AccountForm'
 import { useAuth } from '@/components/providers/AuthProvider'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DraggableWhatsAppHelp } from '@/components/cliente-portal/DraggableWhatsAppHelp'
+import { matilhaWhatsAppUrl } from '@/lib/matilha-contact'
 import { ClientBlog } from '@/components/cliente-portal/ClientBlog'
 import { StoreMenu } from '@/components/landing/StoreMenu'
 import { PublicProducts, type ShopFilter } from '@/components/landing/PublicProducts'
@@ -383,8 +383,10 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
           <UserRound />
           Perfil
         </button>
+        <a href={matilhaWhatsAppUrl('Olá! Vim pela vitrine da Matilha Prado.')} aria-label="Falar no WhatsApp">
+          <MessageCircle /> Ajuda
+        </a>
       </nav>
-      <DraggableWhatsAppHelp publicStore />
       {product && (
         <ProductDetailsDialog
           storefront

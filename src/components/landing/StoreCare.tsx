@@ -55,6 +55,7 @@ export function CareDetails({
   const [compare, setCompare] = useState(false)
   const plans = info?.plans
   const services = [...new Set([...SERVICOS_ESTETICOS_MATILHA, ...Object.keys(info?.services || {})])]
+  const showPrices = services.some(name => info?.services?.[name])
   function servicePrice(name: string) {
     const range = info?.services?.[name]
     if (!range) return 'Sob consulta'
@@ -71,14 +72,6 @@ export function CareDetails({
             <p>Cuidados com a pele e a pelagem, com produtos Hydra da Pet Society.</p>
           </div>
         </div>
-        <ul className="mp-services">
-          {services.map((s) => (
-            <li key={s}>
-              <span>{s.startsWith('Tosa (') ? 'Tosa em diferentes modalidades' : s}</span>
-              <small>{servicePrice(s)}</small>
-            </li>
-          ))}
-        </ul>
         <div className="mp-actions">
           <button className="mp-btn mp-orange" onClick={onBook}>
             <CalendarDays />
@@ -86,6 +79,18 @@ export function CareDetails({
           </button>
           <AtendimentoMenu label="Consultar horários" className="mp-btn mp-light" />
         </div>
+        <details className="mp-service-menu">
+          <summary>Ver serviços e valores <span>{services.length}</span></summary>
+          {!showPrices && <p>Valores sob consulta com a equipe.</p>}
+        <ul className="mp-services">
+          {services.map((s) => (
+            <li key={s}>
+              <span>{s.startsWith('Tosa (') ? 'Tosa em diferentes modalidades' : s}</span>
+              {showPrices && <small>{servicePrice(s)}</small>}
+            </li>
+          ))}
+        </ul>
+        </details>
         <div className="mp-faqs">
           <details className="mp-faq">
             <summary>Como escolho a modalidade de tosa?</summary>
@@ -110,13 +115,13 @@ export function CareDetails({
           </details>
         </div>
       </section>
-      {!hidden.includes('planos') && <PlansRibbon onOpen={() => onSection('planos')} />}
+      {!hidden.includes('planos') && !!plans?.length && <PlansRibbon onOpen={() => onSection('planos')} />}
       <section hidden={hidden.includes('planos')} className="mp-section" id="planos">
         <div className="mp-heading">
           <Crown className="mp-heading-icon" />
           <div>
             <h2>Planos de banho</h2>
-            <p>Escolha pelo número de sessões, validade e valor.</p>
+            {!!plans?.length && <p>Escolha pelo número de sessões, validade e valor.</p>}
           </div>
           {plans && plans.length > 1 && (
             <button className="mp-text-link" onClick={() => setCompare(!compare)} aria-expanded={compare}>
@@ -135,7 +140,7 @@ export function CareDetails({
             </button>
           </div>
         ) : plans.length === 0 ? (
-          <p className="mp-state">Nenhum plano aberto para contratação no momento.</p>
+          <p className="mp-note">Nenhum plano aberto para contratação no momento.</p>
         ) : (
           <>
             {compare && (
