@@ -1771,9 +1771,11 @@
   --tilt: -1.3deg;
 }
 .mp-stage .mp-prop.acessorios {
-  left: 4%;
-  top: 11%;
-  width: 18%;
+  left: 3%;
+  top: 12%;
+  width: clamp(62px, 22%, 128px);
+  min-height: 44px;
+  filter: drop-shadow(0 1px 1px #f6b67355) drop-shadow(0 4px 6px #160b08aa);
 }
 .mp-sparks {
   position: absolute;
