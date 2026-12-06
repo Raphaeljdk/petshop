@@ -12,8 +12,8 @@ import { ClientBlog } from '@/components/cliente-portal/ClientBlog'
 import { StoreMenu } from '@/components/landing/StoreMenu'
 import { PublicProducts, type ShopFilter } from '@/components/landing/PublicProducts'
 import { CategoryNav, BrandNav } from '@/components/landing/ShopNavigation'
-import { SpaBanner, StoreHero } from '@/components/landing/StoreHero'
-import { Campaigns, CareDetails, PlansRibbon } from '@/components/landing/StoreCare'
+import { StoreHero } from '@/components/landing/StoreHero'
+import { Campaigns, CareDetails } from '@/components/landing/StoreCare'
 import { StoreFooter } from '@/components/landing/StoreFooter'
 import { useStoreEntrances } from '@/components/landing/StoreMotion'
 import { useStoreFeed } from '@/components/landing/useStoreFeed'
@@ -314,9 +314,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
             onOffers={() => shop('ofertas')}
             onServices={() => navTo('servicos')}
           />}
-          {!hidden.includes('banho') && <SpaBanner paused={still} onOpen={() => navTo('servicos')} />}
           {!hidden.includes('marcas') && <BrandNav products={products} onSelect={(b) => shop('catalogo', undefined, b)} />}
-          {!hidden.includes('planos') && <PlansRibbon onOpen={() => navTo('planos')} />}
           {!hidden.includes('campanha') && <Campaigns info={info.data} edition={edition} product={products.find(p=>p.id===edition?.bannerProductId)} onProduct={setProduct} onShop={shop} />}
           <PublicProducts
             key={revision}
@@ -334,7 +332,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
             onFavorite={favorite}
             favoriteBusy={favoriteBusy}
           />
-          <CareDetails hidden={hidden}
+          <CareDetails hidden={hidden} paused={still} onSection={navTo}
             info={info.data}
             loading={info.status === 'loading'}
             retry={info.retry}

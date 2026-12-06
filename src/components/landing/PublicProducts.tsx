@@ -168,6 +168,11 @@ export function PublicProducts({
     setLimit(8)
     onFilter({ shelf: 'catalogo' })
   }
+  function selectShelf(shelf: Shelf) {
+    setQuery('')
+    setLimit(8)
+    onFilter({ shelf })
+  }
   return (
     <section className="mp-section mp-shop" id="produtos" aria-labelledby="shop-title">
       <div className="mp-heading">
@@ -178,21 +183,6 @@ export function PublicProducts({
           </h2>
           <p>Produtos disponíveis para o seu pet.</p>
         </div>
-      </div>
-      <div className="mp-shelves" aria-label="Coleções da vitrine">
-        {(Object.keys(shelfLabels) as Shelf[]).map((s) => (
-          <button
-            key={s}
-            aria-pressed={filter.shelf === s}
-            onClick={() => {
-              setQuery('')
-              setLimit(8)
-              onFilter({ shelf: s })
-            }}
-          >
-            {shelfLabels[s]}
-          </button>
-        ))}
       </div>
       <div className="mp-shop-tools">
         <form
@@ -242,6 +232,12 @@ export function PublicProducts({
             </div>
           )}
         </form>
+        <label className="mp-mobile-shelf">
+          Coleção
+          <select value={filter.shelf} onChange={(e) => selectShelf(e.target.value as Shelf)}>
+            {(Object.keys(shelfLabels) as Shelf[]).map((s) => <option key={s} value={s}>{shelfLabels[s]}</option>)}
+          </select>
+        </label>
         <label className="mp-sort">
           <SlidersHorizontal />
           <span className="sr-only">Ordenar produtos</span>
@@ -315,6 +311,17 @@ export function PublicProducts({
           </label>
         </div>
       </details>
+      <div className="mp-shelves" aria-label="Coleções da vitrine">
+        {(Object.keys(shelfLabels) as Shelf[]).map((s) => (
+          <button
+            key={s}
+            aria-pressed={filter.shelf === s}
+            onClick={() => selectShelf(s)}
+          >
+            {shelfLabels[s]}
+          </button>
+        ))}
+      </div>
       {(filter.category || filter.brand || filter.variation || filter.availability) && (
         <button className="mp-chip" aria-label="Limpar filtro" onClick={clear}>
           {[group?.label, filter.brand, filter.variation, filter.availability && 'Disponibilidade']

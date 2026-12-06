@@ -1921,3 +1921,56 @@
 .mp-store[data-tema="halloween"] .mp-orbit,.mp-store[data-tema="carnaval"] .mp-orbit{border-color:#b999ef}
 .mp-store[data-tema="pascoa"] .mp-orbit,.mp-store[data-tema="dia-dos-animais"] .mp-orbit{border-color:#85d5bf}
 .mp-store[data-tema="ano-novo"] .mp-orbit,.mp-store[data-tema="black-friday"] .mp-orbit{border-color:#eee7d6}
+
+/* A busca inicia a compra. As coleções compartilham o mesmo filtro em todos os tamanhos. */
+.mp-shop {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: clamp(14px, 2.4vw, 32px);
+}
+.mp-shop .mp-shop-tools { margin-top: 0; }
+.mp-shop .mp-shelves {
+  border-top: 1px solid var(--line);
+  padding-block: 14px 4px;
+}
+.mp-mobile-shelf { display: none; }
+
+@media (max-width: 767px) {
+  .mp-shop { border-radius: 16px; }
+  .mp-shop .mp-shelves { display: none; }
+  .mp-shop .mp-shop-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .mp-shop .mp-search { grid-column: 1 / -1; min-width: 0; }
+  .mp-shop .mp-sort, .mp-mobile-shelf {
+    display: grid;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 9px;
+    border: 1px solid #cabbab;
+    border-radius: 10px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+  .mp-shop .mp-sort > svg { display: none; }
+  .mp-shop .mp-sort .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    margin: 0;
+  }
+  .mp-mobile-shelf select, .mp-shop .mp-sort select {
+    min-width: 0;
+    width: 100%;
+    min-height: 32px;
+    color: var(--ink);
+    font-size: 16px;
+  }
+  .mp-shop .mp-facet-panel { margin: 4px 0 12px; border-bottom: 1px solid var(--line); }
+  .mp-shop .mp-facet-panel[open] { padding-bottom: 14px; }
+}

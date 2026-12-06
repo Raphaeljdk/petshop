@@ -2,10 +2,11 @@
 import { useState } from 'react'
 import { CalendarDays, Check, ChevronRight, Crown, Gift, Scissors, Ticket } from 'lucide-react'
 import { SERVICOS_ESTETICOS_MATILHA } from '@/lib/agenda-servicos'
+import { SpaBanner } from './StoreHero'
 import { AtendimentoMenu } from './AtendimentoMenu'
 import { money } from '@/lib/storefront-catalog'
 import { activeSeason, seasonalCampaigns, type ShopInfo } from '@/lib/storefront-content'
-export function PlansRibbon({ onOpen }: { onOpen: () => void }) {
+function PlansRibbon({ onOpen }: { onOpen: () => void }) {
   return (
     <section className="mp-ribbon" aria-label="Clube Matilha Prado">
       <div>
@@ -39,7 +40,11 @@ export function CareDetails({
   onBook,
   onPlan,
   hidden = [],
+  paused,
+  onSection,
 }: {
+  paused: boolean
+  onSection: (id:string)=>void
   info: ShopInfo | null
   hidden?: NonNullable<ShopInfo['edition']>['hidden']
   loading: boolean
@@ -57,6 +62,7 @@ export function CareDetails({
   }
   return (
     <>
+      {!hidden.includes('banho') && <SpaBanner paused={paused} onOpen={() => onSection('servicos')} />}
       <section hidden={hidden.includes('banho')} className="mp-section" id="servicos">
         <div className="mp-heading">
           <Scissors className="mp-heading-icon" />
@@ -104,6 +110,7 @@ export function CareDetails({
           </details>
         </div>
       </section>
+      {!hidden.includes('planos') && <PlansRibbon onOpen={() => onSection('planos')} />}
       <section hidden={hidden.includes('planos')} className="mp-section" id="planos">
         <div className="mp-heading">
           <Crown className="mp-heading-icon" />

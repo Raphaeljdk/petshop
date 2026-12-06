@@ -226,6 +226,15 @@ try {
     }
   }
   pass('320, 375, 390, 430, 768, 1024, 1280, 1440 e 1920 px; regressão visual do hero no celular e desktop')
+  await page.setViewportSize({width:390,height:844})
+  const collection = page.getByRole('combobox', { name: 'Coleção', exact:true })
+  await collection.selectOption('ofertas')
+  assert.equal(await count(), 1)
+  assert.ok(await page.locator('.mp-shelves').isHidden())
+  await page.setViewportSize({width:1440,height:900})
+  assert.equal(await btn('Ofertas da semana').getAttribute('aria-pressed'), 'true')
+  await btn('Todos os produtos').click()
+  pass('coleção selecionada no celular acompanha a mudança para desktop')
   assert.equal(await count(), 4)
   await btn('Mais vendidos').click()
   assert.equal(await count(), 1)
