@@ -1934,7 +1934,7 @@
   border-top: 1px solid var(--line);
   padding-block: 14px 4px;
 }
-.mp-mobile-shelf { display: none; }
+.mp-mobile-shelf, .mp-sort-caption { display: none; }
 
 @media (max-width: 767px) {
   .mp-shop { border-radius: 16px; }
@@ -1957,13 +1957,7 @@
     font-size: 12px;
   }
   .mp-shop .mp-sort > svg { display: none; }
-  .mp-shop .mp-sort .sr-only {
-    position: static;
-    width: auto;
-    height: auto;
-    clip: auto;
-    margin: 0;
-  }
+  .mp-sort-caption { display: block; }
   .mp-mobile-shelf select, .mp-shop .mp-sort select {
     min-width: 0;
     width: 100%;

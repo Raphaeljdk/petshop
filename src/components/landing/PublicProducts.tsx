@@ -207,7 +207,7 @@ export function PublicProducts({
             type="search"
             autoComplete="off"
             maxLength={80}
-            placeholder="Buscar por produto, marca ou categoria"
+            placeholder="Buscar na loja"
             aria-label="Buscar por produto, marca ou categoria"
             value={query}
             onFocus={() => {
@@ -235,13 +235,13 @@ export function PublicProducts({
         <label className="mp-mobile-shelf">
           Coleção
           <select value={filter.shelf} onChange={(e) => selectShelf(e.target.value as Shelf)}>
-            {(Object.keys(shelfLabels) as Shelf[]).map((s) => <option key={s} value={s}>{shelfLabels[s]}</option>)}
+            {(Object.keys(shelfLabels) as Shelf[]).map((s) => <option key={s} value={s}>{s === 'catalogo' ? 'Todas' : shelfLabels[s]}</option>)}
           </select>
         </label>
         <label className="mp-sort">
           <SlidersHorizontal />
-          <span className="sr-only">Ordenar produtos</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value as ShopSort)}>
+          <span className="mp-sort-caption" aria-hidden="true">Ordenar</span>
+          <select aria-label="Ordenar produtos" value={sort} onChange={(e) => setSort(e.target.value as ShopSort)}>
             <option value="relevancia">Relevância</option>
             <option value="menor">Menor preço</option>
             <option value="maior">Maior preço</option>

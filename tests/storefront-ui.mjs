@@ -179,6 +179,10 @@ try {
   await page.goto(base + '/')
   await page.getByRole('heading', { name: /Cuidado completo/ }).waitFor()
   await page.locator('.mp-product').first().waitFor()
+  // O banner de serviços carrega sob demanda quando a seção entra na tela.
+  await page.locator('.mp-spa-photo').scrollIntoViewIfNeeded()
+  await page.waitForFunction(() => document.querySelector('.mp-spa-photo')?.naturalWidth > 0)
+  await page.locator('.mp-hero').scrollIntoViewIfNeeded()
   const images = await page.locator('.mp-husky>img,.mp-spa-photo,.mp-prop img').evaluateAll((nodes) =>
     Promise.all(
       nodes.map(async (img) => {
