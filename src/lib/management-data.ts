@@ -359,6 +359,9 @@ export async function managementReport(type: (typeof reports)[number], f: Filter
       }
     }
     case 'carrossel': {
+      if (process.env.MATILHA_METRICAS_AUTORIZADAS !== 'true' || process.env.NEXT_PUBLIC_MATILHA_METRICAS !== 'true') {
+        return {columns:['Medição do carrossel'], rows:[['Coleta desativada neste ambiente.']]}
+      }
       const counts = await db.carouselSignal.groupBy({
         by: ['banner','step'], where: {day:f.range}, _count: {_all:true},
       })
