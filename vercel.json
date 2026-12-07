@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bun add --no-save server-only@0.0.1 && bun build scripts/nfe-pedidos-leitura.ts --target=node --packages=external --outfile=.nfe-leitura.mjs && node --conditions=react-server .nfe-leitura.mjs && rm -f .nfe-leitura.mjs && bun run build",
+  "buildCommand": "if [ \"$VERCEL_ENV\" = \"preview\" ]; then bun run build; else bun add --no-save server-only@0.0.1 && bun build scripts/nfe-pedidos-leitura.ts --target=node --packages=external --outfile=.nfe-leitura.mjs && node --conditions=react-server .nfe-leitura.mjs && rm -f .nfe-leitura.mjs && bun run build; fi",
   "crons": [
     {
       "path": "/api/cron/cancelar-pendentes",
