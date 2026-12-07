@@ -1,6 +1,7 @@
 'use client'
 import { useEffect } from 'react'
 import { trackingChoices } from '@/lib/storefront-events'
+import { clearCarouselAttribution, completeBanner } from '@/lib/carousel-measurement'
 import { StoreVitals } from './StoreVitals'
 export function StoreMeasurement() {
   useEffect(() => {
@@ -10,6 +11,7 @@ export function StoreMeasurement() {
     function emit(event: string) {
       try {
         if (!trackingChoices().analytics) {
+          clearCarouselAttribution()
           sessionStorage.removeItem(sessionKey)
           seen.clear()
           return
@@ -49,7 +51,7 @@ export function StoreMeasurement() {
     const consent = () => emit('visita')
     const event = (e: Event) => {
       const n = (e as CustomEvent).detail?.name
-      if (n === 'purchase' || n === 'schedule') emit(n)
+      if (n === 'purchase' || n === 'schedule') { completeBanner(n); emit(n) }
     }
     consent()
     window.addEventListener('matilha:preferencias-medicao', consent)

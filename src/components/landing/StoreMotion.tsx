@@ -57,7 +57,7 @@ export function useStoreEntrances(paused: boolean) {
   }, [paused])
 }
 /** Static by default. Visibility, user preference and constrained devices gate every animation. */
-export function useStoreMotion<T extends HTMLElement>(paused: boolean) {
+export function useStoreMotion<T extends HTMLElement>(paused: boolean, onActiveChange?: (active: boolean) => void) {
   const ref = useRef<T>(null)
   useEffect(() => {
     const el = ref.current
@@ -66,7 +66,9 @@ export function useStoreMotion<T extends HTMLElement>(paused: boolean) {
     const constrained = constrainedDevice()
     let visible = false
     const sync = () => {
-      el.dataset.motion = String(!paused && !reduce.matches && !constrained && visible && !document.hidden)
+      const active = !paused && !reduce.matches && !constrained && visible && !document.hidden
+      el.dataset.motion = String(active)
+      onActiveChange?.(active)
       el.dataset.static = String(constrained || reduce.matches)
     }
     const observer =
@@ -85,6 +87,6 @@ export function useStoreMotion<T extends HTMLElement>(paused: boolean) {
       reduce.removeEventListener('change', sync)
       document.removeEventListener('visibilitychange', sync)
     }
-  }, [paused])
+  }, [paused, onActiveChange])
   return ref
 }

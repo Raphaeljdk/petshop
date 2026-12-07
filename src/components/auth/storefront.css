@@ -2005,3 +2005,17 @@
   #servicos .mp-btn { justify-content: center; min-height: 46px; }
   #servicos .mp-service-menu { margin-block: 8px; }
 }
+
+.mp-hero { touch-action: pan-y pinch-zoom; }
+.mp-slide-nav [aria-current='true'] i {
+  overflow: hidden;
+  background: #745235;
+  outline: 1px solid #ffb957;
+}
+.mp-slide-nav i span {
+  display: block;
+  height: 100%;
+  background: #ffb34d;
+  transform: scaleX(0);
+  transform-origin: left;
+}

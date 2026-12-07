@@ -6,7 +6,12 @@ import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { privateJson } from '@/lib/management-access'
 import { limitAuthAttempts } from '@/lib/auth-http'
 import { diaSaoPaulo } from '@/lib/agenda-servicos-dia'
-const input = z
+import { bannerIds, bannerSteps } from '@/lib/carousel-policy'
+const bannerInput = z.object({
+  event:z.literal('carrossel'), consent:z.literal(true), session:z.string().uuid(),
+  banner:z.enum(bannerIds), step:z.enum(bannerSteps),
+}).strict()
+const visitInput = z
   .object({
     session: z.string().uuid(),
     event: z.enum(['visita', 'purchase', 'schedule']),
@@ -20,7 +25,7 @@ const input = z
 export async function POST(req: NextRequest) {
   try {
     if (process.env.MATILHA_METRICAS_AUTORIZADAS !== 'true') return privateJson({ enabled: false })
-    const data = input.parse(await experienceBody(req)),
+    const data = z.union([visitInput, bannerInput]).parse(await experienceBody(req)),
       now = new Date(),
       day = diaSaoPaulo(now)
     const address =
@@ -32,6 +37,13 @@ export async function POST(req: NextRequest) {
     const id = createHash('sha256')
       .update(day + ':' + data.session)
       .digest('hex')
+    if (data.event === 'carrossel') {
+      await db.carouselSignal.createMany({
+        data: [{ sessionDay:id, day:new Date(day + 'T00:00:00-03:00'), banner:data.banner, step:data.step }],
+        skipDuplicates:true,
+      })
+      return privateJson({saved:true})
+    }
     const campaign =
       (data.campaign &&
         (

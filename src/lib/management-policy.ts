@@ -14,6 +14,7 @@ export const reports = [
   'marketplaces',
   'conversoes',
   'auditoria',
+  'carrossel',
 ] as const
 export const triggers = [
   'banho',

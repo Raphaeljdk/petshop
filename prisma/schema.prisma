@@ -1372,3 +1372,12 @@ model AssistantOptIn {
  contact String @id
  createdAt DateTime @default(now())
 }
+
+model CarouselSignal {
+  sessionDay String
+  day DateTime
+  banner String
+  step String
+  @@id([sessionDay, banner, step])
+  @@index([day, banner, step])
+}
