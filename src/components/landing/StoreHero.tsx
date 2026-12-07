@@ -67,12 +67,22 @@ export function StoreHero({
   productFor: (slot: string) => ShopProduct | undefined
   onProduct: (p: ShopProduct) => void
 }) {
-  const frame = useStoreMotion<HTMLElement>(paused)
+  const [motionActive, setMotionActive] = useState(false)
+  const [hovered, setHovered] = useState(false)
+  const [keyboardFocus, setKeyboardFocus] = useState(false)
+  const frame = useStoreMotion<HTMLElement>(paused, setMotionActive)
   const [slide, setSlide] = useState(0)
   const [reaction, setReaction] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!motionActive || paused || hovered || keyboardFocus) return
+    const timeout = window.setTimeout(() => {
+      setSlide(current => (current + 1) % slides.length)
+    }, 7000)
+    return () => window.clearTimeout(timeout)
+  }, [motionActive, paused, hovered, keyboardFocus, slide])
   const objects =
     slide === 1
       ? props.map((p) =>
@@ -110,7 +120,12 @@ export function StoreHero({
       className="mp-hero"
       aria-label="Destaques da Matilha Prado"
       onPointerMove={follow}
-      onPointerLeave={reset}
+      onPointerEnter={event => setHovered(event.pointerType === 'mouse')}
+      onPointerLeave={() => { setHovered(false); reset() }}
+      onFocusCapture={event => setKeyboardFocus(event.target.matches(':focus-visible'))}
+      onBlurCapture={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false)
+      }}
     >
       <div className="mp-wrap mp-hero-grid">
         <div className="mp-hero-copy" key={current.label}>
