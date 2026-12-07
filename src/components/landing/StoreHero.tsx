@@ -11,6 +11,8 @@ import {
   ShoppingBag,
   Truck,
 } from 'lucide-react'
+import { bannerIds } from '@/lib/carousel-policy'
+import { clickBanner, viewBanner } from '@/lib/carousel-measurement'
 import { useStoreMotion } from './StoreMotion'
 import type { Shelf, ShopProduct } from '@/lib/storefront-catalog'
 const art = '/images/vitrine/'
@@ -76,13 +78,55 @@ export function StoreHero({
   const stage = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
+  const fill = useRef<HTMLSpanElement>(null)
+  const elapsed = useRef(0)
+  const touch = useRef<{x:number; y:number} | null>(null)
+  const ignoreClick = useRef(false)
+  const [touching, setTouching] = useState(false)
   useEffect(() => {
-    if (!motionActive || paused || hovered || keyboardFocus) return
-    const timeout = window.setTimeout(() => {
-      setSlide(current => (current + 1) % slides.length)
-    }, 7000)
-    return () => window.clearTimeout(timeout)
-  }, [motionActive, paused, hovered, keyboardFocus, slide])
+    elapsed.current = 0
+    if (fill.current) fill.current.style.transform = 'scaleX(0)'
+  }, [slide])
+  useEffect(() => {
+    if (!motionActive || paused || hovered || keyboardFocus || touching) return
+    const start = performance.now()
+    const previous = elapsed.current
+    let id = 0
+    function draw(now:number) {
+      const duration = previous + now - start
+      if (fill.current) fill.current.style.transform = 'scaleX(' + Math.min(1, duration / 7000) + ')'
+      if (duration >= 7000) setSlide(current => (current + 1) % slides.length)
+      else id = requestAnimationFrame(draw)
+    }
+    id = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(id)
+      elapsed.current = previous + performance.now() - start
+    }
+  }, [motionActive, paused, hovered, keyboardFocus, touching, slide])
+  useEffect(() => {
+    const el = frame.current
+    if (!el || !('IntersectionObserver' in window)) return
+    let visible = false
+    let timeout: ReturnType<typeof setTimeout>
+    function measure() {
+      clearTimeout(timeout)
+      if (visible && !document.hidden) timeout = setTimeout(() => viewBanner(bannerIds[slide]), 1000)
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.intersectionRatio >= 0.5
+      measure()
+    }, {threshold:[0, 0.5]})
+    observer.observe(el)
+    document.addEventListener('visibilitychange', measure)
+    window.addEventListener('matilha:preferencias-medicao', measure)
+    return () => {
+      clearTimeout(timeout)
+      observer.disconnect()
+      document.removeEventListener('visibilitychange', measure)
+      window.removeEventListener('matilha:preferencias-medicao', measure)
+    }
+  }, [frame, slide])
   const objects =
     slide === 1
       ? props.map((p) =>
@@ -119,6 +163,28 @@ export function StoreHero({
       id="inicio"
       className="mp-hero"
       aria-label="Destaques da Matilha Prado"
+      onTouchStart={event => {
+        ignoreClick.current = false
+        const point = event.touches[0]
+        touch.current = event.touches.length === 1 ? {x:point.clientX, y:point.clientY} : null
+        setTouching(true)
+      }}
+      onTouchCancel={() => { touch.current = null; setTouching(false) }}
+      onTouchEnd={event => {
+        const start = touch.current
+        touch.current = null
+        setTouching(event.touches.length > 0)
+        if (!start || event.touches.length) return
+        const point = event.changedTouches[0]
+        const dx = point.clientX - start.x
+        if (Math.abs(dx) < 45 || Math.abs(dx) < 1.5 * Math.abs(point.clientY - start.y)) return
+        ignoreClick.current = true
+        setSlide(current => (current + slides.length + (dx < 0 ? 1 : -1)) % slides.length)
+      }}
+      onClickCapture={event => {
+        if (ignoreClick.current && event.detail > 0) { event.preventDefault(); event.stopPropagation() }
+        ignoreClick.current = false
+      }}
       onPointerMove={follow}
       onPointerEnter={event => setHovered(event.pointerType === 'mouse')}
       onPointerLeave={() => { setHovered(false); reset() }}
@@ -140,12 +206,16 @@ export function StoreHero({
           <div className="mp-actions">
             <button
               className="mp-btn mp-orange"
-              onClick={() => (slide === 2 ? onSpa() : onShop(current.shelf))}
+              onClick={() => {
+                clickBanner(bannerIds[slide], slide === 2 ? 'servicos' : 'loja')
+                if (slide === 2) onSpa()
+                else onShop(current.shelf)
+              }}
             >
               <ShoppingBag />
               {current.action}
             </button>
-            <button className="mp-btn mp-outline" onClick={onBook}>
+            <button className="mp-btn mp-outline" onClick={() => { clickBanner(bannerIds[slide], 'agenda'); onBook() }}>
               <CalendarDays />
               Agendar banho e tosa
             </button>
@@ -210,7 +280,7 @@ export function StoreHero({
                 onBlur={reset}
                 onPointerEnter={() => setReaction(p.image)}
                 onPointerLeave={() => setReaction(null)}
-                onClick={() => (linked ? onProduct(linked) : onShop('catalogo', p.category))}
+                onClick={() => { clickBanner(bannerIds[slide], 'loja'); if (linked) onProduct(linked); else onShop('catalogo', p.category) }}
               >
                 <img src={linked?.imageUrl || art + p.image + '.webp'} alt="" width="160" height="160" />
               </button>
@@ -236,7 +306,7 @@ export function StoreHero({
               aria-label={s.label}
               aria-current={slide === i ? 'true' : undefined}
             >
-              <i />
+              <i aria-hidden="true">{slide === i && <span ref={fill} />}</i>
             </button>
           ))}
         </div>

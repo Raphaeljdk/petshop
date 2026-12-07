@@ -25,6 +25,7 @@ const names = [
   'Marketplaces',
   'Conversões',
   'Auditoria',
+  'Carrossel',
 ]
 const money = (n: number | null) =>
   n === null
@@ -215,7 +216,8 @@ export function ManagementConsole() {
             ))}
           </select>
         </label>
-        {report && (
+        {type === 'carrossel' && <p className="text-sm text-muted-foreground">Cada etapa conta uma vez por sessão, destaque e dia. A compra ou reserva é atribuída ao último botão compatível acionado na mesma aba em até 30 minutos.</p>}
+      {report && (
           <>
             <a className="p-2 underline" href={list + '&formato=xlsx'}>
               Baixar Excel

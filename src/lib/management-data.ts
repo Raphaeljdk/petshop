@@ -1,3 +1,4 @@
+import { bannerIds, bannerLabels } from './carousel-policy'
 import type { Prisma } from '@prisma/client'
 import { db } from './db'
 import { paidSaleWhere } from './sales-policy'
@@ -355,6 +356,18 @@ export async function managementReport(type: (typeof reports)[number], f: Filter
           dateLabel(r.retryAfter),
           dateLabel(r.resolvedAt),
         ]),
+      }
+    }
+    case 'carrossel': {
+      const counts = await db.carouselSignal.groupBy({
+        by: ['banner','step'], where: {day:f.range}, _count: {_all:true},
+      })
+      return {
+        columns: ['Destaque', 'Sessões/dia com visualização', 'Cliques em produtos', 'Cliques em agendar', 'Cliques em serviços', 'Compras atribuídas', 'Reservas atribuídas'],
+        rows: bannerIds.map(banner => {
+          const count = (step:string) => counts.find(row => row.banner === banner && row.step === step)?._count._all ?? 0
+          return [bannerLabels[banner], ...['vista','loja','agenda','servicos','compra','reserva'].map(count)]
+        }),
       }
     }
     case 'conversoes': {
