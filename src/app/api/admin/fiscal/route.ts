@@ -36,6 +36,7 @@ export async function GET(req: NextRequest) {
     const periodoWhere: Prisma.VendaWhereInput = intervalo ? { createdAt: intervalo } : {}
     const where: Prisma.VendaWhereInput = { AND: [
       ...(intervalo ? [{ createdAt: intervalo }] : []),
+      filtro === 'historico' ? {notaFiscal:{is:{OR:[{status:{not:'rascunho'}},{chaveAcesso:{not:null}},{numero:{not:null}},{emissorDocumentoId:{not:null}}]}}} :
       filtro === 'emitidas' ? { notaFiscal: { is: { status: 'autorizada' } } } :
       filtro === 'conciliacao' ? { OR: [
         { AND: [vendasPagas, semEmissao, { canal: { in: marketplaces } }] },
@@ -51,6 +52,7 @@ export async function GET(req: NextRequest) {
         { marketplaceBuyerName: { contains: busca, mode: 'insensitive' as const } },
         { cliente: { is: { nome: { contains: busca, mode: 'insensitive' as const } } } },
         { notaFiscal: { is: { chaveAcesso: { contains: busca } } } },
+        ...(/^\d{1,9}$/.test(busca)?[{notaFiscal:{is:{numero:Number(busca)}}}]:[]),
       ] }] : []),
     ] }
     const [config, notas, vendas, produtosAtivos, produtosSemClassificacao, totalVendas, gruposPendentes, autorizadasTotal] = await Promise.all([
@@ -72,7 +74,7 @@ export async function GET(req: NextRequest) {
           marketplaceOrderId: true, marketplaceBuyerName: true, mercadoPagoStatus: true,
           createdAt: true, observacoes:true,
           cliente: { select: { nome: true, cpfCnpj: true } },
-          notaFiscal: { select: { id: true, status: true, numero: true, chaveAcesso: true, emissor: true } },
+          notaFiscal: { select: { id: true, status: true, numero: true, serie:true, modelo:true, chaveAcesso: true, emissor: true, autorizadaEm:true, protocolo:true } },
         },
       }),
       db.produto.count({where:{ativo:true}}),

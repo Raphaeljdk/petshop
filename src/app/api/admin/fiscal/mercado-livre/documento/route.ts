@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
     return new Response(bytes, {
       headers: {
         'Content-Type': tipo === 'xml' ? 'application/xml; charset=utf-8' : 'application/pdf',
-        'Content-Disposition': 'attachment; filename="' + file + '"',
+        'Content-Disposition': (tipo==='danfe'&&req.nextUrl.searchParams.get('visualizar')==='1'?'inline':'attachment')+'; filename="' + file + '"',
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
       },
