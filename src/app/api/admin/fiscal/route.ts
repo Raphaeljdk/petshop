@@ -1,3 +1,4 @@
+import { CATALOGO_ESTETICO_MATILHA } from '@/lib/catalogo-servicos-matilha'
 import { situacaoEmissao } from '@/lib/nfe-real-prontidao'
 import { NextRequest, NextResponse } from 'next/server'
 import { configSchema, erroConfigEmitente } from '@/lib/fiscal-emitente'
@@ -84,13 +85,15 @@ export async function GET(req: NextRequest) {
       db.venda.groupBy({ by: ['canal'], where: { AND: [candidatos, periodoWhere] }, _count: { _all: true } }),
       db.notaFiscal.count({ where: { status:'autorizada', venda: { is: periodoWhere } } }),
     ])
+    const configsServico=await db.servicoEsteticoConfig.findMany({select:{chave:true,nome:true}})
+    const servicosFiscais=[...CATALOGO_ESTETICO_MATILHA,...configsServico.filter(c=>c.nome&&!CATALOGO_ESTETICO_MATILHA.some(s=>s.chave===c.chave)).map(c=>({chave:c.chave,nome:c.nome!}))]
     const prontidaoNfeProducao = avaliarProntidaoNfeProducao({
       empresa:config,operacional:await situacaoEmissao(config),
       certificadoRegistrado:!!(process.env.SEFAZ_NFE_A1_PFX_BASE64?.trim() && process.env.SEFAZ_NFE_A1_SENHA),
       produtosAtivos,produtosSemClassificacao,
     })
     return NextResponse.json({
-      config, notas, vendas, prontidaoNfeProducao, totalVendas, pagina, porPagina,
+      config, notas, vendas, servicosFiscais, prontidaoNfeProducao, totalVendas, pagina, porPagina,
       pendenciasPorCanal: gruposPendentes.map(g=>({canal:g.canal,total:g._count._all})), autorizadasTotal,
       emissaoConfigurada: prontidaoNfeProducao.emissaoRealHabilitada,
       emissaoMercadoLivreHabilitada: process.env.MERCADO_LIVRE_NFE_EMISSAO_HABILITADA === 'true',
