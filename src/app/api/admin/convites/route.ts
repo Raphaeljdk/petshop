@@ -6,7 +6,7 @@ import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { emailSchema, fieldErrors } from '@/lib/auth-validation'
 import { AuthError, assertSameOrigin, authFailure, authJson, authReady, limitAuthAttempts, readAuthBody } from '@/lib/auth-http'
 
-const inviteSchema = z.object({ email: emailSchema }).strict()
+const inviteSchema = z.object({ email: emailSchema, perfil: z.enum(['equipe', 'contador']).default('equipe') }).strict()
 const publicFields = { id: true, email: true, expiresAt: true, usedAt: true, revokedAt: true, createdAt: true } as const
 
 async function requireAdmin() {
@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) return authJson({ success: false, error: 'Informe um e-mail válido.', fields: fieldErrors(parsed.error) }, 400)
     const limited = await limitAuthAttempts('invite', admin.id, 20, 60)
     if (limited) return limited
-    const { email } = parsed.data
+    const { email, perfil } = parsed.data
     if (await db.user.findUnique({ where: { email }, select: { id: true } })) {
       throw new AuthError('Este e-mail já possui uma conta. Use outro e-mail para o novo administrador.', 409)
     }
@@ -41,10 +41,10 @@ export async function POST(req: NextRequest) {
     const invitation = await db.$transaction(async tx => {
       await tx.adminInvitation.updateMany({ where: { email, usedAt: null, revokedAt: null }, data: { revokedAt: new Date() } })
       const invitation=await tx.adminInvitation.create({
-        data: { email, tokenHash: createHash('sha256').update(code).digest('hex'), expiresAt: new Date(Date.now() + 48 * 60 * 60_000), createdById: admin.id },
+        data: { email, tokenHash: (perfil === 'contador' ? 'contador:' : '') + createHash('sha256').update(code).digest('hex'), expiresAt: new Date(Date.now() + 48 * 60 * 60_000), createdById: admin.id },
         select: publicFields,
       })
-      await tx.managementAudit.create({data:{actor:admin.id,action:'convidar_administrador',record:invitation.id,after:{role:'ADMIN'}}})
+      await tx.managementAudit.create({data:{actor:admin.id,action:'convidar_administrador',record:invitation.id,after:{role:perfil === 'contador' ? 'CONTADOR' : 'EQUIPE'}}})
       return invitation
     })
     // O código é exibido uma única vez. Não há envio automático de mensagens.
