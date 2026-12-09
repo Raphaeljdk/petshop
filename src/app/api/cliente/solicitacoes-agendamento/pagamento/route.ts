@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server'
 import {z} from 'zod'
+import {requiresFichaAtendimento} from '@/lib/atendimento-flow'
 import {db} from '@/lib/db'
 import {getUsuarioLogado} from '@/lib/auth-helpers'
 import {experienceBody,experienceError} from '@/lib/customer-experience'
@@ -25,7 +26,15 @@ export async function POST(req:NextRequest){
     return {id:b.pagamentoVenda.id,total:b.pagamentoVenda.total,status:b.pagamentoVenda.status}
    }
    if(!b.processo&&(!b.confirmedAt||b.confirmedAt<=new Date()))return {error:'Consulte a equipe para o pagamento de um atendimento já iniciado.',status:409}
-   const venda=await tx.venda.create({data:{clienteId,comandaProcessoId:b.processo?.id,canal:'site',status:'pendente',total:(b.servicoPrecoCentavos+b.gravataPrecoCentavos)/100,subtotalProdutos:0,tipoEntrega:'retirada',valorFrete:0,observacoes:'Agendamento'+(b.gravataPrecoCentavos?' e gravata personalizada':'')+' — serviços (NFS-e separada)'},select:{id:true,total:true,status:true}})
+   let processoId=b.processo?.id
+   if(b.sinalCentavos!=null&&!processoId){
+    const a=b.agendamentoId?await tx.agendamento.findUnique({where:{id:b.agendamentoId},include:{profissional:{select:{nome:true}}}}):null
+    if(!a||a.clienteId!==clienteId||a.status!=='confirmado')return {error:'Reserva não disponível para abrir comanda.',status:409}
+    const precisaFicha=requiresFichaAtendimento(a.servico)
+    const p=await tx.processo.create({data:{agendamentoId:a.id,bookingRequestId:b.id,petId:a.petId,servico:a.servico,valorServico:b.servicoPrecoCentavos/100,responsavel:a.profissional?.nome,requiresFicha:precisaFicha,status:'novo',...(precisaFicha?{ficha:{create:{petId:a.petId,clienteId}}}:{})},select:{id:true}})
+    processoId=p.id
+   }
+   const venda=await tx.venda.create({data:{clienteId,comandaProcessoId:processoId,canal:'site',status:'pendente',total:(b.sinalCentavos??(b.servicoPrecoCentavos+b.gravataPrecoCentavos))/100,subtotalProdutos:0,tipoEntrega:'retirada',valorFrete:0,observacoes:(b.sinalCentavos!=null?'Sinal de 50% — ':'')+'Agendamento'+(b.gravataPrecoCentavos?' e gravata personalizada':'')+' — serviços (NFS-e separada)'},select:{id:true,total:true,status:true}})
    await tx.bookingRequest.update({where:{id:b.id},data:{pagamentoVendaId:venda.id}})
    return venda
   },{isolationLevel:'Serializable'})

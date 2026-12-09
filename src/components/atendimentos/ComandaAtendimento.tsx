@@ -11,7 +11,7 @@ import { toast } from 'sonner'
 type Sale={posPago?:boolean;posElegivel?:boolean;id:string;total:number;status:string;mercadoPagoStatus?:string|null;mercadoPagoPaymentUrl?:string|null;statusEntrega?:string|null;itens?:Array<{quantidade:number;precoUnit:number;produto:{nome:string}}>}
 type Extra={id:string;nome:string;precoCentavos:number;duracaoMinutos:number;motivo:string|null;status:string;venda:Sale|null;liberado?:boolean;pago?:boolean;pendenteFinanceiro?:boolean}
 type Product={id:string;nome:string;preco:number;precoPromo?:number|null;estoque:number}
-type Data={servicosPendentes?:Array<{chave:string;nome:string}>;gravata?:{nome?:string|null;foto?:string|null;ideia?:string|null;pago:boolean;precoCentavos:number}|null;fechadaEm?:string|null;pendencias?:string[];principalVenda?:Sale|null;principalPago?:boolean;bookingRequestId?:string|null;solicitacoes?:Array<{id:string;service:string;confirmedAt:string|null;gravataPrecoCentavos:number;gravataFoto:string|null}>;processo:{id:string;servico:string;status:string;valorServico:number;petNome:string};aberto:boolean;permiteSolicitar?:boolean;extras:Extra[];vendas:Sale[];servicos:Array<{chave:string;nome:string;precoCentavos:number;duracaoMinutos:number}>}
+type Data={sinalCentavos?:number|null;sinalPago?:boolean;saldoCentavos?:number|null;servicosPendentes?:Array<{chave:string;nome:string}>;gravata?:{nome?:string|null;foto?:string|null;ideia?:string|null;pago:boolean;precoCentavos:number}|null;fechadaEm?:string|null;pendencias?:string[];principalVenda?:Sale|null;principalPago?:boolean;bookingRequestId?:string|null;solicitacoes?:Array<{id:string;service:string;confirmedAt:string|null;gravataPrecoCentavos:number;gravataFoto:string|null}>;processo:{id:string;servico:string;status:string;valorServico:number;petNome:string};aberto:boolean;permiteSolicitar?:boolean;extras:Extra[];vendas:Sale[];servicos:Array<{chave:string;nome:string;precoCentavos:number;duracaoMinutos:number}>}
 const brl=(n:number)=>n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 const statusLabel:Record<string,string>={aguardando_tutor:'Aguardando tutor',aguardando_equipe:'Aguardando equipe',autorizado:'Autorizado',recusado:'Recusado',realizado:'Realizado',concluida:'Pagamento registrado',pendente:'Aguardando pagamento',cancelada:'Cancelada'}
 const label=(s:string)=>statusLabel[s]||s
@@ -86,7 +86,7 @@ export function ComandaAtendimento({processoId,equipe=false}:{processoId:string;
    {equipe&&<Button type="button" size="sm" variant="outline" onClick={async()=>{try{await navigator.clipboard.writeText(window.location.origin+'/#agendamentos');toast.success('Link do portal copiado. O tutor deve entrar na própria conta para pagar.')}catch{toast.error('Não foi possível copiar o link.')}}}>Copiar link do portal para pagamento</Button>}
   </div>
   <div className="rounded-lg border p-3 space-y-2 text-sm">
-   <p className="font-semibold">Fechamento financeiro</p>
+   <p className="font-semibold">Fechamento financeiro</p>{data.sinalCentavos!=null&&<p>Sinal: {brl(data.sinalCentavos/100)} · {data.sinalPago?'Recebido':'Pendente'} · Saldo: {brl(data.principalPago?0:(data.saldoCentavos||0)/100)}</p>}
    {data.fechadaEm?<p className="text-green-700">Comanda encerrada em {new Date(data.fechadaEm).toLocaleString('pt-BR')}.</p>:<>
    {data.pendencias?.map(p=><p key={p} className="text-xs text-amber-700">{p}</p>)}
    {!data.principalPago&&data.principalVenda?.status==='pendente'&&!equipe&&<Button size="sm" onClick={()=>setPagamento(data.principalVenda!)}>Pagar serviço principal</Button>}

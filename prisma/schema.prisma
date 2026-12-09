@@ -466,6 +466,7 @@ model BookingRequest {
   gravataIdeia String? @db.VarChar(400)
   gravataPrecoCentavos Int @default(0)
   servicoPrecoCentavos Int?
+  sinalCentavos Int?
   pagamentoOnlineObrigatorio Boolean @default(false)
   pagamentoVendaId String? @unique
   pagamentoVenda Venda? @relation("BookingPagamento", fields: [pagamentoVendaId], references: [id], onDelete: Restrict)

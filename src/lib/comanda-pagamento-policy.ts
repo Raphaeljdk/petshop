@@ -1,4 +1,4 @@
-export type VendaComandaPagamento={total:number;status:string;mercadoPagoStatus?:string|null;mercadoPagoId?:string|null;posPagamentoId?:string|null;posPagoCentavos?:number|null;pagamentoOnlineIniciadoEm?:Date|null;creditoPresenteCentavos?:number}
+export type VendaComandaPagamento={id?:string;total:number;status:string;mercadoPagoStatus?:string|null;mercadoPagoId?:string|null;posPagamentoId?:string|null;posPagoCentavos?:number|null;pagamentoOnlineIniciadoEm?:Date|null;creditoPresenteCentavos?:number}
 export function pagamentoRealAprovado(venda:VendaComandaPagamento|null|undefined,centavos:number):boolean {
  if(venda?.posPagamentoId)return venda.status==='concluida'&&!venda.mercadoPagoId&&venda.posPagoCentavos===centavos&&Math.round(venda.total*100)===centavos
  return !!venda&&venda.status==='concluida'&&venda.mercadoPagoStatus==='approved'&&!!venda.mercadoPagoId&&!/^SIM[-_]/i.test(venda.mercadoPagoId)&&Math.round(venda.total*100)===centavos
@@ -39,4 +39,11 @@ export function orderConfereComanda(raw:unknown,venda:{id:string;total:number;cr
 /** POS é conciliação presencial, nunca uma aprovação fictícia do gateway online. */
 export function podeRegistrarPOS(v:VendaComandaPagamento):boolean{
  return v.status==='pendente'&&!v.posPagamentoId&&!v.mercadoPagoId&&!v.mercadoPagoStatus&&!v.pagamentoOnlineIniciadoEm&&!v.creditoPresenteCentavos&&Number.isSafeInteger(Math.round(v.total*100))&&v.total>0
+}
+
+/** O sinal nunca quita a comanda; os dois comprovantes devem ser independentes. */
+export function principalQuitado(total:number,sinal:number|null|undefined,primeira:VendaComandaPagamento|null|undefined,saldo:VendaComandaPagamento|null|undefined){
+ if(total===0)return true
+ if(sinal==null)return pagamentoRealAprovado(primeira??saldo,total)
+ return sinal>0&&sinal<total&&!!primeira?.id&&!!saldo?.id&&primeira.id!==saldo.id&&pagamentoRealAprovado(primeira,sinal)&&pagamentoRealAprovado(saldo,total-sinal)
 }

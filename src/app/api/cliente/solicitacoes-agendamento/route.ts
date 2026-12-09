@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
       if(conflitos.some(a=>a.dataHora.getTime()+(a.duracaoMinutos??720)*60000>desired.getTime()))return {error:'Este pet já tem um atendimento que coincide com o horário escolhido.',status:409}
       const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'confirmado',observacoes:input.notes||null}})
       const { profissionalId: _preferencia, ...bookingInput } = input
-      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
+      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,sinalCentavos:Math.ceil((servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0))/2),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'confirmado_automaticamente',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
       return {booking,reused:false}
     },{isolationLevel:'Serializable'})
@@ -103,19 +103,21 @@ export async function DELETE(req: NextRequest) {
       .min(1)
       .max(100)
       .parse(req.nextUrl.searchParams.get('id'))
-    const result = await db.bookingRequest.updateMany({
-      where: { id, clienteId: user.cliente.id, status: 'solicitado' },
-      data: { status: 'cancelado' },
-    })
-    if (!result.count)
-      return NextResponse.json(
-        {
-          error:
-            'Solicitação não encontrada ou já respondida. Fale com a loja para alterar uma reserva confirmada.',
-        },
-        { status: 409 },
-      )
-    return NextResponse.json({ ok: true })
+    const result = await db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+id}))`
+      const b=await tx.bookingRequest.findFirst({where:{id,clienteId:user.cliente!.id},include:{processo:{select:{id:true}},agendamento:{include:{processo:{select:{id:true}}}}}})
+      if(!b || !['solicitado','confirmado'].includes(b.status) || (b.confirmedAt||b.desiredAt)<=new Date())return null
+      if(b.pagamentoVendaId || b.processo || b.agendamento?.processo || (b.status==='confirmado' && (!b.agendamento || !['agendado','confirmado'].includes(b.agendamento.status))))return {ok:true,manual:true}
+      if(b.agendamentoId){
+        await tx.agendamento.update({where:{id:b.agendamentoId},data:{status:'cancelado'}})
+        await tx.agendaEvento.create({data:{agendamentoId:b.agendamentoId,acao:'cancelado',autorId:user.id,detalhe:'Cancelamento pelo tutor no portal'}})
+      }
+      await tx.bookingRequest.update({where:{id:b.id},data:{status:'cancelado',reply:'Cancelado pelo tutor.'}})
+      return {ok:true,manual:false}
+    },{isolationLevel:'Serializable'})
+    if(!result)return NextResponse.json({error:'Agendamento não encontrado ou não pode ser cancelado.'},{status:409})
+    return NextResponse.json(result)
   } catch (error) {
     return experienceError(error)
   }
