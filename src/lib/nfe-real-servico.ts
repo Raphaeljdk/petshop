@@ -5,7 +5,7 @@ import { extrairCertificadoA1, verificarNfeAssinada, type ChavesA1 } from './nfe
 import { lerA1DeVariaveis } from './sefaz-sp-nfe'
 import { enviarSoapProducao, type ServicoReal } from './sefaz-sp-nfe-homologacao'
 import { consultaReal, exigir, interpretarRetornoReal, inutilizacaoDisponivel, pedidoInutilizacao, retornoInutilizacao, loteCancelamento, montarLoteReal, pedidoCancelamento, retornoCancelamento } from './nfe-real-protocolo'
-import { intermediadorAmazon, carregarLiberacao, carregarOperacao, complementoPersistido, compradorFiscal, contatoCompleto, numeroPedidoAmazon, gerarParaVenda, type ComplementoFiscal, type TransacaoFiscal } from './nfe-real-venda'
+import { intermediadorAmazon, carregarLiberacao, carregarOperacao, complementoPersistido, contatoCompleto, numeroPedidoAmazon, gerarParaVenda, type ComplementoFiscal, type TransacaoFiscal } from './nfe-real-venda'
 import { configuracaoEmailFiscal, emailParaEntrega } from './fiscal-nfe-email'
 
 type Runtime={agora?:()=>Date;amazon:typeof intermediadorAmazon; db:PrismaClient; habilitado:()=>boolean; chaves:(cnpj:string)=>ChavesA1; enviar:(servico:ServicoReal,xml:string)=>Promise<string>}
@@ -59,7 +59,7 @@ export function emissorReal(rt:Runtime=padrao){
   exigir(venda.canal==='amazon','Selecione uma venda da Amazon.')
   exigir(rascunhoLivre(venda.notaFiscal),'Já existe um documento ou uma emissão em andamento para esta venda.')
   const inter=await intermediacao(vendaId)
-  compradorFiscal(venda,inter)
+  exigir(inter?.pedidoId===numeroPedidoAmazon(venda.marketplaceOrderId),'Pedido Amazon divergente.')
   return {pedido:numeroPedidoAmazon(venda.marketplaceOrderId)}
  }
  async function preparar(vendaId:string,autor:string,dados:ComplementoFiscal,corrigir=false){
