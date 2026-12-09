@@ -35,7 +35,7 @@ export interface TokenPayload {
   userId: string
   email: string
   nome: string
-  role: 'ADMIN' | 'CLIENTE' | 'KANBAN'
+  role: 'ADMIN' | 'CLIENTE' | 'KANBAN' | 'CONTADOR'
   clienteId?: string | null
 }
 
@@ -43,7 +43,7 @@ export interface UsuarioLogado {
   id: string
   nome: string
   email: string
-  role: 'ADMIN' | 'CLIENTE' | 'KANBAN'
+  role: 'ADMIN' | 'CLIENTE' | 'KANBAN' | 'CONTADOR'
   clienteId: string | null
   siggmaCliCod: number | null
   googleVinculado: boolean
@@ -70,7 +70,7 @@ export async function criarToken(user: {
     userId: user.id,
     email: user.email,
     nome: user.nome,
-    role: user.role as 'ADMIN' | 'CLIENTE' | 'KANBAN',
+    role: user.role as 'ADMIN' | 'CLIENTE' | 'KANBAN' | 'CONTADOR',
     clienteId: user.clienteId ?? null,
   }
   return jwt.sign(payload, getSecret(), { expiresIn: lembrar ? '7d' : '12h', algorithm: 'HS256' })
@@ -94,7 +94,7 @@ export async function removerCookieAuth(): Promise<void> {
   cookieStore.delete(COOKIE_NAME)
 }
 
-export async function getUsuarioLogado(): Promise<UsuarioLogado | null> {
+export async function getUsuarioLogado(permitirContador = false): Promise<UsuarioLogado | null> {
   try {
     const cookieStore = await cookies()
     const token = cookieStore.get(COOKIE_NAME)?.value
@@ -131,13 +131,15 @@ export async function getUsuarioLogado(): Promise<UsuarioLogado | null> {
       },
     })
 
-    if (!user || !user.ativo || !['ADMIN', 'CLIENTE', 'KANBAN'].includes(user.role)) return null
+    if (!user || !user.ativo || !['ADMIN', 'CLIENTE', 'KANBAN', 'CONTADOR'].includes(user.role)) return null
+
+    if (user.role === 'CONTADOR' && !permitirContador) return null
 
     return {
       id: user.id,
       nome: user.nome,
       email: user.email,
-      role: user.role as 'ADMIN' | 'CLIENTE' | 'KANBAN',
+      role: user.role as 'ADMIN' | 'CLIENTE' | 'KANBAN' | 'CONTADOR',
       clienteId: user.clienteId,
       siggmaCliCod: user.siggmaCliCod,
       googleVinculado: Boolean(user.googleSub),
