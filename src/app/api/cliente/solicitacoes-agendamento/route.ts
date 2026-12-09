@@ -6,6 +6,7 @@ import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { assertSameOrigin } from '@/lib/auth-http'
 import { selecionarReservaAutomatica } from '@/lib/catalogo-agenda-publica'
 
+import { cancelarReservaOnline } from '@/lib/booking-cancelamento'
 import { inferirCategoriaAgenda } from '@/lib/agenda-servicos'
 import { horarioNoIntervalo } from '@/lib/agenda-horarios-portal'
 
@@ -108,8 +109,10 @@ export async function DELETE(req: NextRequest) {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+id}))`
       const b=await tx.bookingRequest.findFirst({where:{id,clienteId:user.cliente!.id},include:{processo:{select:{id:true}},agendamento:{include:{processo:{select:{id:true}}}}}})
       if(!b || !['solicitado','confirmado'].includes(b.status) || (b.confirmedAt||b.desiredAt)<=new Date())return null
-      if(b.pagamentoVendaId || b.processo || b.agendamento?.processo || (b.status==='confirmado' && (!b.agendamento || !['agendado','confirmado'].includes(b.agendamento.status))))return {ok:true,manual:true}
+      if((b.status==='confirmado' && (!b.agendamento || !['agendado','confirmado'].includes(b.agendamento.status))))return {ok:true,manual:true}
+      if(!b.agendamentoId&&(b.pagamentoVendaId||b.processo))return {ok:true,manual:true}
       if(b.agendamentoId){
+        await cancelarReservaOnline(tx,b.agendamentoId,'Cancelado pelo tutor.')
         await tx.agendamento.update({where:{id:b.agendamentoId},data:{status:'cancelado'}})
         await tx.agendaEvento.create({data:{agendamentoId:b.agendamentoId,acao:'cancelado',autorId:user.id,detalhe:'Cancelamento pelo tutor no portal'}})
       }
@@ -119,6 +122,7 @@ export async function DELETE(req: NextRequest) {
     if(!result)return NextResponse.json({error:'Agendamento não encontrado ou não pode ser cancelado.'},{status:409})
     return NextResponse.json(result)
   } catch (error) {
+    if(error instanceof Error&&['RESERVA_PAGA','PAGAMENTO_EM_CONCILIACAO','ATENDIMENTO_VINCULADO'].includes(error.message))return NextResponse.json({ok:true,manual:true})
     return experienceError(error)
   }
 }
