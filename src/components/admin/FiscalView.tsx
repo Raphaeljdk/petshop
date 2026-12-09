@@ -421,15 +421,15 @@ export function FiscalView() {
 
       {aba === 'notas' && (
         <Card><CardContent className="space-y-4 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Todos os pedidos concluídos sem emissão registrada. Consulte o canal antes de emitir uma nota nova.</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Escolha o pedido e clique em Emitir / consultar NF-e. Confira os dados antes de transmitir.</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
           <div className="flex flex-wrap items-center gap-2" aria-label="Período das vendas">
             {([['hoje','Hoje'],['semana','Semana'],['mes','Mês'],['todas','Todos os períodos']] as const).map(([p,label])=>
               <Button key={p} size="sm" variant={periodoVenda===p?'default':'outline'} aria-pressed={periodoVenda===p} onClick={()=>{setPeriodoVenda(p);setPaginaVenda(1)}}>{label}</Button>)}
           </div>
           <section className="rounded-xl border bg-card p-3 space-y-3">
             <h3 className="font-semibold text-sm">Fila de emissão fiscal</h3>
-            <div className="flex flex-wrap gap-2">{[{id:'pendentes',nome:'Vendas a emitir'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}].map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
-            <p className="text-xs text-muted-foreground">{filtroVenda==='pendentes'?'Vendas de todos os canais, pagas e concluídas, sem emissão registrada. Marketplaces exigem conferência externa antes de emitir.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
+            <div className="flex flex-wrap gap-2">{[{id:'pendentes',nome:'Pedidos a conferir'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}].map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
+            <p className="text-xs text-muted-foreground">{filtroVenda==='pendentes'?'Pedidos candidatos à emissão, não necessariamente aptos. O sistema verifica cada venda antes de reservar número.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, venda, pedido ou chave..." /></div>
             <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
             <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
@@ -448,7 +448,7 @@ export function FiscalView() {
                   </div>
                   <p className="font-semibold text-sm">{moeda(v.total)}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {podePreparar && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
+                    {podePreparar && !['site','amazon'].includes(v.canal) && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
                       title="Verificar os requisitos fiscais antes da emissão">
                       {testando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<FileText className="mr-1 size-4"/>}
                       Validar para emitir
@@ -539,7 +539,7 @@ export function FiscalView() {
         <div className="flex items-start gap-2">
           <ShieldAlert className="mt-0.5 size-5 shrink-0"/>
           <div><p className="font-semibold">Central fiscal da Matilha Prado · todos os canais</p>
-            <p className="mt-1 text-sm">Para emitir a NF-e 55, selecione uma venda concluída e abra NF-e própria · série 2. O painel do emitente mostra a conciliação e as aprovações fiscais de produção. Pedidos Amazon exigem conferência do faturador e do intermediador. As vendas do Mercado Livre usam o Faturador da plataforma.</p>
+            <p className="mt-1 text-sm">Para emitir a NF-e 55, selecione uma venda concluída e abra Emitir / consultar NF-e. O painel do emitente mostra a conciliação e as aprovações fiscais de produção. Pedidos Amazon exigem conferência do faturador e do intermediador. As vendas do Mercado Livre usam o Faturador da plataforma.</p>
           </div>
         </div>
       </div>
