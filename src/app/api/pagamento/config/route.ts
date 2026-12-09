@@ -74,7 +74,7 @@ export async function GET() {
       mercadoPagoAtivo: mercadoPagoAtivoEfetivo,
       pixAtivo: config.pixAtivo,
       cartaoAtivo: config.cartaoAtivo,
-      boletoAtivo: config.boletoAtivo,
+      boletoAtivo: false,
       simulado: ehSimulado,
       publicKey: publicKeyEfetiva,
       gatewayDisponivel: gateway.disponivel,
@@ -119,7 +119,7 @@ export async function PUT(req: NextRequest) {
       dados.mercadoPagoSandbox = mercadoPagoSandbox
     if (typeof pixAtivo === 'boolean') dados.pixAtivo = pixAtivo
     if (typeof cartaoAtivo === 'boolean') dados.cartaoAtivo = cartaoAtivo
-    if (typeof boletoAtivo === 'boolean') dados.boletoAtivo = boletoAtivo
+    dados.boletoAtivo = false
 
     // Tokens só atualizamos se vier valor não-vazio (não salvamos string vazia)
     if (typeof mercadoPagoAccessToken === 'string') {
