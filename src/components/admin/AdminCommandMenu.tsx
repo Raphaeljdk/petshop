@@ -53,6 +53,8 @@ const navigation: Array<{
   { id: 'ecommerce', label: 'Produtos e estoque', icon: Package, keywords: 'loja produtos estoque catálogo' },
   { id: 'entregas', label: 'Entregas', icon: Truck, keywords: 'frete pedidos envios' },
   { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard, keywords: 'mercado pago pix cartão vendas' },
+  { id: 'comandas', label: 'Comandas', icon: ShoppingCart, keywords: 'recebimento presencial pos atendimento' },
+  { id: 'contabilidade', label: 'Contabilidade', icon: FileText, keywords: 'contador relatorio xml' },
   { id: 'fiscal', label: 'Fiscal e Notas', icon: FileText, keywords: 'nota fiscal nfe nf-e xml danfe sefaz imposto' },
   { id: 'integracoes', label: 'Integrações', icon: Plug, keywords: 'marketplace mercado livre amazon api' },
   { id: 'notificacoes', label: 'Notificações', icon: Bell, keywords: 'avisos alertas mensagens' },
