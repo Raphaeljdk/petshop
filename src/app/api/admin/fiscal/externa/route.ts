@@ -82,6 +82,6 @@ export async function GET(req:NextRequest){
   const n=await db.notaFiscal.findUnique({where:{vendaId}})
   exigir(n?.emissor==='externo_sebrae'&&n.status==='autorizada'&&n.xmlAutorizado&&n.chaveAcesso&&n.protocolo,'Documento externo indisponível.')
   const pdf=arquivo==='pdf',body=pdf?new Uint8Array(gerarDanfeAutorizado(n.xmlAutorizado)):n.xmlAutorizado
-  return new NextResponse(body,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':pdf?'application/pdf':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="'+(pdf?'DANFE':'NFe')+'-'+n.chaveAcesso+'.'+(pdf?'pdf':'xml')+'"'}})
+  return new NextResponse(body,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Type':pdf?'application/pdf':'application/xml; charset=utf-8','Content-Disposition':(pdf&&req.nextUrl.searchParams.get('visualizar')==='1'?'inline':'attachment')+'; filename="'+(pdf?'DANFE':'NFe')+'-'+n.chaveAcesso+'.'+(pdf?'pdf':'xml')+'"'}})
  }catch(e){return erro(e)}
 }
