@@ -133,7 +133,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
   if (!ready) return null
 
   const directMode =
-    direct.configured && pets.some((pet) => pet.id.startsWith('zetta:'))
+    direct.configured && (petKey ? petKey.startsWith('zetta:') : pets.every((pet) => pet.id.startsWith('zetta:')))
 
   const sugestoesRecentes = Array.from(new Set(historicoServicos
     .filter(item => item.petId === petKey && item.status === 'concluido' && item.servico.trim())
@@ -276,7 +276,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
             )}
           </div>
 
-          {!directMode&&petKey&&<div className="space-y-1"><label htmlFor="request-profissional" className="text-sm font-medium">Profissional</label><select id="request-profissional" className="h-11 w-full rounded-md border bg-background px-3" value={profissionalId} onChange={e=>{setProfissionalId(e.target.value);setDesired('');setHorarioConsultado('')}}><option value="">Sem preferência</option>{profissionais.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></div>}
+          {!directMode&&petKey&&<div className="space-y-1"><label htmlFor="request-profissional" className="text-sm font-medium">Profissional de preferência</label><select id="request-profissional" className="h-11 w-full rounded-md border bg-background px-3" value={profissionalId} onChange={e=>{setProfissionalId(e.target.value);setDesired('');setHorarioConsultado('')}}><option value="">Sem preferência</option>{profissionais.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></div>}
           <div>
             <AgendaDateTimePicker profissionalId={profissionalId} key={profissionalId+'|'+petKey+'|'+(directMode?serviceId:service)} petKey={petKey} servicoChave={directMode?serviceId:selecionado?.chave||''} direct={directMode} value={desired} disabled={busy} onChange={v=>{setDesired(v);setHorarioConsultado('')}}/>
           </div>
@@ -340,6 +340,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
               )}
               {(b.pagamentoOnlineObrigatorio||!!b.gravataPrecoCentavos)&&<div className="my-3 rounded-lg border bg-muted/30 p-3 space-y-2 text-sm">
                 {b.gravataNome&&<p className="break-words">Nome na gravata: {b.gravataNome}</p>}
+                 {b.gravataFoto&&<img src={b.gravataFoto} alt="Foto para personalização da gravata" className="size-24 rounded border object-contain"/>}
                  {b.gravataIdeia&&<p className="break-words">Sua ideia: {b.gravataIdeia}</p>}
                 {b.servicoPrecoCentavos!=null&&<p className="font-semibold">Total do agendamento: {preco(b.servicoPrecoCentavos+(b.gravataPrecoCentavos||0))}</p>}
                 {!!b.gravataPrecoCentavos&&<p className="text-xs text-muted-foreground">{b.pagamentoVenda?.status==='concluida'&&b.pagamentoVenda.mercadoPagoStatus==='approved'?'Pagamento confirmado. A gravata será colocada no pet ao finalizar o banho.':'Personalização aguardando pagamento integral.'}</p>}
@@ -348,20 +349,22 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
               {b.reply && (
                 <p className="mt-2 break-words text-sm">Resposta da loja: {b.reply}</p>
               )}
-              {b.status === 'solicitado' && (
+              {(b.status === 'solicitado' || (b.status === 'confirmado' && new Date(b.confirmedAt||b.desiredAt)>new Date())) && (
                 <Button
                   size="sm"
                   variant="ghost"
                   disabled={busy}
                   onClick={async () => {
+                    if (!window.confirm('Deseja cancelar o agendamento ou solicitar o cancelamento à loja?')) return
                     setBusy(true)
                     try {
-                      await portalRequest(
+                      const result = await portalRequest<{ok:boolean;manual?:boolean}>(
                         '/api/cliente/solicitacoes-agendamento?id=' +
                           encodeURIComponent(b.id),
                         { method: 'DELETE' },
                       )
                       await load()
+                      window.location.assign(matilhaWhatsAppUrl((result.manual ? 'Olá! Solicito o cancelamento do agendamento' : 'Olá! Cancelei meu agendamento') + ' de '+b.petName+' ('+b.service+') em '+dateLabel(b.confirmedAt||b.desiredAt)+'. Referência: '+b.id))
                     } catch (error) {
                       toast.error((error as Error).message)
                     } finally {
@@ -369,7 +372,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                     }
                   }}
                 >
-                  Cancelar solicitação
+                  Cancelar agendamento
                 </Button>
               )}
             </div>
