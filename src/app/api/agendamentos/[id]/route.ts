@@ -98,14 +98,24 @@ export async function DELETE(req: NextRequest, { params }: Params) {
     if (existing.status === 'cancelado') return NextResponse.json({ success: true, status: 'cancelado' })
     await db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
-      const booking=await tx.bookingRequest.findUnique({where:{agendamentoId:id},select:{id:true}})
-      if(booking)throw Error('RESERVA_ONLINE')
+      const current=await tx.agendamento.findUnique({where:{id},select:{status:true}})
+      if(!current||current.status==='concluido')throw Error('ATENDIMENTO_VINCULADO')
+      if(current.status==='cancelado')return
+      const ref=await tx.bookingRequest.findUnique({where:{agendamentoId:id},select:{id:true}})
+      if(ref)await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+ref.id}))`
+      const booking=await tx.bookingRequest.findUnique({where:{agendamentoId:id},select:{id:true,pagamentoVendaId:true,processo:{select:{id:true}}}})
+      const processo=await tx.processo.findUnique({where:{agendamentoId:id},select:{id:true}})
+      if(processo||booking?.processo)throw Error('ATENDIMENTO_VINCULADO')
+      if(booking?.pagamentoVendaId)throw Error('RESERVA_ONLINE')
+      if(booking)await tx.bookingRequest.update({where:{id:booking.id},data:{status:'cancelado',reply:'Cancelado pela administração.'}})
       await tx.agendamento.update({ where: { id }, data: { status: 'cancelado' } })
       await tx.agendaEvento.create({ data: { agendamentoId: id, acao: 'cancelado', autorId: auth.user!.id } })
-    })
+    }, {isolationLevel:'Serializable'})
     return NextResponse.json({ success: true, status: 'cancelado' })
   } catch (error) {
     if(error instanceof Error&&error.message==='RESERVA_ONLINE')return NextResponse.json({error:'Reserva online vinculada a pagamento. Concilie antes de cancelar.'},{status:409})
+    if(error instanceof Error&&error.message==='ATENDIMENTO_VINCULADO')return NextResponse.json({error:'Existe atendimento vinculado. Preserve a comanda e o histórico; encerre o atendimento primeiro.'},{status:409})
+    if((error as {code?:string})?.code==='P2034')return NextResponse.json({error:'A agenda mudou. Atualize e tente novamente.'},{status:409})
     console.error('agenda DELETE:', error)
     return NextResponse.json({ error: 'Erro ao cancelar o agendamento.' }, { status: 500 })
   }
