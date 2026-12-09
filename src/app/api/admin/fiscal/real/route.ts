@@ -49,7 +49,7 @@ export async function GET(req:NextRequest){
   const vendaId=req.nextUrl.searchParams.get('vendaId'),arquivo=req.nextUrl.searchParams.get('arquivo')
   if(!id.safeParse(vendaId).success)return authJson({error:'Selecione a venda.'},400)
   const venda=await db.venda.findUnique({where:{id:vendaId!},select:{
-   canal:true,marketplaceOrderId:true,enderecoEntrega:true,cepEntrega:true,cliente:{select:{endereco:true,cep:true}},reservaNfe:{include:{cancelamento:true,inutilizacao:true}},
+   canal:true,marketplaceOrderId:true,enderecoEntrega:true,cepEntrega:true,cliente:{select:{endereco:true,cep:true,nome:true,cpfCnpj:true,email:true}},reservaNfe:{include:{cancelamento:true,inutilizacao:true}},
    notaFiscal:{select:{emissor:true,status:true,xmlAutorizado:true,protocolo:true,numero:true,chaveAcesso:true,emissorDocumentoId:true,emissaoSolicitadaEm:true,entregaEmail:{select:{status:true,sentAt:true}}}},
   }})
   if(!venda)return authJson({error:'Venda não encontrada.'},404)
@@ -72,7 +72,7 @@ export async function GET(req:NextRequest){
   const bloqueioExterno=bloqueio?.ativo&&n?.status!=='autorizada'?bloqueio.motivo:null
   const novaEmissao=!n||n.status==='rascunho'&&!n.chaveAcesso&&!n.emissorDocumentoId&&!n.emissaoSolicitadaEm&&!n.numero&&!n.protocolo
   return authJson({bloqueioExterno,novaEmissao,emailManual:emailFiscalManualHabilitado(),email:n?.emissor==='matilha_prado'?n.entregaEmail:null,externa:n?.emissor==='externo_sebrae'&&n.status==='autorizada'?{numero:n.numero,status:n.status}:null,canal:venda.canal,habilitado:situacao.habilitada,transicao:inutilizacaoDisponivel(),inutilizacao:r?.inutilizacao?{status:r.inutilizacao.status,motivo:r.inutilizacao.motivo}:null,reserva:r?resumoReal(r):null,evento:r?.cancelamento?{status:r.cancelamento.status,motivo:r.cancelamento.motivo}:null,
-   endereco:venda.enderecoEntrega||venda.cliente?.endereco,cep:venda.cepEntrega||venda.cliente?.cep})
+   comprador:venda.cliente?{nome:venda.cliente.nome,cpfCnpj:venda.cliente.cpfCnpj,email:venda.cliente.email}:null, endereco:venda.enderecoEntrega||venda.cliente?.endereco,cep:venda.cepEntrega||venda.cliente?.cep})
  }catch(e){return falha(e)}
 }
 export async function POST(req:NextRequest){

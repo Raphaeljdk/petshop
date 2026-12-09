@@ -286,7 +286,7 @@ export function FiscalView() {
         body:JSON.stringify({vendaId})
       })) as FiscalPreflight
       setPreflights(prev=>({...prev,[vendaId]:result}))
-      toast.success('Conferência fiscal concluída sem emitir nota.')
+      
     }catch(e){toast.error(e instanceof Error?e.message:'Falha na validação fiscal.')}
     finally{setTestando(null)}
   }
@@ -454,9 +454,9 @@ export function FiscalView() {
                     {podePreparar && !['site','amazon'].includes(v.canal) && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
                       title="Verificar os requisitos fiscais antes da emissão">
                       {testando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<FileText className="mr-1 size-4"/>}
-                      Validar para emitir
+                      Emitir nota
                     </Button>}
-                    <Button size="sm" variant="outline" disabled={copiandoResumo===v.id||filtroVenda==='servicos'}
+                    <details className="relative"><summary className="cursor-pointer rounded-md border px-3 py-1.5 text-sm">Mais opções</summary><div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={copiandoResumo===v.id||filtroVenda==='servicos'}
                       onClick={()=>void copiarResumoFiscal(v.id)}>
                       {copiandoResumo===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<ClipboardList className="mr-1 size-4"/>}
                       Copiar dados
@@ -476,6 +476,7 @@ export function FiscalView() {
                         <Button size="sm" variant="outline" onClick={()=>baixarMeli(v.id,'danfe')}><Download className="mr-1 size-4"/>DANFE</Button>
                       </>)}
                     </>)}
+                  </div></details>
                   </div>
                   {filtroVenda!=='servicos'&&['site','amazon'].includes(v.canal)&&<NfeRealVenda vendaId={v.id} onChange={()=>void carregar()}/>}
 
@@ -503,21 +504,23 @@ export function FiscalView() {
                   {inspecionando===v.id&&preflights[v.id]&&(
                     <div className="w-full rounded-xl border bg-muted/30 p-3 text-sm">
                       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                        <p className="font-semibold">Conferência fiscal · {preflights[v.id].tipo} (modelo {preflights[v.id].modeloSugerido})</p>
+                        <p className="font-semibold">{preflights[v.id].habilitadoParaEmissao?'Pronto para emitir':'O que falta para emitir'}</p>
                         <Badge variant={preflights[v.id].habilitadoParaEmissao?'default':'outline'}>
                           {preflights[v.id].habilitadoParaEmissao?'Apto a solicitar emissão':'Pendências a resolver'}
                         </Badge>
                       </div>
-                      <div className="space-y-1">{preflights[v.id].checks.map(c=>
+                      <div className="space-y-1">{preflights[v.id].checks.filter(c=>!c.ok).map(c=>
                         <p key={c.id} className={c.ok?'text-green-700 dark:text-green-400':'text-amber-800 dark:text-amber-300'}>
                           {c.ok?'✓':'•'} {c.texto}
                         </p>)}
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">{preflights[v.id].aviso}</p>
+                      {preflights[v.id].habilitadoParaEmissao&&<p className="text-green-700 dark:text-green-400">Conferência concluída. Confirme a emissão abaixo.</p>}
+                      {!preflights[v.id].habilitadoParaEmissao&&<Button size="sm" variant="outline" onClick={()=>setAba('produtos')}>Revisar tributação dos produtos</Button>}
+                      <details className="mt-2 text-xs text-muted-foreground"><summary className="cursor-pointer">Ver detalhes técnicos</summary>{preflights[v.id].checks.filter(c=>c.ok).map(c=><p key={c.id}>✓ {c.texto}</p>)}<p>{preflights[v.id].aviso}</p></details>
                       <div className="mt-3 flex flex-wrap gap-2">
                         {preflights[v.id].provedor==='mercado_livre'&&preflights[v.id].habilitadoParaEmissao&&(
                           <Button size="sm" disabled={emitindo===v.id} onClick={()=>void operacaoMeli(v,'emitir')}>
-                            Confirmar emissão real no Mercado Livre
+                            Emitir NF-e no Mercado Livre
                           </Button>
                         )}
                         <Button size="sm" variant="outline" onClick={()=>setInspecionando(null)}>Fechar</Button>
