@@ -47,7 +47,7 @@ type Sale = {
   marketplaceOrderId: string | null; marketplaceBuyerName: string | null
   mercadoPagoStatus: string | null; createdAt: string; observacoes?: string | null
   cliente: { nome: string; cpfCnpj: string | null } | null
-  notaFiscal: { id: string; status: string; numero: number | null; chaveAcesso: string | null; emissor: string | null } | null
+  notaFiscal: { id: string; status: string; numero: number | null; serie?:number|null; modelo?:string; autorizadaEm?:string|null; protocolo?:string|null; chaveAcesso: string | null; emissor: string | null } | null
 }
 type Nota = {
   id: string; vendaId: string; modelo: string; status: string
@@ -96,7 +96,7 @@ const FILTROS_FISCAIS: {value: FiltroFiscal; label: string; contagem: keyof Indi
   {value:'sem_csosn',label:'Sem CSOSN',contagem:'csosn'},
   {value:'sem_pis_cofins',label:'Sem PIS/COFINS',contagem:'pisCofins'},
 ]
-type Aba = 'notas' | 'emitente' | 'produtos' | 'tecnico'
+type Aba = 'notas' | 'historico' | 'emitente' | 'produtos' | 'tecnico'
 type FiscalPreflight = {
   canal:string;modeloSugerido:string;tipo:string;provedor:string;
   prontoParaSolicitar:boolean;habilitadoParaEmissao:boolean;
@@ -414,24 +414,25 @@ export function FiscalView() {
       </div>
 
       <div className="flex flex-wrap gap-2 border-b pb-3">
-        <Button size="sm" variant={aba === 'notas' ? 'default' : 'outline'} onClick={() => setAba('notas')}><FileText className="mr-1.5 size-4" /> Pedidos e notas</Button>
-        <Button size="sm" variant={aba === 'emitente' ? 'default' : 'outline'} onClick={() => setAba('emitente')}><Settings2 className="mr-1.5 size-4" /> Dados do emitente</Button>
+        <Button size="sm" variant={aba === 'notas' ? 'default' : 'outline'} onClick={() => {setAba('notas');setFiltroVenda('pendentes');setPaginaVenda(1)}}><FileText className="mr-1.5 size-4" /> Pedidos e notas</Button>
+        <Button size="sm" variant={aba==='historico'?'default':'outline'} onClick={()=>{setAba('historico');setFiltroVenda('historico');setPaginaVenda(1);setPeriodoVenda('todas');setCanalVenda('todos');setBuscaVenda('')}}><ReceiptText className="mr-1.5 size-4"/> Todas as notas</Button>
+        <Button size="sm" variant={aba === 'emitente'  ? 'default' : 'outline'} onClick={() => setAba('emitente')}><Settings2 className="mr-1.5 size-4" /> Dados do emitente</Button>
         <Button size="sm" variant={aba === 'produtos' ? 'default' : 'outline'} onClick={() => setAba('produtos')}><Package className="mr-1.5 size-4" /> Tributação dos produtos</Button>
         <Button size="sm" variant={aba === 'tecnico' ? 'default' : 'outline'} onClick={() => setAba('tecnico')}><Settings2 className="mr-1.5 size-4" /> Diagnósticos</Button>
       </div>
 
-      {aba === 'notas' && (
+      {(aba === 'notas'||aba==='historico') && (
         <Card><CardContent className="space-y-4 p-4 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">Central de emissão</h2><p className="text-xs text-muted-foreground">Escolha o pedido e clique em Emitir / consultar NF-e. Confira os dados antes de transmitir.</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h2 className="font-semibold">{aba==='historico'?'Histórico de notas fiscais':'Central de emissão'}</h2><p className="text-xs text-muted-foreground">{aba==='historico'?'Consulte notas de todos os canais e abra o documento autorizado.':'Escolha o pedido e clique em Emitir nota.'}</p></div><Button size="sm" variant="outline" disabled={sincronizando} onClick={()=>void sincronizarPedidos()}><RefreshCw className={'mr-2 size-4 '+(sincronizando?'animate-spin':'')}/>Sincronizar pedidos</Button></div>
           <div className="flex flex-wrap items-center gap-2" aria-label="Período das vendas">
             {([['hoje','Hoje'],['semana','Semana'],['mes','Mês'],['todas','Todos os períodos']] as const).map(([p,label])=>
               <Button key={p} size="sm" variant={periodoVenda===p?'default':'outline'} aria-pressed={periodoVenda===p} onClick={()=>{setPeriodoVenda(p);setPaginaVenda(1)}}>{label}</Button>)}
           </div>
           <section className="rounded-xl border bg-card p-3 space-y-3">
-            <h3 className="font-semibold text-sm">Fila de emissão fiscal</h3>
-            <div className="flex flex-wrap gap-2">{[{id:'pendentes',nome:'Produtos · NF-e'},{id:'servicos',nome:'Serviços · NFS-e'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}].map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
-            <p className="text-xs text-muted-foreground">{filtroVenda==='servicos'?'Serviços pagos de banho, tosa e adicionais: emissão separada no Emissor Nacional de NFS-e. Confira a competência e a tributação com a contabilidade.':filtroVenda==='pendentes'?'Pedidos candidatos à emissão, não necessariamente aptos. O sistema verifica cada venda antes de reservar número.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
-            <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, venda, pedido ou chave..." /></div>
+            <h3 className="font-semibold text-sm">{aba==='historico'?'Documentos fiscais':'Fila de emissão fiscal'}</h3>
+            <div className="flex flex-wrap gap-2">{(aba==='historico'?[{id:'historico',nome:'Todas as notas'},{id:'emitidas',nome:'Autorizadas'}]:[{id:'pendentes',nome:'Produtos · NF-e'},{id:'servicos',nome:'Serviços · NFS-e'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}]).map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
+            <p className="text-xs text-muted-foreground">{filtroVenda==='historico'?'Documentos registrados, autorizados, cancelados e em processamento.':filtroVenda==='servicos'?'Serviços pagos de banho, tosa e adicionais: emissão separada no Emissor Nacional de NFS-e. Confira a competência e a tributação com a contabilidade.':filtroVenda==='pendentes'?'Pedidos candidatos à emissão, não necessariamente aptos. O sistema verifica cada venda antes de reservar número.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
+            <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, pedido, número ou chave..." /></div>
             <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
             <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
           </section>
@@ -445,13 +446,19 @@ export function FiscalView() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate font-medium text-sm">{v.cliente?.nome || v.marketplaceBuyerName || 'Consumidor não identificado'}</p>
                       <Badge variant="secondary" className="text-[10px]">{v.canal.replaceAll('_', ' ')}</Badge>
-                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">NF-e: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
+                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">{v.notaFiscal.modelo==='NFS-e'?'NFS-e':'NF-e'}: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{dataCurta(v.createdAt)} · Pedido {v.marketplaceOrderId || v.id.slice(-8)} · {v.status}</p>
                   </div>
                   {filtroVenda==='servicos'&&<p className="w-full text-xs text-muted-foreground">{v.observacoes||'Serviço de atendimento'} · Classificação fiscal a confirmar</p>}
+                  {aba==='historico'&&v.notaFiscal&&<div className="w-full text-xs text-muted-foreground space-y-1"><p>Série {v.notaFiscal.serie??'—'} · Número {v.notaFiscal.numero??'—'}{v.notaFiscal.autorizadaEm?' · Autorizada em '+dataCurta(v.notaFiscal.autorizadaEm):''}</p>{v.notaFiscal.chaveAcesso&&<p className="break-all">Chave: {v.notaFiscal.chaveAcesso}</p>}</div>}
                   <p className="font-semibold text-sm">{moeda(v.total)}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    {aba==='historico'&&v.notaFiscal?.status==='autorizada'&&v.notaFiscal.chaveAcesso&&(()=>{
+                      const base=v.notaFiscal.emissor==='matilha_prado'?'/api/admin/fiscal/real?vendaId='+encodeURIComponent(v.id)+'&arquivo=':v.notaFiscal.emissor==='externo_sebrae'?'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(v.id)+'&arquivo=':['mercadolivre','mercado_livre'].includes(v.canal)?'/api/admin/fiscal/mercado-livre/documento?vendaId='+encodeURIComponent(v.id)+'&tipo=':null
+                      if(!base)return <span className="text-xs text-muted-foreground">Documento ainda não vinculado ao ERP</span>
+                      return <><a className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" href={base+(base.includes('&tipo=')?'danfe':'pdf')+'&visualizar=1'} target="_blank" rel="noopener noreferrer">Visualizar nota</a><a className="rounded-md border px-3 py-2 text-sm" href={base+'xml'}>Baixar XML</a></>
+                    })()}
                     {filtroVenda==='servicos'&&<a className="rounded-md border px-3 py-2 text-sm font-medium" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">Abrir Emissor Nacional NFS-e</a>}
                     {podePreparar && !['site','amazon'].includes(v.canal) && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
                       title="Verificar os requisitos fiscais antes da emissão">
