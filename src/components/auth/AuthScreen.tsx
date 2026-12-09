@@ -299,6 +299,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
           onShop={shop}
           onBook={book}
           onSpa={() => navTo('servicos')}
+          onBlog={() => hidden.includes('blog') ? account({destination:'blog'}) : navTo('blog')}
           categories={categoryIds}
           productFor={(slot) => products.find((p) => p.id === (edition?.mascotProducts[slot] || info.data?.mascotProducts?.[slot]))}
           onProduct={setProduct}
