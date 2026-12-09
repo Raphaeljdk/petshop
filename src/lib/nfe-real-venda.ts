@@ -17,6 +17,7 @@ export const complementoFiscal=z.object({
   codigoMunicipio:z.string().regex(/^\d{7}$/),uf:z.string().regex(/^[A-Z]{2}$/),cep:z.string().regex(/^\d{8}$/),
   complemento:z.string().trim().max(60).optional(),
  }).strict().refine(e=>municipioCoerenteComUf(e.uf,e.codigoMunicipio),'Código IBGE incompatível com UF de destino.'),
+ compradorInformado:z.object({nome:z.string().trim().min(2).max(60),cpfCnpj:z.string().regex(/^\d{11}$|^\d{14}$/).refine(validCpfCnpj),email:emailSchema,confirmado:z.literal(true)}).strict().optional(),
  pagamento:z.enum(['01','03','04','15','17','18','20','99']),modalidadeFrete:z.enum(['0','1','2','9']),
  dadosPagamento:z.object({tipoIntegracao:z.enum(['1','2']),cnpjInstituicao:z.string().regex(/^\d{14}$/).optional(),codigoAutorizacao:z.string().trim().min(1).max(128).optional()}).strict().optional(),
  consumidorFinalNaoContribuinte:z.literal(true),semNotaExterna:z.literal(true),
@@ -74,7 +75,7 @@ export async function carregarOperacao(tx:TransacaoFiscal,vendaId:string){
  exigir(venda.status==='concluida'&&venda.total>0&&venda.itens.length,'A venda deve estar concluída e conter mercadorias.')
  exigir(!venda.creditoPresenteCentavos,'Pagamento com vale exige detalhamento próprio.')
  exigir(!venda.mercadoPagoStatus||venda.mercadoPagoStatus==='approved','Pagamento pendente ou estornado no Mercado Pago.')
- if(venda.canal==='site')exigir(contatoCompleto(venda.cliente),'Revise CPF/CNPJ e e-mail do cliente da venda.')
+
  if(venda.canal==='amazon'){
   exigir(venda.statusEntrega!=='entregue','A mercadoria deste pedido já foi entregue.')
   const numero=numeroPedidoAmazon(venda.marketplaceOrderId)
@@ -88,13 +89,19 @@ export async function carregarOperacao(tx:TransacaoFiscal,vendaId:string){
 export function contatoCompleto(cliente:{cpfCnpj:string|null;email:string|null}|null){
  return !!cliente&&validCpfCnpj(cliente.cpfCnpj)&&emailSchema.safeParse(cliente.email).success
 }
-export function compradorFiscal(venda:Awaited<ReturnType<typeof carregarOperacao>>, inter?:Intermediacao){
+export function compradorFiscal(venda:Awaited<ReturnType<typeof carregarOperacao>>, inter?:Intermediacao,manual?:ComplementoFiscal['compradorInformado']){
+ if(manual){
+  const documentos=[inter?.documento,venda.marketplaceBuyerDocument,venda.cliente?.cpfCnpj].filter(Boolean).map(d=>d!.replace(/\D/g,''))
+  exigir(documentos.every(d=>d===manual.cpfCnpj),'CPF/CNPJ informado diverge do pedido ou cadastro.')
+  exigir(!inter?.comprador||inter.comprador.email===manual.email,'E-mail informado diverge da Amazon.')
+ }
  if(venda.canal==='amazon'){
   exigir(inter?.pedidoId===numeroPedidoAmazon(venda.marketplaceOrderId)&&inter.total===venda.total,'Vínculo ou total do pedido divergente.')
   const documentos=[inter.documento,venda.marketplaceBuyerDocument,venda.cliente?.cpfCnpj].filter(Boolean).map(d=>d!.replace(/\D/g,''))
   exigir(new Set(documentos).size<=1,'CPF/CNPJ do pedido Amazon diverge do cadastro da venda.')
   if(inter.comprador)return {...inter.comprador,emailPedidoAmazon:inter.comprador.email}
  }else exigir(!inter,'Venda do site com intermediador inesperado.')
+ if(manual&&!contatoCompleto(venda.cliente))return {...manual,emailPedidoAmazon:undefined}
  exigir(venda.cliente&&contatoCompleto(venda.cliente),'Faltam nome, CPF/CNPJ e e-mail do comprador no pedido ou no cadastro da venda.')
  return {nome:venda.cliente.nome,cpfCnpj:venda.cliente.cpfCnpj!,emailPedidoAmazon:undefined}
 }
@@ -113,7 +120,7 @@ export async function carregarLiberacao(tx:TransacaoFiscal,habilitada:boolean){
 }
 
 export async function gerarParaVenda(tx:TransacaoFiscal,venda:Awaited<ReturnType<typeof carregarOperacao>>,empresa:NonNullable<Awaited<ReturnType<typeof carregarLiberacao>>['empresa']>,dados:ComplementoFiscal,numero:number,cNF:string,data:Date,chaves:ChavesA1,inter?:Intermediacao){
- const cliente=compradorFiscal(venda,inter)
+ const cliente=compradorFiscal(venda,inter,dados.compradorInformado)
  exigir(data<new Date('2027-01-01T00:00:00-03:00'),'Emissão a partir de 2027 exige revisão da transição IBS/CBS antes de reservar número.')
  exigir(dados.pagamento!=='99'||venda.canal==='amazon'&&!!inter,'Pagamento não identificado exige marketplace confirmado.')
  exigir(!['03','04'].includes(dados.pagamento)||venda.canal==='amazon'&&dados.dadosPagamento?.tipoIntegracao==='2','Cartão exige marketplace e pagamento não integrado confirmado.')
