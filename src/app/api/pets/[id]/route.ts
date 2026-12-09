@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { assertSameOrigin } from '@/lib/auth-http'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 
@@ -77,7 +78,7 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -95,8 +96,12 @@ export async function DELETE(
       return NextResponse.json({ error: 'Pet não encontrado' }, { status: 404 })
     }
 
+    assertSameOrigin(req)
+    const body = await req.json().catch(() => null)
+    const motivo = typeof body?.motivo === 'string' ? body.motivo.trim() : ''
+    if (!motivo || motivo.length > 500) return NextResponse.json({ error: 'Informe o motivo da remoção (até 500 caracteres).' }, { status: 400 })
     // Exclusão lógica preserva histórico de agendamentos e atendimentos.
-    await db.pet.update({ where: { id }, data: { ativo: false } })
+    await db.pet.update({ where: { id }, data: { ativo: false, motivoRemocao: motivo, removidoEm: new Date() } })
 
     return NextResponse.json({ success: true })
   } catch (e) {

@@ -429,17 +429,12 @@ export function PagamentosView({ refreshSignal }: PagamentosViewProps) {
                     onToggle={(v) => toggleConfig('pixAtivo', v)}
                   />
                   <MetodoToggle
-                    label="Cartão de crédito"
+                    label="Cartão de crédito ou débito"
                     icon={CreditCard}
                     checked={config.cartaoAtivo}
                     onToggle={(v) => toggleConfig('cartaoAtivo', v)}
                   />
-                  <MetodoToggle
-                    label="Boleto"
-                    icon={Barcode}
-                    checked={config.boletoAtivo}
-                    onToggle={(v) => toggleConfig('boletoAtivo', v)}
-                  />
+
                 </div>
               </div>
 

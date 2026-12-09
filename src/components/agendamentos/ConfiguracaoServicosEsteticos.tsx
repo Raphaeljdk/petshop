@@ -16,6 +16,7 @@ type Servico = {
   precosPorRaca: PrecoPorRaca[]
   gruposPorte: GrupoPorte[]
   gruposConfirmados: boolean
+  duracaoMinutos:number|null
   observacoes: string | null
   confirmado: boolean
   updatedAt: string | null
@@ -24,6 +25,7 @@ type Rascunho = {
   grupos: Array<{ porte: GrupoPorte['porte']; racas: string; preco: string; duracao: string }>
   observacoes: string
   confirmado: boolean
+  duracaoGlobal:string
 }
 
 const formatarPreco = (centavos: number | null) =>
@@ -32,7 +34,8 @@ const formatarPreco = (centavos: number | null) =>
 const editar = (s: Servico): Rascunho => ({
   grupos: lerGruposPorte(s.gruposPorte).map(g => ({ porte: g.porte, racas: g.racas.join('\n'), preco: formatarPreco(g.precoCentavos), duracao: g.duracaoMinutos === null ? '' : String(g.duracaoMinutos) })),
   observacoes: s.observacoes ?? '',
-  confirmado: s.gruposConfirmados,
+  confirmado: ['desembolo','escovacao-de-dentes'].includes(s.chave)?s.confirmado:s.gruposConfirmados,
+  duracaoGlobal:s.duracaoMinutos?String(s.duracaoMinutos):"",
 })
 
 function lerCentavos(valor: string) {
@@ -146,7 +149,7 @@ export function ConfiguracaoServicosEsteticos({ onServicoCriado }: { onServicoCr
         porte: g.porte, racas: g.racas.split(/\n/).map(r => r.trim()).filter(Boolean),
         precoCentavos: lerCentavos(g.preco), duracaoMinutos: lerDuracao(g.duracao),
       })))
-      const body = {
+      const body = ["desembolo","escovacao-de-dentes"].includes(chave)?{chave,precoCentavos:chave==="desembolo"?200:1500,precosPorRaca:[],duracaoMinutos:lerDuracao(rascunho.duracaoGlobal),regrasPreco:chave==="desembolo"?"R$ 2,00 por minuto":null,observacoes:rascunho.observacoes.trim()||null,confirmado:rascunho.confirmado}:{
         chave,
         gruposPorte,
         observacoes: rascunho.observacoes.trim() || null,
@@ -225,7 +228,7 @@ export function ConfiguracaoServicosEsteticos({ onServicoCriado }: { onServicoCr
               <div id={"servico-"+id} hidden={aberto!==id} className="mt-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="col-span-2 space-y-3">
-                  {r.grupos.map(g => {
+                  {["desembolo","escovacao-de-dentes"].includes(id)?<div className="space-y-2"><p className="text-sm font-medium">{id==="desembolo"?"R$ 2,00 por minuto":"R$ 15,00 — todas as raças e portes"}</p><Label htmlFor={id+"-duracao"}>Duração de referência (min)</Label><Input id={id+"-duracao"} type="number" min={5} max={720} value={r.duracaoGlobal} onChange={e=>alterar(id,"duracaoGlobal",e.target.value)}/></div>:r.grupos.map(g => {
                     const nome = GRUPOS_PORTE.find(p => p.chave === g.porte)?.nome || g.porte
                     const prefixo = id + '-' + g.porte
                     return <details key={g.porte} className="rounded-lg border bg-muted/20 p-3 space-y-2">
@@ -246,7 +249,7 @@ export function ConfiguracaoServicosEsteticos({ onServicoCriado }: { onServicoCr
                       </div>
                     </details>
                   })}
-                  {item.precosPorRaca.length > 0 && <details className="rounded-md border p-2 text-xs">
+                  {!["desembolo","escovacao-de-dentes"].includes(id)&&item.precosPorRaca.length > 0 && <details className="rounded-md border p-2 text-xs">
                     <summary className="cursor-pointer font-medium">Consultar preços por raça anteriores (somente leitura)</summary>
                     <p className="mt-1 text-muted-foreground">Distribua essas raças nos grupos corretos após conferir os valores e tempos.</p>
                     <ul className="mt-2 space-y-1">{item.precosPorRaca.map(p => <li key={p.raca}>{p.raca} — R$ {formatarPreco(p.precoCentavos)}</li>)}</ul>

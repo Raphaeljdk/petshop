@@ -79,8 +79,8 @@ const METODOS: {
   },
   {
     id: 'cartao',
-    label: 'Cartão de crédito',
-    descricao: 'Visa, Master, Elo, Amex · até 12x',
+    label: 'Cartão de crédito ou débito',
+    descricao: 'Crédito ou débito conforme disponibilidade do Mercado Pago',
     icon: CreditCard,
   },
   {
@@ -137,7 +137,7 @@ export function PagamentoCheckout({
 
   // Métodos disponíveis conforme config
   const metodosDisponiveis = METODOS.filter((m) => {
-    if(equipe&&m.id==='boleto')return false
+    if(m.id==='boleto')return false
     if (!config) return true
     if (m.id === 'pix') return config.pixAtivo
     if (m.id === 'cartao') return config.cartaoAtivo
@@ -837,7 +837,7 @@ function CartaoTransparente({
                       token: formData.token,
                       paymentMethodId: formData.payment_method_id,
                       paymentTypeId:
-                        additionalData?.paymentTypeId || 'credit_card',
+                        additionalData?.paymentTypeId || formData.payment_type_id || 'credit_card',
                       installments: Number(formData.installments || 1),
                       payer: {
                         email: formData.payer?.email,

@@ -4,7 +4,7 @@ import './client-premium.css'
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { LogOut, ShoppingCart, CalendarClock, Dog, ShoppingBag, Home, Syringe, BookOpen } from 'lucide-react'
+import { LogOut, ShoppingCart, CalendarClock, Dog, ShoppingBag, Home, Syringe, BookOpen, MoreHorizontal, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { Confetti } from '@/components/brand/Confetti'
 import { ClientStore } from '@/components/cliente-portal/ClientStore'
@@ -56,10 +56,12 @@ export function ClientPortal() {
 }
 
 function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;initialIntent:ShopIntent|null}) {
+  const [moreOpen,setMoreOpen]=useState(false)
   const [intent,setIntent]=useState(initialIntent)
   const { sessao, logout } = useAuth()
   const { tab, setTab } = useTabHistory<TabClient>(initialTab)
-  useEffect(()=>{if(tab!==initialTab)setIntent(null)},[tab,initialTab])
+  useEffect(()=>{if(tab!==initialTab)setIntent(null);setMoreOpen(false)},[tab,initialTab])
+  useEffect(()=>{if(!moreOpen)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMoreOpen(false)};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close)},[moreOpen])
   const [confettiTrigger, setConfettiTrigger] = useState(0)
   const [repeatItems, setRepeatItems] = useState<CarrinhoItem[] | null>(null)
   const [repeating, setRepeating] = useState(false)
@@ -163,7 +165,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
               </Button>
             )}
             {!user.googleVinculado && (
-              <Button variant="outline" size="sm" asChild className="h-9 shrink-0" title="Vincular Google a este cadastro">
+              <Button variant="outline" size="sm" asChild className="h-9 shrink-0 portal-header-action" title="Vincular Google a este cadastro">
                 <a href="/api/auth/google?intent=vincular" aria-label="Vincular minha conta ao Google">
                   <span className="text-base font-bold text-[#4285F4]" aria-hidden="true">G</span>
                   <span className="hidden sm:inline ml-1">Vincular Google</span>
@@ -175,7 +177,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
                 {iniciais || 'CL'}
               </AvatarFallback>
             </Avatar>
-            <Button variant="outline" size="sm" onClick={handleLogout} aria-label="Sair da conta" className="h-9 shrink-0">
+            <Button variant="outline" size="sm" onClick={handleLogout} aria-label="Sair da conta" className="h-9 shrink-0 portal-header-action">
               <LogOut className="size-4" />
               <span className="hidden sm:inline ml-1">Sair</span>
             </Button>
@@ -197,6 +199,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
                   onClick={() => setTab(t.id)}
                   className={cn(
                     'portal-nav-item flex items-center gap-2 px-4 py-3 text-sm font-semibold whitespace-nowrap min-h-11',
+                    ['vacinas','compras','blog'].includes(t.id)&&'portal-secondary-tab',
                     active
                       ? 'text-primary'
                       : 'text-muted-foreground hover:text-foreground'
@@ -208,8 +211,10 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
                 </button>
               )
             })}
+            <button type="button" className="portal-nav-item portal-more-tab" aria-expanded={moreOpen} aria-controls="portal-more-menu" aria-current={['vacinas','compras','blog'].includes(tab)?'page':undefined} onClick={()=>setMoreOpen(v=>!v)}><MoreHorizontal className="size-5"/><span>Mais</span></button>
           </div>
         </div>
+        {moreOpen&&<div className="portal-more-overlay"><button type="button" className="portal-more-backdrop" aria-label="Fechar menu" onClick={()=>setMoreOpen(false)}/><section id="portal-more-menu" className="portal-more-menu" aria-label="Mais opções"><div className="flex items-center justify-between pb-2"><h2 className="font-semibold">Mais opções</h2><button type="button" aria-label="Fechar opções" className="size-11 grid place-items-center rounded-full" onClick={()=>setMoreOpen(false)}><X className="size-5"/></button></div>{TABS.filter(t=>['vacinas','compras','blog'].includes(t.id)).map(t=><button key={t.id} type="button" aria-current={tab===t.id?'page':undefined} onClick={()=>{setTab(t.id);setMoreOpen(false)}} className="portal-menu-link"><t.icon className="size-5"/><span>{t.label}</span></button>)}</section></div>}
       </nav>
 
       {/* Conteúdo */}
@@ -247,7 +252,7 @@ function ClientPortalContent({initialTab,initialIntent}:{initialTab:TabClient;in
       <DraggableWhatsAppHelp />
 
       {/* Footer */}
-      <footer className="border-t border-border bg-muted/30">
+      <footer className="portal-footer border-t border-border bg-muted/30">
         <div className="container max-w-7xl mx-auto px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-center">
           <Logo size="sm" withText />
           <p className="text-xs text-muted-foreground">

@@ -110,12 +110,12 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
         </div>
       </article>
     </> : <>
-      <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Blog para tutores</p>
+      <div className="rounded-2xl border bg-card p-4 sm:p-5"><div className="mb-3 flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><BookOpen className="size-5"/></div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Blog para tutores</p>
         <h2 className="text-2xl font-bold">Dicas da Matilha</h2>
         <p className="text-sm text-muted-foreground">Cuidados, brincadeiras e novidades selecionados pela Matilha Prado.</p></div>
       <label className="relative block">
         <Search className="absolute left-3 top-3 size-4 text-muted-foreground"/>
-        <Input className="pl-9" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar artigos do blog" placeholder="Buscar artigos..."/>
+        <Input className="h-12 rounded-xl bg-card pl-9 text-base" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Buscar artigos do blog" placeholder="Buscar artigos..."/>
       </label>
       <label className="flex items-center gap-3 text-sm font-medium sm:hidden">
         Categoria
@@ -131,7 +131,7 @@ export function ClientBlog({ compact=false, onOpenBlog, onShop, publicView=false
       {error && <Card><CardContent className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
         <p>{error}</p><Button variant="outline" size="sm" onClick={() => {setLoading(true);setRetry(x=>x+1)}}><RefreshCw className="mr-1 size-4"/>Tentar novamente</Button>
       </CardContent></Card>}
-      {!loading && !error && filtered.length===0 && <p className="rounded-xl border p-5 text-sm text-muted-foreground">Nenhum artigo disponível para estes filtros.</p>}
+      {!loading && !error && filtered.length===0 && <div className="rounded-2xl border bg-card p-6 text-center"><BookOpen className="mx-auto mb-3 size-8 text-muted-foreground"/><h3 className="text-base font-semibold">Nenhum artigo por aqui</h3><p className="mt-1 text-sm text-muted-foreground">Nenhum artigo disponível para estes filtros.</p>{(query||category!=="Todas")&&<Button className="mt-4" variant="outline" onClick={()=>{setQuery("");setCategory("Todas")}}>Limpar filtros</Button>}</div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {filtered.map((p)=><Card key={p.id} className="gap-0 overflow-hidden py-0">
           {p.imageUrl && !failedImages.has(p.imageUrl) && <img src={p.imageUrl} alt="" loading="lazy"

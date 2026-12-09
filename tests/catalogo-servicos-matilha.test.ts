@@ -11,20 +11,20 @@ import {
 
 describe('Catálogo estético sem valores fictícios', () => {
   test('cada serviço confirmado pela loja recebe chave única e estável', () => {
-    expect(CATALOGO_ESTETICO_MATILHA.length).toBe(11)
-    expect(new Set(CATALOGO_ESTETICO_MATILHA.map((s) => s.chave)).size).toBe(11)
-    expect(CATALOGO_ESTETICO_MATILHA.find((s) => s.nome === 'Limpeza de ouvidos')?.chave).toBe('limpeza-de-ouvidos')
+    expect(CATALOGO_ESTETICO_MATILHA.length).toBe(10)
+    expect(new Set(CATALOGO_ESTETICO_MATILHA.map((s) => s.chave)).size).toBe(10)
+    expect(CATALOGO_ESTETICO_MATILHA.find((s) => s.chave === 'limpeza-de-ouvidos')?.chave).toBeUndefined()
     expect(CATALOGO_ESTETICO_MATILHA.some((s) => /hospedagem/i.test(s.nome))).toBe(false)
   })
 
   test('retorna dados pendentes, sem inventar preço ou duração', () => {
     const items = listarServicosParaConfiguracao([])
-    expect(items).toHaveLength(11)
+    expect(items).toHaveLength(10)
     for (const item of items) {
-      expect(item.precoCentavos).toBeNull()
+      expect(item.precoCentavos).toBe(item.chave==="desembolo"?200:item.chave==="escovacao-de-dentes"?1500:null)
       expect(item.precosPorRaca).toEqual([])
       expect(item.duracaoMinutos).toBeNull()
-      expect(item.regrasPreco).toBeNull()
+      expect(item.regrasPreco).toBe(item.chave==="desembolo"?"R$ 2,00 por minuto efetivamente realizado":null)
       expect(item.confirmado).toBe(false)
       expect(item.updatedAt).toBeNull()
     }
@@ -63,16 +63,16 @@ describe('Catálogo estético sem valores fictícios', () => {
       confirmado: true, updatedAt: '2026-11-20T00:00:00.000Z',
     }
     const itens = listarServicosParaConfiguracao([item])
-    expect(itens).toHaveLength(12)
+    expect(itens).toHaveLength(11)
     expect(itens[0].nome).toBe('Banho')
-    expect(itens[11]).toMatchObject({
+    expect(itens[10]).toMatchObject({
       chave: 'personalizado-banho-terapeutico',
       nome: 'Banho terapêutico',
       precoCentavos: 12500,
       duracaoMinutos: 90,
       confirmado: true,
     })
-    expect(itens[11].precosPorRaca).toEqual([{ raca: 'Golden Retriever', precoCentavos: 15500 }])
+    expect(itens[10].precosPorRaca).toEqual([{ raca: 'Golden Retriever', precoCentavos: 15500 }])
     expect(itens.find(x => x.chave === 'banho')?.precoCentavos).toBeNull()
   })
 
@@ -83,7 +83,7 @@ describe('Catálogo estético sem valores fictícios', () => {
       duracaoMinutos: null, regrasPreco: null, observacoes: null,
       confirmado: false, updatedAt: null,
     }])
-    expect(items).toHaveLength(11)
+    expect(items).toHaveLength(10)
   })
 
   test('não permite confirmar sem duração e sem regra/preço', () => {
@@ -153,4 +153,9 @@ describe('Catálogo por raça e porte, independentemente do horário',()=>{
   expect(catalogoPorRaca([legado],'Husky Siberiano').opcoes).toHaveLength(0)
   expect(catalogoPorRaca([legado],'Husky Siberiano').pendentes).toContainEqual({chave:'banho',nome:'Banho'})
  })
+})
+
+test('preço universal da escovação ignora raça e porte e preserva duração confirmada',()=>{
+ const config={chave:'escovacao-de-dentes',precoCentavos:9900,duracaoMinutos:10,regrasPreco:null,observacoes:null,confirmado:true,updatedAt:null}
+ for(const raca of [null,'Husky Siberiano','Poodle'])expect(catalogoPorRaca([config],raca).opcoes).toContainEqual({chave:'escovacao-de-dentes',nome:'Escovação de dentes',precoCentavos:1500,duracaoMinutos:10})
 })

@@ -249,7 +249,7 @@ export function ClientMeusPets() {
         fetch('/api/cliente/perfil-pet', { credentials: 'same-origin' }),
         fetch('/api/cliente/atendimentos', { credentials:'same-origin',cache:'no-store' }),
       ])
-      if (r1.ok) setPets(await r1.json())
+      if (r1.ok) setPets((await r1.json()).filter((p:{ativo?:boolean})=>p.ativo!==false))
       if (r2.ok) setProcessos(await r2.json())
       if (r3.ok) setProfiles(await r3.json())
       if (r4.ok) {const data=await r4.json();setFichas(Array.isArray(data.fichas)?data.fichas:[])}
@@ -327,6 +327,13 @@ export function ClientMeusPets() {
     setDialogOpen(true)
   }
 
+  const remover=async(p:Pet)=>{
+    const motivo=window.prompt('Por que deseja remover '+p.nome+'? O histórico será preservado.')?.trim()
+    if(!motivo)return
+    const r=await fetch('/api/cliente/pets/'+encodeURIComponent(p.id),{method:'DELETE',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({motivo})})
+    if(!r.ok){toast.error('Não foi possível remover o pet.');return}
+    toast.success('Pet removido. Histórico preservado.');await carregar()
+  }
   const salvar = async () => {
     if (!form.nome || !form.especie) {
       toast.error('Preencha nome e espécie')
@@ -433,6 +440,7 @@ export function ClientMeusPets() {
                 </div>
               </CardHeader>
               <CardContent className="space-y-3">
+                {p.origem!=='zetta'&&<Button type="button" variant="outline" size="sm" onClick={()=>void remover(p)}>Remover pet</Button>}
                 <a className="inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 font-medium" href={'/carteirinha/' + encodeURIComponent(p.id)}><FileText className="size-4" aria-hidden="true"/>Carteirinha digital</a>
                 {profiles && <PetProfileEditor petKey={p.id} name={p.nome} profile={profiles.find(row => row.petKey === p.id)} onSaved={carregar} />}
                 <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">

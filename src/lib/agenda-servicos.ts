@@ -11,14 +11,13 @@ export type CategoriaAgenda = typeof CATEGORIAS_AGENDA[number]
  */
 export const SERVICOS_ESTETICOS_MATILHA = [
   'Banho',
-  'Banho e tosa',
-  'Tosa (modalidade a definir)',
+  'Tosa raspada',
+  'Tosa comercial',
   'Corte de unhas',
   'Hidratação',
   'Cronograma de hidratação',
   'Remoção de subpelos e pelos mortos',
   'Desembolo',
-  'Limpeza de ouvidos',
   'Tosa higiênica',
   'Escovação de dentes',
 ] as const

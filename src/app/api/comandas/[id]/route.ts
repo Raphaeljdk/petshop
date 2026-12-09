@@ -18,7 +18,7 @@ const actions = z.discriminatedUnion('action',[
  z.object({action:z.literal('pagar-grupo'),extraIds:z.array(z.string().min(1).max(100)).min(2).max(30).refine(a=>new Set(a).size===a.length)}).strict(),
  z.object({action:z.literal('fechar-financeiro')}).strict(),
  z.object({action:z.literal('cobrar-principal'),confirmarSemPagamentoAnterior:z.literal(true)}).strict(),
- z.object({action:z.literal('solicitar'),chave:z.string().min(2).max(100),motivo:z.string().trim().max(300).optional()}).strict(),
+ z.object({action:z.literal('solicitar'),chave:z.string().min(2).max(100),minutos:z.number().int().min(1).max(720).optional(),motivo:z.string().trim().max(300).optional()}).strict(),
  z.object({action:z.literal('responder'),extraId:z.string().min(1).max(100),aceitar:z.boolean()}).strict(),
  z.object({action:z.literal('confirmar-equipe'),extraId:z.string().min(1).max(100),aceitar:z.boolean()}).strict(),
  z.object({action:z.literal('realizar'),extraId:z.string().min(1).max(100)}).strict(),
@@ -70,7 +70,7 @@ export async function POST(req:NextRequest,{params}:Route) {
   const duranteAnamnese=['solicitar','responder','confirmar-equipe','vincular-agendamento'].includes(input.action)
   const financeiro=['cobrar','pagar-grupo','fechar-financeiro','cobrar-principal','registrar-pos'].includes(input.action)
   if(!financeiro&&!(duranteAnamnese?permiteSolicitar(ctx.processo):aberto(ctx.processo)))return json({error:'Atendimento não está aberto para adicionais.'},409)
-  const cotacao=input.action==='solicitar'?catalogoPorRaca(await db.servicoEsteticoConfig.findMany(),ctx.processo.pet.raca).opcoes.find(s=>s.chave===input.chave):null
+  const cotacao=input.action==='solicitar'&&input.chave==='desembolo'&&ctx.staff&&input.minutos?{chave:'desembolo',nome:'Desembolo',precoCentavos:input.minutos*200,duracaoMinutos:input.minutos}:input.action==='solicitar'?catalogoPorRaca(await db.servicoEsteticoConfig.findMany(),ctx.processo.pet.raca).opcoes.find(s=>s.chave===input.chave):null
   if(input.action==='solicitar'&&!cotacao)return json({error:'Serviço não disponível neste momento para a raça.'},409)
   const result=await db.$transaction(async tx=>{
    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'comanda:'+id}))`

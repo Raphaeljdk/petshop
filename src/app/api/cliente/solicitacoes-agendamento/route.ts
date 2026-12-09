@@ -37,6 +37,7 @@ export async function POST(req: NextRequest) {
       .object({
         petKey: z.string().min(1).max(100),
         service: z.string().trim().min(3).max(120),
+        profissionalId: z.string().min(1).max(100).optional(),
         desiredAt: z.string().datetime(),
         notes: z.string().trim().max(1000).optional(),
         gravataNome: z.string().trim().min(1).max(80).optional(),
@@ -67,18 +68,19 @@ export async function POST(req: NextRequest) {
       const clienteId=user.cliente!.id
       const existente=await tx.bookingRequest.findUnique({where:{clienteId_petKey_desiredAt:{clienteId,petKey:pet.id,desiredAt:desired}},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       if(existente){
-       if(existente.agendamentoId&&existente.status==='confirmado'&&existente.service===input.service)return {booking:existente,reused:true}
+       if(existente.agendamentoId&&existente.status==='confirmado'&&existente.service===input.service&&(!input.profissionalId||await tx.agendamento.findFirst({where:{id:existente.agendamentoId,profissionalId:input.profissionalId},select:{id:true}})))return {booking:existente,reused:true}
        return {error:'Já existe um registro para este pet neste horário. Consulte seus agendamentos ou escolha outra hora.',status:409}
       }
       if(desired<=new Date())return {error:'Este horário já passou. Escolha outro.',status:409}
-      const reserva=await selecionarReservaAutomatica(tx,pet.raca,input.service,desired)
+      const reserva=await selecionarReservaAutomatica(tx,pet.raca,input.service,desired,undefined,input.profissionalId)
       if(!reserva)return {error:'O horário não está mais disponível. Atualize a agenda e escolha outro.',status:409}
       const {servico,profissionalId}=reserva
       const fim=new Date(desired.getTime()+servico.duracaoMinutos*60000)
       const conflitos=await tx.agendamento.findMany({where:{petId:pet.id,status:{in:['agendado','confirmado']},dataHora:{gte:new Date(desired.getTime()-1440*60000),lt:fim}},select:{dataHora:true,duracaoMinutos:true}})
       if(conflitos.some(a=>a.dataHora.getTime()+(a.duracaoMinutos??720)*60000>desired.getTime()))return {error:'Este pet já tem um atendimento que coincide com o horário escolhido.',status:409}
       const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'confirmado',observacoes:input.notes||null}})
-      const booking=await tx.bookingRequest.create({data:{...input,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
+      const { profissionalId: _preferencia, ...bookingInput } = input
+      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'confirmado_automaticamente',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
       return {booking,reused:false}
     },{isolationLevel:'Serializable'})

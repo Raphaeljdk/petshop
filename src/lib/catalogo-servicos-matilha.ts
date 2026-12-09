@@ -17,7 +17,7 @@ export function chaveServicoPersonalizado(nome: string): string {
 }
 
 export const CATALOGO_ESTETICO_MATILHA = SERVICOS_ESTETICOS_MATILHA.map((nome) => ({
-  chave: slugServico(nome),
+  chave: nome === 'Tosa raspada' ? 'banho-e-tosa' : nome === 'Tosa comercial' ? 'tosa-modalidade-a-definir' : slugServico(nome),
   nome,
 }))
 
@@ -55,12 +55,12 @@ export function listarServicosParaConfiguracao(registros: ConfiguracaoServico[])
     .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
   return [...CATALOGO_ESTETICO_MATILHA, ...personalizados].map((servico) => ({
     ...servico,
-    precoCentavos: porChave.get(servico.chave)?.precoCentavos ?? null,
+    precoCentavos: servico.chave === 'escovacao-de-dentes' ? 1500 : servico.chave === 'desembolo' ? 200 : porChave.get(servico.chave)?.precoCentavos ?? null,
     precosPorRaca: lerPrecosPorRaca(porChave.get(servico.chave)?.precosPorRaca),
     gruposPorte: lerGruposPorte(porChave.get(servico.chave)?.gruposPorte),
-    gruposConfirmados: Boolean(porChave.get(servico.chave)?.confirmado && gruposPorteConfirmaveis(porChave.get(servico.chave)?.gruposPorte)),
+    gruposConfirmados: Boolean(porChave.get(servico.chave)?.confirmado && (["desembolo","escovacao-de-dentes"].includes(servico.chave)?porChave.get(servico.chave)?.duracaoMinutos:gruposPorteConfirmaveis(porChave.get(servico.chave)?.gruposPorte))),
     duracaoMinutos: porChave.get(servico.chave)?.duracaoMinutos ?? null,
-    regrasPreco: porChave.get(servico.chave)?.regrasPreco ?? null,
+    regrasPreco: servico.chave === 'desembolo' ? 'R$ 2,00 por minuto efetivamente realizado' : porChave.get(servico.chave)?.regrasPreco ?? null,
     observacoes: porChave.get(servico.chave)?.observacoes ?? null,
     confirmado: porChave.get(servico.chave)?.confirmado ?? false,
     updatedAt: porChave.get(servico.chave)?.updatedAt ?? null,
@@ -72,8 +72,16 @@ export function catalogoPorRaca(registros: ConfiguracaoServico[], raca: string |
   const todos = listarServicosParaConfiguracao(registros)
   const opcoes:Array<{chave:string;nome:string;precoCentavos:number;duracaoMinutos:number}>=[]
   const pendentes:Array<{chave:string;nome:string}>=[]
-  if (!raca?.trim()) return { todos, opcoes, pendentes }
+
   for (const s of todos) {
+    if (s.chave === 'desembolo' || s.chave === 'escovacao-de-dentes') {
+      // Desembolo é cobrado pelo tempo real na loja; não cobrar estimativa antecipada.
+      if (s.chave === 'escovacao-de-dentes' && s.confirmado && s.duracaoMinutos)
+        opcoes.push({chave:s.chave,nome:s.nome,precoCentavos:1500,duracaoMinutos:s.duracaoMinutos})
+      else pendentes.push({chave:s.chave,nome:s.nome})
+      continue
+    }
+    if (!raca?.trim()) continue
     const grupo=grupoParaRaca(s.gruposPorte,raca)
     const anterior=s.precosPorRaca.find(p=>chaveRaca(p.raca)===chaveRaca(raca))
     if(s.confirmado && grupo && grupo.precoCentavos!==null && grupo.duracaoMinutos!==null) {
