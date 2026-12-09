@@ -154,3 +154,8 @@ describe('Catálogo por raça e porte, independentemente do horário',()=>{
   expect(catalogoPorRaca([legado],'Husky Siberiano').pendentes).toContainEqual({chave:'banho',nome:'Banho'})
  })
 })
+
+test('preço universal da escovação ignora raça e porte e preserva duração confirmada',()=>{
+ const config={chave:'escovacao-de-dentes',precoCentavos:9900,duracaoMinutos:10,regrasPreco:null,observacoes:null,confirmado:true,updatedAt:null}
+ for(const raca of [null,'Husky Siberiano','Poodle'])expect(catalogoPorRaca([config],raca).opcoes).toContainEqual({chave:'escovacao-de-dentes',nome:'Escovação de dentes',precoCentavos:1500,duracaoMinutos:10})
+})

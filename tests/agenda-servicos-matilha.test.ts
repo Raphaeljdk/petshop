@@ -3,7 +3,7 @@ import { CATEGORIAS_AGENDA, SERVICOS_ESTETICOS_MATILHA, SUGESTOES_AGENDA, inferi
 
 describe('Matilha Prado: catálogo estético confirmado', () => {
   test('serviços confirmados estão disponíveis na agenda', () => {
-    for (const servico of ['Banho','Banho e tosa','Corte de unhas','Hidratação','Cronograma de hidratação','Remoção de subpelos e pelos mortos','Desembolo','Limpeza de ouvidos']) {
+    for (const servico of ['Banho','Tosa raspada','Tosa comercial','Corte de unhas','Hidratação','Cronograma de hidratação','Remoção de subpelos e pelos mortos','Desembolo','Escovação de dentes']) {
       expect(SERVICOS_ESTETICOS_MATILHA).toContain(servico as typeof SERVICOS_ESTETICOS_MATILHA[number])
       expect(SUGESTOES_AGENDA.Estéticos).toContain(servico)
     }
@@ -12,7 +12,7 @@ describe('Matilha Prado: catálogo estético confirmado', () => {
     expect(SERVICOS_ESTETICOS_MATILHA.some(servico => /hosped/i.test(servico))).toBe(false)
   })
   test('reconhece os cuidados estéticos sem classificar como gerais', () => {
-    for (const nome of ['Desembolo','Remoção de subpelos e pelos mortos','Limpeza de ouvidos','Cronograma de hidratação','Corte de unhas','Tosa na máquina']) {
+    for (const nome of ['Desembolo','Remoção de subpelos e pelos mortos','Escovação de dentes','Cronograma de hidratação','Corte de unhas','Tosa na máquina']) {
       expect(inferirCategoriaAgenda(nome)).toBe('Estéticos')
     }
   })
