@@ -147,6 +147,7 @@ export function AgendamentosView() {
       if (periodo === '7dias' && (data < hoje || data > addDays(hoje,7))) return false
       if (periodo === '30dias' && (data < hoje || data > addDays(hoje,30))) return false
       if (periodo === 'historico' && data >= hoje && x.status !== 'cancelado' && x.status !== 'concluido') return false
+      if (status === 'todos' && periodo !== 'historico' && x.status === 'cancelado') return false
       if (status !== 'todos' && x.status !== status) return false
       return !term || [x.pet?.nome, x.cliente?.nome, x.servico, x.observacoes, x.cliente?.telefone].some(v=>String(v||'').toLowerCase().includes(term))
     })
@@ -228,12 +229,13 @@ export function AgendamentosView() {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível atualizar profissional.') }
     finally { setSavingProfessional(false) }
   }
-  async function cancelar(x: Entry) {
-    if (!window.confirm('Cancelar agendamento de ' + x.pet.nome + '? Ele permanecerá no histórico.')) return
+  async function cancelar(x: Pick<Entry,'id'> & {pet:{nome:string}}) {
+    if (!window.confirm('Excluir agendamento de ' + x.pet.nome + ' da agenda ativa? O histórico será preservado.')) return
     setSaving(true)
     try {
       await parseResponse(await fetch('/api/agendamentos/' + x.id, { method: 'DELETE', credentials: 'same-origin' }))
-      toast.success('Agendamento cancelado; histórico preservado.')
+      toast.success('Agendamento excluído da agenda ativa; histórico preservado.')
+      setFormOpen(false)
       setCalendarRefresh(n=>n+1)
       await carregar()
     } catch(e) { toast.error(e instanceof Error ? e.message : 'Erro ao cancelar.') }
@@ -334,10 +336,10 @@ export function AgendamentosView() {
             {Object.entries(statusMap).map(([k,v])=><option value={k} key={k}>{v.label}</option>)}</select></div>}
           <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="agenda-obs">Observações</Label><Input id="agenda-obs" maxLength={1500} value={form.observacoes} onChange={e=>setForm(f=>({...f,observacoes:e.target.value}))} placeholder="Preferências e cuidados..."/></div>
         </div>
-        <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setFormOpen(false)}>Cancelar</Button><Button type="submit" disabled={saving}>{saving?'Salvando...':editId?'Salvar alterações':'Agendar'}</Button></div>
+        <div className="flex flex-wrap justify-end gap-2">{editId&&form.status!=='cancelado'&&<Button type="button" variant="outline" className="text-destructive mr-auto" disabled={saving} onClick={()=>void cancelar({id:editId,pet:{nome:petsTutor.find(p=>p.id===form.petId)?.nome||'pet'}})}><Trash2 className="mr-1 size-4"/>Excluir agendamento</Button>}<Button type="button" variant="outline" onClick={()=>setFormOpen(false)}>Cancelar</Button><Button type="submit" disabled={saving}>{saving?'Salvando...':editId?'Salvar alterações':'Agendar'}</Button></div>
       </form>
     </CardContent></Card>}
-    <AgendaCalendar onEdit={editarDaAgenda} onCreateAt={novoNaData} onStatusChange={alterarStatusDaAgenda} profissionais={profissionais} refreshKey={calendarRefresh}/>
+    <AgendaCalendar onDelete={cancelar} onEdit={editarDaAgenda} onCreateAt={novoNaData} onStatusChange={alterarStatusDaAgenda} profissionais={profissionais} refreshKey={calendarRefresh}/>
     <details open className="rounded-2xl border bg-card p-3 sm:p-4">
       <summary className="cursor-pointer rounded-md text-sm font-semibold hover:text-primary">
         Lista de agendamentos e histórico detalhado ({total})
@@ -361,7 +363,7 @@ export function AgendamentosView() {
         {x.observacoes && <p className="border-l-2 pl-3 text-xs text-muted-foreground">{x.observacoes}</p>}
         <div className="flex flex-wrap gap-2 border-t pt-3"><Button variant="outline" size="sm" onClick={()=>editar(x)}>Editar / remarcar</Button>
           <Button variant="outline" size="sm" onClick={()=>void verHistorico(x.id)}><History className="mr-1 size-4"/>Histórico</Button>
-          {x.status!=='cancelado'&&<Button variant="outline" size="sm" className="text-destructive" disabled={saving} onClick={()=>void cancelar(x)}>Cancelar</Button>}
+          {x.status!=='cancelado'&&<Button variant="outline" size="sm" className="text-destructive" disabled={saving} onClick={()=>void cancelar(x)}><Trash2 className="mr-1 size-4"/>Excluir</Button>}
         </div>
         {verHistoricoId===x.id && <div className="rounded-lg bg-muted p-3 text-xs"><p className="font-semibold">Movimentações do agendamento</p>{historico.length?historico.map(h=><p key={h.id} className="mt-1 text-muted-foreground">{format(parseISO(h.createdAt),'dd/MM/yyyy HH:mm')} · {h.acao}{h.detalhe?' — '+h.detalhe:''}</p>):<p>Sem eventos registrados.</p>}</div>}
       </CardContent></Card>)}</div>}
