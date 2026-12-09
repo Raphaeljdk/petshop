@@ -66,7 +66,7 @@ export async function consultarCatalogoPublico(raca: string | null, desiredAt?: 
 export async function consultarHorariosPublicos(raca:string|null,dia:string,chave:string, ignorarId?:string, profissionalId?:string|null, nomeReservado?:string) {
   const configs=await db.servicoEsteticoConfig.findMany()
   const {todos,opcoes}=catalogoPorRaca(configs,raca)
-  const servico=opcoes.find(s=>nomeReservado?s.nome===nomeReservado:s.chave===chave)
+  const servico=opcoes.find(s=>nomeReservado?(s.nome===nomeReservado||s.chave===slugServico(nomeReservado)):s.chave===chave)
   if(!servico)return {horarios:[],motivo:'servico-indisponivel'}
   const horarios=horariosDoDia(dia)
   if(!horarios.length)return {horarios:[],motivo:'dia-fora-do-limite'}
@@ -82,7 +82,7 @@ export async function consultarHorariosPublicos(raca:string|null,dia:string,chav
 export async function selecionarReservaAutomatica(tx:Prisma.TransactionClient,raca:string|null,servicoNome:string,inicio:Date, ignorarId?:string, manterProfissional?:string|null){
  const configs=await tx.servicoEsteticoConfig.findMany()
  const {todos,opcoes}=catalogoPorRaca(configs,raca)
- const servico=opcoes.find(s=>s.nome===servicoNome)
+ const servico=opcoes.find(s=>s.nome===servicoNome||s.chave===slugServico(servicoNome))
  if(!servico)return null
  const dia=diaSaoPaulo(inicio)
  const ctx=await carregarDia(dia,todos,tx,ignorarId)

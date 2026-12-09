@@ -183,9 +183,11 @@ export function ClientesView({ onCountsChange }: { onCountsChange?: (total: numb
   }
   async function excluirPet(c: ClienteLocal, pet: PetRecord) {
     if (!window.confirm('Remover ' + pet.nome + ' da lista de pets? Os atendimentos e agendamentos anteriores serão preservados.')) return
+    const motivo = window.prompt('Motivo da remoção (falecimento, adoção, mudança de tutor, duplicidade ou outro):')?.trim()
+    if (!motivo) return
     setSalvando(true)
     try {
-      await readResponse(await fetch('/api/clientes/' + c.id + '/pets/' + pet.id, { method: 'DELETE', credentials: 'same-origin' }))
+      await readResponse(await fetch('/api/clientes/' + c.id + '/pets/' + pet.id, { method: 'DELETE', credentials: 'same-origin', headers: {'Content-Type':'application/json'}, body: JSON.stringify({motivo}) }))
       toast.success('Pet removido da lista; histórico preservado.')
       setPetClienteId(null); await carregar()
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao remover pet.') }

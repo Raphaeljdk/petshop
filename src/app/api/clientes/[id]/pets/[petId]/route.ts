@@ -34,7 +34,11 @@ export async function DELETE(req: NextRequest, { params }: Params) {
   try {
     assertSameOrigin(req)
     const { id, petId } = await params
-    const result = await db.pet.updateMany({ where: { id: petId, clienteId: id, ativo: true }, data: { ativo: false } })
+    assertSameOrigin(req)
+    const body = await req.json().catch(() => null)
+    const motivo = typeof body?.motivo === 'string' ? body.motivo.trim() : ''
+    if (!motivo || motivo.length > 500) return NextResponse.json({ error: 'Informe o motivo da remoção (até 500 caracteres).' }, { status: 400 })
+    const result = await db.pet.updateMany({ where: { id: petId, clienteId: id, ativo: true }, data: { ativo: false, motivoRemocao: motivo, removidoEm: new Date() } })
     if (!result.count) return NextResponse.json({ error: 'Pet não encontrado.' }, { status: 404 })
     return NextResponse.json({ success: true, modo: 'inativado' })
   } catch (e) {

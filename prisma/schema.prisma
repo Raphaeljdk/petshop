@@ -65,6 +65,8 @@ model Pet {
   clienteId   String
   importacaoLegadoId String? @unique
   ativo Boolean @default(true)
+  motivoRemocao String?
+  removidoEm DateTime?
   porte String?
   sexo String?
   nascimento DateTime?

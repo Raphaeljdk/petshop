@@ -54,10 +54,10 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const metodosValidos: MetodoPagamento[] = ['pix', 'cartao', 'boleto']
+    const metodosValidos: MetodoPagamento[] = ['pix', 'cartao']
     if (!metodo || !metodosValidos.includes(metodo)) {
       return NextResponse.json(
-        { error: 'metodo inválido (use pix, cartao ou boleto)' },
+        { error: 'metodo inválido (use pix ou cartao)' },
         { status: 400 }
       )
     }

@@ -64,6 +64,9 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
   const [ready, setReady] = useState(false)
   const [busy, setBusy] = useState(false)
   const [petKey, setPetKey] = useState('')
+  const [profissionalId,setProfissionalId]=useState("")
+  const [profissionais,setProfissionais]=useState<{id:string;nome:string}[]>([])
+  useEffect(()=>{if(!petKey)return;let active=true;portalRequest<{profissionais?:{id:string;nome:string}[]}>("/api/cliente/agendamentos/servicos?"+new URLSearchParams({petKey})).then(r=>{if(active)setProfissionais(r.profissionais??[])}).catch(()=>{if(active)setProfissionais([])});return()=>{active=false}},[petKey])
   const [service, setService] = useState('')
   const [catalogo, setCatalogo] = useState<CatalogoDisponivel | null>(null)
   const [consultando, setConsultando] = useState(false)
@@ -192,6 +195,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                   body: JSON.stringify({
                     petKey,
                     service,
+                    ...(profissionalId?{profissionalId}:{}),
                     desiredAt: new Date(desired + ':00-03:00').toISOString(),
                     notes,
                     ...(banho && personalizar && (gravataFoto||gravataNome.trim()) ? { ...(gravataFoto?{gravataFoto}:{}), ...(gravataNome.trim()?{gravataNome:gravataNome.trim()}:{}), gravataIdeia } : {}),
@@ -272,8 +276,9 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
             )}
           </div>
 
+          {!directMode&&petKey&&<div className="space-y-1"><label htmlFor="request-profissional" className="text-sm font-medium">Profissional</label><select id="request-profissional" className="h-11 w-full rounded-md border bg-background px-3" value={profissionalId} onChange={e=>{setProfissionalId(e.target.value);setDesired('');setHorarioConsultado('')}}><option value="">Sem preferência</option>{profissionais.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></div>}
           <div>
-            <AgendaDateTimePicker key={petKey+'|'+(directMode?serviceId:service)} petKey={petKey} servicoChave={directMode?serviceId:selecionado?.chave||''} direct={directMode} value={desired} disabled={busy} onChange={v=>{setDesired(v);setHorarioConsultado('')}}/>
+            <AgendaDateTimePicker profissionalId={profissionalId} key={profissionalId+'|'+petKey+'|'+(directMode?serviceId:service)} petKey={petKey} servicoChave={directMode?serviceId:selecionado?.chave||''} direct={directMode} value={desired} disabled={busy} onChange={v=>{setDesired(v);setHorarioConsultado('')}}/>
           </div>
 
           <div>
