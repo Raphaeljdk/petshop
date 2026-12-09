@@ -2019,3 +2019,44 @@
   transform: scaleX(0);
   transform-origin: left;
 }
+
+
+/* A consistent category grid, including the expanded mobile state. */
+.mp-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+.mp-tiles .mp-tile {
+  min-height: 132px;
+  padding: 12px 8px;
+  font-size: clamp(13px, 1.35vw, 16px);
+  gap: 8px;
+  border: 1px solid #ebdfd2;
+}
+.mp-tiles .mp-tile > span {
+  min-width: 0;
+  min-height: 2.3em;
+  display: grid;
+  place-items: center;
+  overflow-wrap: anywhere;
+  line-height: 1.15;
+}
+.mp-tiles .mp-tile img,
+.mp-tiles .mp-tile svg {
+  width: 72px;
+  height: 60px;
+  flex-shrink: 0;
+}
+.mp-tiles .mp-tile svg { padding: 8px; }
+.mp-tiles .mp-tile:hover,
+.mp-tiles .mp-tile:focus-visible { border-color: #b25c23; }
+@media (max-width: 900px) {
+  .mp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .mp-tiles { overflow: visible; scroll-snap-type: none; padding: 0; gap: 8px; }
+  .mp-tiles .mp-tile { min-height: 108px; padding: 8px 4px; font-size: 12px; }
+  .mp-tiles .mp-tile img,
+  .mp-tiles .mp-tile svg { width: 58px; height: 48px; }
+}

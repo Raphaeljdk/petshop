@@ -5,7 +5,8 @@ import {
   Cat,
   ChevronRight,
   Dog,
-  Grid2X2,
+  BookOpen,
+  Shirt,
   Package,
   PawPrint,
   Scissors,
@@ -40,7 +41,7 @@ export function CategoryNav({
   onOffers: () => void
 }) {
   const [all, setAll] = useState(false)
-  const top = loading ? [] : all ? groups : groups.slice(0, 5)
+  const top = loading ? [] : all ? groups : groups.slice(0, offers ? 4 : 5)
   return (
     <section className="mp-section" id="categorias" aria-labelledby="category-title">
       <div className="mp-heading">
@@ -49,14 +50,14 @@ export function CategoryNav({
           <h2 id="category-title">Explore por categoria</h2>
           <p>Encontre o que o seu pet precisa.</p>
         </div>
-        {groups.length > 5 && (
+        {groups.length > (offers ? 4 : 5) && (
           <button className="mp-text-link" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? 'Ver menos' : 'Ver todas as categorias'}
             <ChevronRight />
           </button>
         )}
       </div>
-      <div className="mp-tiles" aria-busy={loading}>
+      <div className={all ? "mp-tiles expanded" : "mp-tiles"} aria-busy={loading}>
         {loading &&
           Array.from({ length: 6 }, (_, index) => (
             <span key={index} className="mp-tile mp-tile-loading" aria-hidden="true" />
@@ -77,8 +78,12 @@ export function CategoryNav({
               <Cat />
             ) : g.id === 'personalizaveis' ? (
               <Sparkles />
+            ) : g.id === 'roupas' ? (
+              <Shirt />
+            ) : g.id === 'manuais' ? (
+              <BookOpen />
             ) : (
-              <Grid2X2 />
+              <Package />
             )}
             <span>{g.label}</span>
           </button>
@@ -89,7 +94,7 @@ export function CategoryNav({
             <span>Ofertas especiais</span>
           </button>
         )}
-        {!loading && (all || top.length < 5 || !offers) && (
+        {!loading && (
           <button className="mp-tile" onClick={onServices}>
             <Scissors />
             <span>Banho e tosa</span>

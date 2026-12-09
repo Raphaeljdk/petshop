@@ -73,3 +73,18 @@ test('coleções usam estoque, histórico e favoritos reais', () => {
   ])
   expect(storefrontCollections([a, b], [], [], null).destaques).toEqual(['a'])
 })
+
+test('agrupa códigos e categorias genéricas sem perder produtos', () => {
+  const products = [
+    make('a', 'PET_SUPPLIES', 'Produto importado'),
+    make('b', 'Pet Shop', 'Produto legado'),
+    make('c', 'Outros', 'Produto diverso'),
+    make('d', 'Ossos', 'Osso'),
+    make('e', 'Manuais', 'Manual'),
+    make('f', 'PET_APPAREL', 'Roupa'),
+  ]
+  const groups = catalogGroups(products)
+  expect(groups.map(g => g.label)).toEqual(['Roupas', 'Ossos', 'Guias e manuais', 'Outros produtos'])
+  expect(products.filter(groups.find(g => g.id === 'outros-produtos')!.match).map(p => p.id)).toEqual(['a', 'b', 'c'])
+  expect(products.every(p => groups.some(g => g.match(p)))).toBe(true)
+})
