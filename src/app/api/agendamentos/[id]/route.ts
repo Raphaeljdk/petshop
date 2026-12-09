@@ -7,6 +7,7 @@ import { agendamentoPatchSchema } from '@/lib/agenda-validation'
 import { inferirCategoriaAgenda } from '@/lib/agenda-servicos'
 import { conflitoAgenda } from '@/lib/catalogo-agenda-publica'
 import { horarioBloqueado } from '@/lib/agenda-bloqueios-policy'
+import { cancelarReservaOnline } from '@/lib/booking-cancelamento'
 type Params = { params: Promise<{ id: string }> }
 async function admin() {
   const user = await getUsuarioLogado()
@@ -50,7 +51,11 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const item = await db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
       const booking=await tx.bookingRequest.findUnique({where:{agendamentoId:id},include:{pagamentoVenda:true}})
-      if(booking&&(petId!==existing.petId||clienteId!==existing.clienteId||dataHora.getTime()!==existing.dataHora.getTime()||(changes.servico&&changes.servico!==existing.servico)||status==='cancelado'||existing.status==='cancelado'))throw new Error('RESERVA_ONLINE')
+      if(booking&&(petId!==existing.petId||clienteId!==existing.clienteId||dataHora.getTime()!==existing.dataHora.getTime()||(changes.servico&&changes.servico!==existing.servico)||existing.status==='cancelado'))throw new Error('RESERVA_ONLINE')
+      if(status==='cancelado' && existing.status!=='cancelado'){
+        if(existing.status==='concluido')throw Error('ATENDIMENTO_VINCULADO')
+        await cancelarReservaOnline(tx,id,'Cancelado pela administração.')
+      }
       if(['agendado','confirmado'].includes(status)&&(changes.dataHora||changes.profissionalId!==undefined||changes.servico||changes.petId||existing.status==='cancelado')){const capacidade=await conflitoAgenda(tx,{inicio:dataHora,profissionalId,petId,ignorarId:id,servico:changes.servico||existing.servico});if(capacidade.conflito)throw new Error('AGENDA_BLOQUEADA')}
       if (profissionalId && ['agendado', 'confirmado'].includes(status)) {
         const bloqueio = await tx.agendaBloqueio.findFirst({
@@ -79,7 +84,10 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     }, { isolationLevel: 'Serializable' })
     return NextResponse.json(item)
   } catch (error) {
+    if(error instanceof Error&&error.message==='RESERVA_PAGA')return NextResponse.json({error:'Pagamento realizado. Concilie ou estorne antes de cancelar.'},{status:409})
+    if(error instanceof Error&&error.message==='PAGAMENTO_EM_CONCILIACAO')return NextResponse.json({error:'Pagamento online em processamento ou sem confirmação. Verifique a situação antes de cancelar.'},{status:409})
     if(error instanceof Error&&error.message==='RESERVA_ONLINE')return NextResponse.json({error:'Reserva online vinculada a pagamento. Use a conciliação da reserva antes de alterar data, serviço ou cancelar.'},{status:409})
+    if(error instanceof Error&&error.message==='ATENDIMENTO_VINCULADO')return NextResponse.json({error:'Existe atendimento iniciado ou com movimentações vinculadas. Preserve o histórico.'},{status:409})
     if (error instanceof z.ZodError) return NextResponse.json({ error: error.issues[0]?.message }, { status: 400 })
     if (error instanceof Error && error.message === 'AGENDA_BLOQUEADA') return NextResponse.json({ error: 'O profissional bloqueou este horário. Selecione outro.' }, { status: 409 })
     if ((error as {code?:string})?.code === 'P2034') return NextResponse.json({ error: 'A agenda mudou. Atualize e tente novamente.' }, { status: 409 })
@@ -101,18 +109,14 @@ export async function DELETE(req: NextRequest, { params }: Params) {
       const current=await tx.agendamento.findUnique({where:{id},select:{status:true}})
       if(!current||current.status==='concluido')throw Error('ATENDIMENTO_VINCULADO')
       if(current.status==='cancelado')return
-      const ref=await tx.bookingRequest.findUnique({where:{agendamentoId:id},select:{id:true}})
-      if(ref)await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+ref.id}))`
-      const booking=await tx.bookingRequest.findUnique({where:{agendamentoId:id},select:{id:true,pagamentoVendaId:true,processo:{select:{id:true}}}})
-      const processo=await tx.processo.findUnique({where:{agendamentoId:id},select:{id:true}})
-      if(processo||booking?.processo)throw Error('ATENDIMENTO_VINCULADO')
-      if(booking?.pagamentoVendaId)throw Error('RESERVA_ONLINE')
-      if(booking)await tx.bookingRequest.update({where:{id:booking.id},data:{status:'cancelado',reply:'Cancelado pela administração.'}})
+      await cancelarReservaOnline(tx,id,'Cancelado pela administração.')
       await tx.agendamento.update({ where: { id }, data: { status: 'cancelado' } })
       await tx.agendaEvento.create({ data: { agendamentoId: id, acao: 'cancelado', autorId: auth.user!.id } })
     }, {isolationLevel:'Serializable'})
     return NextResponse.json({ success: true, status: 'cancelado' })
   } catch (error) {
+    if(error instanceof Error&&error.message==='RESERVA_PAGA')return NextResponse.json({error:'Pagamento realizado. Concilie ou estorne antes de cancelar.'},{status:409})
+    if(error instanceof Error&&error.message==='PAGAMENTO_EM_CONCILIACAO')return NextResponse.json({error:'Pagamento online em processamento ou sem confirmação. Verifique a situação antes de cancelar.'},{status:409})
     if(error instanceof Error&&error.message==='RESERVA_ONLINE')return NextResponse.json({error:'Reserva online vinculada a pagamento. Concilie antes de cancelar.'},{status:409})
     if(error instanceof Error&&error.message==='ATENDIMENTO_VINCULADO')return NextResponse.json({error:'Existe atendimento vinculado. Preserve a comanda e o histórico; encerre o atendimento primeiro.'},{status:409})
     if((error as {code?:string})?.code==='P2034')return NextResponse.json({error:'A agenda mudou. Atualize e tente novamente.'},{status:409})
