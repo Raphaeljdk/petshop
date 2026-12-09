@@ -40,6 +40,7 @@ export async function GET(req: NextRequest) {
         { AND: [vendasPagas, semEmissao, { canal: { in: marketplaces } }] },
         { notaFiscal: { isNot: null }, NOT: [{ notaFiscal: { is: { status: 'autorizada' } } }, semEmissao] },
       ] } :
+      filtro === 'servicos' ? {AND:[vendasPagas,semEmissao,{total:{gt:0},itens:{none:{}},OR:[{comandaProcessoId:{not:null}},{bookingPagamento:{isNot:null}},{comandaExtra:{isNot:null}}]}]} :
       filtro === 'pagamento' ? { status: 'pendente' } :
       candidatos,
       ...(canal && canal !== 'todos' ? [{ canal: canal === 'mercadolivre' ? { in: ['mercadolivre','mercado_livre'] } : canal }] : []),
@@ -68,7 +69,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true, total: true, canal: true, status: true,
           marketplaceOrderId: true, marketplaceBuyerName: true, mercadoPagoStatus: true,
-          createdAt: true,
+          createdAt: true, observacoes:true,
           cliente: { select: { nome: true, cpfCnpj: true } },
           notaFiscal: { select: { id: true, status: true, numero: true, chaveAcesso: true, emissor: true } },
         },
