@@ -300,3 +300,14 @@ test('IBS/CBS informativo 2026 não inventa base nem alíquota e bloqueia transi
   await db.nfeRealAprovacao.update({where:{regraId_sku:{regraId,sku}},data:{revisaoRegra:restaurada.atualizadoEm}})
  }
 })
+
+
+test('bloqueio fiscal de pedido externo também é aplicado no servidor',async()=>{
+ const v=await venda('amazon'),pedido='701-9876543-1234567'
+ await db.venda.update({where:{id:v.id},data:{marketplaceOrderId:'amazon:'+pedido}})
+ await db.nfeRealBloqueioPedido.create({data:{canal:'amazon',pedido,motivo:'XML externo aguardando conciliação'}})
+ const antes=await db.nfeRealSequencia.findFirstOrThrow()
+ await expect(carregarOperacao(db,v.id)).rejects.toThrow('emissão externa em conferência')
+ expect(await db.nfeRealReserva.findUnique({where:{vendaId:v.id}})).toBeNull()
+ expect((await db.nfeRealSequencia.findFirstOrThrow()).proximoNumero).toBe(antes.proximoNumero)
+})
