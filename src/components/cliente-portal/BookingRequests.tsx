@@ -25,6 +25,7 @@ export type Booking = {
   gravataNome?: string | null
   gravataFoto?: string | null
   gravataIdeia?: string | null
+  sinalCentavos?:number|null
   servicoPrecoCentavos?: number | null
   gravataWhatsStatus?: string
   pagamentoVenda?: {id:string;total:number;status:string;mercadoPagoStatus:string|null}|null
@@ -343,8 +344,9 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                  {b.gravataFoto&&<img src={b.gravataFoto} alt="Foto para personalização da gravata" className="size-24 rounded border object-contain"/>}
                  {b.gravataIdeia&&<p className="break-words">Sua ideia: {b.gravataIdeia}</p>}
                 {b.servicoPrecoCentavos!=null&&<p className="font-semibold">Total do agendamento: {preco(b.servicoPrecoCentavos+(b.gravataPrecoCentavos||0))}</p>}
-                {!!b.gravataPrecoCentavos&&<p className="text-xs text-muted-foreground">{b.pagamentoVenda?.status==='concluida'&&b.pagamentoVenda.mercadoPagoStatus==='approved'?'Pagamento confirmado. A gravata será colocada no pet ao finalizar o banho.':'Personalização aguardando pagamento integral.'}</p>}
-                {b.status==='confirmado'&&b.servicoPrecoCentavos!=null&&b.servicoPrecoCentavos>0&&(!b.pagamentoVenda||b.pagamentoVenda.status==='pendente')&&<Button size="sm" disabled={busy} onClick={async()=>{setBusy(true);try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:b.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível abrir pagamento.')}finally{setBusy(false)}}}>{b.gravataPrecoCentavos?'Pagar serviço e gravata':'Pagar agendamento'}</Button>}
+                {b.sinalCentavos!=null&&<p>Sinal: {preco(b.sinalCentavos)} · Saldo na comanda: {preco((b.servicoPrecoCentavos||0)+(b.gravataPrecoCentavos||0)-b.sinalCentavos)}</p>}
+                {!!b.gravataPrecoCentavos&&<p className="text-xs text-muted-foreground">{b.pagamentoVenda?.status==='concluida'&&b.pagamentoVenda.mercadoPagoStatus==='approved'?(b.sinalCentavos!=null?'Sinal recebido. Consulte o saldo da comanda.':'Pagamento confirmado. A gravata será colocada no pet ao finalizar o banho.'):'Personalização aguardando pagamento integral.'}</p>}
+                {b.status==='confirmado'&&b.servicoPrecoCentavos!=null&&b.servicoPrecoCentavos>0&&(!b.pagamentoVenda||b.pagamentoVenda.status==='pendente')&&<Button size="sm" disabled={busy} onClick={async()=>{setBusy(true);try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:b.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível abrir pagamento.')}finally{setBusy(false)}}}>{b.sinalCentavos!=null?'Pagar sinal de 50%':b.gravataPrecoCentavos?'Pagar serviço e gravata':'Pagar agendamento'}</Button>}
               </div>}
               {b.reply && (
                 <p className="mt-2 break-words text-sm">Resposta da loja: {b.reply}</p>
