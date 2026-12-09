@@ -64,7 +64,7 @@ export async function GET(req:NextRequest){
    const pdf=arquivo==='pdf'
    const conteudo=pdf?new Uint8Array(gerarDanfeAutorizado(n.xmlAutorizado,evento??undefined)):arquivo==='evento'?evento!:n.xmlAutorizado
    return new NextResponse(conteudo,{headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
-    'Content-Type':pdf?'application/pdf':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="'+(pdf?'DANFE':arquivo==='evento'?'Cancelamento':'NFe')+'-'+r.chave+'.'+(pdf?'pdf':'xml')+'"'}})
+    'Content-Type':pdf?'application/pdf':'application/xml; charset=utf-8','Content-Disposition':(pdf&&req.nextUrl.searchParams.get('visualizar')==='1'?'inline':'attachment')+'; filename="'+(pdf?'DANFE':arquivo==='evento'?'Cancelamento':'NFe')+'-'+r.chave+'.'+(pdf?'pdf':'xml')+'"'}})
   }
   const situacao=await situacaoEmissao(await db.configuracaoFiscal.findUnique({where:{id:'matilha-prado'}}))
   const pedido=venda.marketplaceOrderId?.replace(/^amazon:/,'')
