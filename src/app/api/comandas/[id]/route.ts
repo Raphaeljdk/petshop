@@ -5,7 +5,7 @@ import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { slugServico,catalogoPorRaca } from '@/lib/catalogo-servicos-matilha'
 
-import { adicionalLiberado, adicionalFinanceiramentePendente, pagamentoRealAprovado, adicionalPago, pendenciasFechamento,podeRegistrarPOS } from '@/lib/comanda-pagamento-policy'
+import { adicionalLiberado, adicionalFinanceiramentePendente, pagamentoRealAprovado, adicionalPago, pendenciasFechamento,podeRegistrarPOS,principalQuitado } from '@/lib/comanda-pagamento-policy'
 import { assertSameOrigin } from '@/lib/auth-http'
 
 export const dynamic = 'force-dynamic'
@@ -49,15 +49,16 @@ export async function GET(_req:NextRequest,{params}:Route) {
    db.venda.findMany({where:{comandaProcessoId:id,comandaExtra:null,comandaExtrasGrupo:{none:{}},comandaPrincipal:null,bookingPagamento:null},select:{...vendaSelect,statusEntrega:true,itens:{select:{quantidade:true,precoUnit:true,produto:{select:{nome:true}}}}},orderBy:{createdAt:'asc'}}),
    permiteSolicitar(ctx.processo)?db.servicoEsteticoConfig.findMany().then(configs=>catalogoPorRaca(configs,ctx.processo.pet.raca)):Promise.resolve({opcoes:[],pendentes:[]}),
    ctx.staff&&!ctx.processo.bookingRequestId&&permiteSolicitar(ctx.processo)?db.bookingRequest.findMany({where:{clienteId:ctx.processo.pet.clienteId,petKey:ctx.processo.petId,status:'confirmado',processo:null},select:{id:true,service:true,confirmedAt:true,gravataPrecoCentavos:true,gravataFoto:true,gravataIdeia:true,pagamentoVenda:{select:{status:true,mercadoPagoStatus:true}}},orderBy:{confirmedAt:'desc'},take:20}):Promise.resolve([]),
-   ctx.processo.bookingRequestId?db.bookingRequest.findUnique({where:{id:ctx.processo.bookingRequestId},select:{servicoPrecoCentavos:true,gravataPrecoCentavos:true,gravataNome:true,gravataFoto:true,gravataIdeia:true,pagamentoVenda:{select:vendaSelect}}}):Promise.resolve(null),
+   ctx.processo.bookingRequestId?db.bookingRequest.findUnique({where:{id:ctx.processo.bookingRequestId},select:{sinalCentavos:true,servicoPrecoCentavos:true,gravataPrecoCentavos:true,gravataNome:true,gravataFoto:true,gravataIdeia:true,pagamentoVenda:{select:vendaSelect}}}):Promise.resolve(null),
    ctx.processo.comandaPrincipalVendaId?db.venda.findUnique({where:{id:ctx.processo.comandaPrincipalVendaId},select:vendaSelect}):Promise.resolve(null),
   ])
-  const principalVenda=principal?.pagamentoVenda??avulsa
+  const sinalPago=principal?.sinalCentavos!=null&&pagamentoRealAprovado(principal.pagamentoVenda,principal.sinalCentavos)
+  const principalVenda=sinalPago?avulsa:principal?.pagamentoVenda??avulsa
   const principalCentavos=principal?.servicoPrecoCentavos!=null?principal.servicoPrecoCentavos+principal.gravataPrecoCentavos:Math.round(ctx.processo.valorServico*100)
-  const principalPago=principalCentavos===0||pagamentoRealAprovado(principalVenda,principalCentavos)
+  const principalPago=principalQuitado(principalCentavos,principal?.sinalCentavos,principal?.pagamentoVenda,avulsa)
   const pendencias=pendenciasFechamento({principalPago,checkoutConcluido:ctx.processo.status==='finalizado'||!!ctx.processo.ficha?.checkoutFinalizadoAt,extras,produtos:vendas})
   const publicSale=(v:typeof principalVenda)=>v?{id:v.id,total:v.total,status:v.status,mercadoPagoStatus:v.mercadoPagoStatus,mercadoPagoPaymentUrl:v.mercadoPagoPaymentUrl,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)}:null
-  return json({gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
+  return json({sinalCentavos:principal?.sinalCentavos,sinalPago,saldoCentavos:principal?.sinalCentavos!=null?principalCentavos-(sinalPago?principal.sinalCentavos:0):null,gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
  }catch(e){return experienceError(e)}
 }
 export async function POST(req:NextRequest,{params}:Route) {
@@ -100,7 +101,7 @@ export async function POST(req:NextRequest,{params}:Route) {
     const principalId=b?.pagamentoVendaId??p.comandaPrincipalVendaId
     const principal=principalId?await tx.venda.findUnique({where:{id:principalId},select:vendaSelect}):null
     const valor=b?.servicoPrecoCentavos!=null?b.servicoPrecoCentavos+b.gravataPrecoCentavos:Math.round(p.valorServico*100)
-    const pendencias=pendenciasFechamento({principalPago:valor===0||pagamentoRealAprovado(principal,valor),checkoutConcluido:p.status==='finalizado'||!!p.ficha?.checkoutFinalizadoAt,extras,produtos})
+    const pendencias=pendenciasFechamento({principalPago:principalQuitado(valor,b?.sinalCentavos,principal,p.comandaPrincipalVendaId?await tx.venda.findUnique({where:{id:p.comandaPrincipalVendaId},select:vendaSelect}):null),checkoutConcluido:p.status==='finalizado'||!!p.ficha?.checkoutFinalizadoAt,extras,produtos})
     if(!pendencias.length)await tx.processo.update({where:{id},data:{comandaFechadaEm:new Date(),comandaFechadaPorId:ctx.user.id}})
     return {ok:true,encerrada:!pendencias.length,pendencias}
    }
@@ -110,7 +111,7 @@ export async function POST(req:NextRequest,{params}:Route) {
     const produtos=await tx.venda.findMany({where:{comandaProcessoId:id,comandaExtra:null,comandaExtrasGrupo:{none:{}},comandaPrincipal:null,bookingPagamento:null},select:vendaSelect})
     const b=p.bookingRequest
     const valor=b?.servicoPrecoCentavos!=null?b.servicoPrecoCentavos+b.gravataPrecoCentavos:Math.round(p.valorServico*100)
-    const pendencias=pendenciasFechamento({principalPago:valor===0||pagamentoRealAprovado(b?.pagamentoVenda??p.comandaPrincipalVenda,valor),checkoutConcluido:p.status==='finalizado'||!!p.ficha?.checkoutFinalizadoAt,extras,produtos})
+    const pendencias=pendenciasFechamento({principalPago:principalQuitado(valor,b?.sinalCentavos,b?.pagamentoVenda,p.comandaPrincipalVenda),checkoutConcluido:p.status==='finalizado'||!!p.ficha?.checkoutFinalizadoAt,extras,produtos})
     if(pendencias.length)return {error:pendencias.join(' '),status:409}
     await tx.processo.update({where:{id},data:{comandaFechadaEm:new Date(),comandaFechadaPorId:ctx.user.id}})
     return {ok:true}
@@ -119,7 +120,16 @@ export async function POST(req:NextRequest,{params}:Route) {
     if(!ctx.staff||p.status==='cancelado')return {error:'Apenas a equipe pode cobrar uma comanda válida.',status:409}
     if(p.bookingRequest){
      const b=p.bookingRequest
+     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+b.id}))`
      if(b.status!=='confirmado')return {error:'Agendamento não confirmado.',status:409}
+     if(b.sinalCentavos!=null&&pagamentoRealAprovado(b.pagamentoVenda,b.sinalCentavos)){
+      if(p.comandaPrincipalVenda)return {venda:p.comandaPrincipalVenda}
+      const saldo=(b.servicoPrecoCentavos??0)+b.gravataPrecoCentavos-b.sinalCentavos
+      if(!Number.isSafeInteger(saldo)||saldo<=0)return {error:'Saldo inválido.',status:409}
+      const venda=await tx.venda.create({data:{clienteId:p.pet.clienteId,comandaProcessoId:id,canal:'site',status:'pendente',total:saldo/100,subtotalProdutos:0,observacoes:'Saldo de agendamento após sinal (NFS-e separada)',tipoEntrega:'retirada',valorFrete:0},select:vendaSelect})
+      await tx.processo.update({where:{id},data:{comandaPrincipalVendaId:venda.id}})
+      return {venda}
+     }
      if(b.pagamentoVenda){
       if(b.pagamentoVenda.status==='cancelada')return {error:'Cobrança cancelada. Concilie antes de emitir outra.',status:409}
       if(b.pagamentoVenda.comandaProcessoId&&b.pagamentoVenda.comandaProcessoId!==id)return {error:'Pagamento vinculado a outro atendimento.',status:409}
@@ -128,7 +138,7 @@ export async function POST(req:NextRequest,{params}:Route) {
      }
      const centavos=b.servicoPrecoCentavos==null?Math.round(p.valorServico*100):b.servicoPrecoCentavos
      if(!Number.isSafeInteger(centavos)||centavos<=0)return {error:'Preço principal inválido.',status:409}
-     const venda=await tx.venda.create({data:{clienteId:p.pet.clienteId,comandaProcessoId:id,canal:'site',status:'pendente',total:(centavos+b.gravataPrecoCentavos)/100,subtotalProdutos:0,observacoes:'Agendamento e personalização, quando incluída (NFS-e separada)',tipoEntrega:'retirada',valorFrete:0},select:vendaSelect})
+     const venda=await tx.venda.create({data:{clienteId:p.pet.clienteId,comandaProcessoId:id,canal:'site',status:'pendente',total:(b.sinalCentavos??(centavos+b.gravataPrecoCentavos))/100,subtotalProdutos:0,observacoes:'Agendamento e personalização, quando incluída (NFS-e separada)',tipoEntrega:'retirada',valorFrete:0},select:vendaSelect})
      await tx.bookingRequest.update({where:{id:b.id},data:{pagamentoVendaId:venda.id,servicoPrecoCentavos:centavos,pagamentoOnlineObrigatorio:true}})
      return {venda}
     }
