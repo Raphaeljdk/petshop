@@ -13,6 +13,7 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
  const [pedidoConferido,setPedidoConferido]=useState('')
  const [alterado,setAlterado]=useState(false)
  const [revisar,setRevisar]=useState(false)
+ const [manual,setManual]=useState(false)
  const url='/api/admin/fiscal/real?vendaId='+encodeURIComponent(vendaId)
  async function ler(){
   const res=await fetch(url,{cache:'no-store'}),json=await res.json()
@@ -21,7 +22,7 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
  }
  async function abrir(){
   if(aberto){setAberto(false);if(alterado){setAlterado(false);onChange()}return}
-  setAberto(true);setDados(null);setRevisar(false);setErro('');setOcupado(true)
+  setAberto(true);setDados(null);setRevisar(false);setManual(false);setErro('');setOcupado(true)
   try{await ler()}catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
  async function agir(acao:string,extra:Record<string,unknown>={}){
@@ -58,16 +59,19 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
    {dados?.externa&&<div><p>NF-e externa autorizada · série 2 nº {dados.externa.numero}</p><div className="flex gap-3"><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=xml'}>Baixar XML</a><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=pdf'}>Baixar DANFE</a></div></div>}
    {dados&&!dados.externa&&!r&&['site','amazon'].includes(dados.canal)&&<label className="block">Importar XML autorizado do Sebrae<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label>}
    {dados?.canal==='amazon'&&dados.novaEmissao&&!dados.externa&&!r&&!dados.bloqueioExterno&&<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void agir('conferir_amazon')}>Conferir pedido na Amazon</Button>}
-   {pedidoConferido&&<p role="status">Pedido {pedidoConferido} conferido. A Amazon indica envio pelo vendedor, aguardando expedição e sem NF-e carregada. Os dados do comprador estão disponíveis para a nota.</p>}
+   {pedidoConferido&&<p role="status">Pedido {pedidoConferido} conferido. A Amazon indica envio pelo vendedor, aguardando expedição e sem NF-e carregada. Se faltarem dados do comprador, preencha-os com os dados comprovados do pedido.</p>}
    {r&&<p>Série 2 nº {r.numero} · {r.status} {r.codigo&&' · cStat '+r.codigo} {r.motivo&&' · '+r.motivo}</p>}
    {dados?.evento&&<p>Cancelamento {dados.evento.status} · {dados.evento.motivo}</p>}
    {dados?.habilitado&&!dados.externa&&!dados.bloqueioExterno&&(dados.novaEmissao||!!r)&&(dados.canal!=='amazon'||!!pedidoConferido||!!r)&&(!r||r.status==='rejeitada'||r.status==='preparada'&&revisar)&&<form className="space-y-2" onSubmit={e=>{
     e.preventDefault()
     const form=new FormData(e.currentTarget),get=(k:string)=>String(form.get(k)||'').trim()
     void agir(r?'corrigir':'preparar',{dados:{endereco:{logradouro:get('logradouro'),numero:get('numero'),complemento:get('complemento'),bairro:get('bairro'),municipio:get('municipio'),codigoMunicipio:get('codigoMunicipio'),cep:get('cep'),uf:get('uf')},
+      ...(manual?{compradorInformado:{nome:get('nomeFiscal'),cpfCnpj:get('docFiscal').replace(/\D/g,''),email:get('emailFiscal'),confirmado:true}}:{}),
      pagamento:pag,modalidadeFrete:get('frete'),consumidorFinalNaoContribuinte:true,semNotaExterna:true,
      ...(['03','04'].includes(pag)?{dadosPagamento:{tipoIntegracao:'2'}}:pag==='17'?{dadosPagamento:{tipoIntegracao:integra,...(integra==='1'?{cnpjInstituicao:get('cnpjInstituicao'),codigoAutorizacao:get('codigoAutorizacao')}:{})}}:{})}})
    }}>
+    <label className="flex items-center gap-2"><input type="checkbox" checked={manual} onChange={e=>setManual(e.target.checked)}/> Preencher dados faltantes do comprador</label>
+    {manual&&<div className="grid gap-2 sm:grid-cols-3"><label>Nome fiscal<Input name="nomeFiscal" required maxLength={60}/></label><label>CPF/CNPJ<Input name="docFiscal" required/></label><label>E-mail<Input name="emailFiscal" type="email" required/></label><p className="sm:col-span-3 text-xs text-muted-foreground">Use exclusivamente dados comprovados do pedido. Não altera o cadastro do cliente; dados oficiais existentes prevalecem.</p><label className="sm:col-span-3"><input type="checkbox" required/> Confirmo que estes dados pertencem ao comprador deste pedido.</label></div>}
     <p>Endereço registrado no pedido · {dados.endereco||'sem endereço'}</p>
     <div className="grid gap-2 sm:grid-cols-3">
     {Object.entries({logradouro:'Logradouro',numero:'Número',complemento:'Complemento',bairro:'Bairro',municipio:'Município',codigoMunicipio:'Código IBGE do município',cep:'CEP'}).map(([k,v])=><label key={k}>{v}<Input name={k} required={k!=='complemento'} defaultValue={k==='cep'?dados.cep?.replace(/\D/g,''):undefined}/></label>)}

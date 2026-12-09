@@ -37,6 +37,7 @@ export function authorizedInvoiceXml(n:NfeParaEmail):boolean{
 }
 
 export function emailParaEntrega(venda:{canal:string;cliente:{email:string|null}|null},dadosOperacao:unknown){
+ if(dadosOperacao&&typeof dadosOperacao==='object'&&'compradorInformado' in dadosOperacao)return emailSchema.safeParse(null)
  const email=venda.canal==='amazon'&&dadosOperacao&&typeof dadosOperacao==='object'&&'emailPedidoAmazon' in dadosOperacao
   ?dadosOperacao.emailPedidoAmazon:venda.cliente?.email
  return emailSchema.safeParse(email)
