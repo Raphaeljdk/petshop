@@ -87,6 +87,8 @@ export const shopGroups: ShopGroup[] = [
       !/^dispensadores? de /i.test(p.categoria) &&
       inCategory(/\b(petiscos?|snacks?|biscoitos para caes|premios)\b/)(p),
   },
+  { id: 'ossos', label: 'Ossos', art: 'osso', match: inCategory(/\b(ossos?|bones?)\b/) },
+  { id: 'manuais', label: 'Guias e manuais', match: inCategory(/\b(manuais|manual|livros?|books?)\b/) },
   { id: 'cachorros', label: 'Cachorros', match: species(/\b(cachorros?|cao|caes|caninos?)\b/) },
   { id: 'gatos', label: 'Gatos', match: species(/\b(gatos?|felinos?)\b/) },
   {
@@ -98,18 +100,13 @@ export const shopGroups: ShopGroup[] = [
 
 export function catalogGroups(products: ShopProduct[]) {
   const supported = shopGroups.filter((group) => products.some(group.match))
-  const extra = [...new Set(products.map((p) => p.categoria).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, 'pt-BR'))
-    .filter(
-      (category) =>
-        !shopGroups.some((group) => group.match({ nome: '', categoria: category } as ShopProduct)),
-    )
-    .map((category) => ({
-      id: 'cat:' + category,
-      label: category,
-      match: (p: ShopProduct) => p.categoria === category,
-    }))
-  return [...supported, ...extra] as ShopGroup[]
+  // Marketplace and legacy categories stay in the catalog without exposing raw codes.
+  const remaining = (p: ShopProduct) =>
+    !shopGroups.some((group) => group.match({ ...p, nome: '' }))
+  const extra: ShopGroup[] = products.some(remaining)
+    ? [{ id: 'outros-produtos', label: 'Outros produtos', match: remaining }]
+    : []
+  return [...supported, ...extra]
 }
 
 // A single insertion, deletion, replacement or adjacent transposition in a catalog word.
