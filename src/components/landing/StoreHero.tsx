@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import {
   CalendarDays,
+  BookOpen,
   ChevronRight,
   CreditCard,
   HeartHandshake,
@@ -47,6 +48,7 @@ const slides = [
     action: 'Conhecer serviços',
     shelf: 'catalogo',
   },
+  { label: 'Blog da Matilha', title: 'Dicas para cuidar', accent: 'de quem você ama.', description: 'Descubra cuidados, curiosidades e novidades para o dia a dia do seu pet.', action: 'Ler o blog', shelf: 'catalogo' },
 ] as const
 export function StoreHero({
   paused,
@@ -54,6 +56,7 @@ export function StoreHero({
   onShop,
   onBook,
   onSpa,
+  onBlog,
   categories,
   edition,
   productFor,
@@ -64,6 +67,7 @@ export function StoreHero({
   onShop: (s: Shelf, c?: string) => void
   onBook: () => void
   onSpa: () => void
+  onBlog: () => void
   edition?: import('@/lib/storefront-content').ShopInfo['edition']
   categories: Set<string>
   productFor: (slot: string) => ShopProduct | undefined
@@ -226,12 +230,13 @@ export function StoreHero({
             <button
               className="mp-btn mp-orange"
               onClick={() => {
-                clickBanner(bannerIds[slide], slide === 2 ? 'servicos' : 'loja')
-                if (slide === 2) onSpa()
+                clickBanner(bannerIds[slide], slide === 3 ? 'blog' : slide === 2 ? 'servicos' : 'loja')
+                if (slide === 3) onBlog()
+                else if (slide === 2) onSpa()
                 else onShop(current.shelf)
               }}
             >
-              <ShoppingBag />
+              {slide === 3 ? <BookOpen /> : <ShoppingBag />}
               {current.action}
             </button>
             <button className="mp-btn mp-outline" onClick={() => { clickBanner(bannerIds[slide], 'agenda'); onBook() }}>
