@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { camposEditaveisEmitente } from '@/lib/fiscal-emitente'
 import {mapearConsultaSefaz} from '@/lib/fiscal-diagnostico-sefaz'
+import { NfseDiagnostico } from '@/components/admin/NfseDiagnostico'
 import { NfeRealVenda } from '@/components/admin/NfeRealVenda'
 import { ConsultaAutomaticaTributaria } from '@/components/admin/ConsultaAutomaticaTributaria'
 import { ImportarFiscalZetta } from '@/components/admin/ImportarFiscalZetta'
@@ -434,6 +435,7 @@ export function FiscalView() {
             <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
             <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
           </section>
+          {filtroVenda==='servicos'&&<NfseDiagnostico/>}
           {filtroVenda==='servicos'&&<section className="rounded-xl border p-3 space-y-2"><h3 className="font-semibold text-sm">Tributação dos serviços cadastrados</h3><p className="text-xs text-muted-foreground">Referência para estética animal: item 5.08 da LC 116/2003. Código nacional/municipal, competência, ISS e eventual retenção devem ser confirmados com a contabilidade. Não preencher NCM ou CFOP de mercadoria para estes serviços.</p><div className="grid gap-2 sm:grid-cols-2">{data?.servicosFiscais?.map(s=><div key={s.chave} className="flex flex-wrap justify-between gap-2 rounded border p-2 text-sm"><span>{s.nome}</span><Badge variant="outline">Revisar NFS-e</Badge></div>)}</div><a className="inline-block text-sm underline" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">Abrir Emissor Nacional</a></section>}
           {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p> : vendas.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma venda neste filtro. Selecione Todos os períodos e Todos os canais para consultar o histórico.</p> : (
             <div className="divide-y rounded-xl border">
@@ -703,6 +705,7 @@ export function FiscalView() {
       {aba === 'produtos' && (
         <Card><CardContent className="space-y-4 p-4 sm:p-6">
           <div><h2 className="font-semibold">Classificação fiscal do catálogo · Simples Nacional (CRT 1)</h2><p className="text-xs text-muted-foreground">Códigos por produto devem ser validados pelo contador. ICMS-ST, FCP, IPI, PIS, COFINS e IBS/CBS não recebem alíquotas automáticas; a incidência depende da operação e destino.</p></div>
+          <a className="inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium" href="/api/admin/fiscal/pendencias-exportar"><Download className="size-4"/>Baixar pendências para contabilidade (CSV)</a>
           <ImportarXmlNotasCompra onImported={()=>{setPagina(1);setBuscaProduto('');setFiltroProduto('todos');setEditandoProduto(null);setGrupoEditando(null);void carregarProdutos(1,'','todos')}}/>
           <ImportarFiscalZetta onImported={()=>{setPagina(1);setBuscaProduto('');setFiltroProduto('todos');setEditandoProduto(null);setGrupoEditando(null);void carregarProdutos(1,'','todos')}}/>
           <ReaproveitarFiscalSku onApplied={()=>{setGrupoEditando(null);setEditandoProduto(null);void carregarProdutos(pagina,buscaProduto,filtroProduto)}}/>
