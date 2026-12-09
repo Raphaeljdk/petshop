@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { PREFIXO_IBGE_UF } from '@/lib/nfe-destino'
 import { Button } from '@/components/ui/button'
 import { FileText, Loader2, CheckCircle2 } from 'lucide-react'
+import { TributacaoPedido } from '@/components/admin/TributacaoPedido'
 import { Input } from '@/components/ui/input'
 
 type Operacao={status:string;numero:number;chave:string;codigo:number|null;motivo:string|null;podeReenviar:boolean}
@@ -58,8 +59,9 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
    {dados&&!dados.novaEmissao&&!dados.externa&&!r&&<p>Documento fiscal já registrado. Consulte ou concilie a nota existente antes de emitir.</p>}
    {dados&&!dados.habilitado&&<p>Emissão real indisponível. Consulte a aba Dados do emitente para verificar os requisitos pendentes.</p>}
    {dados?.externa&&<div><p>NF-e externa autorizada · série 2 nº {dados.externa.numero}</p><div className="flex gap-3"><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=xml'}>Baixar XML</a><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=pdf'}>Baixar DANFE</a></div></div>}
-   {dados&&!dados.externa&&!r&&['site','amazon'].includes(dados.canal)&&<details><summary className="cursor-pointer text-muted-foreground">Já tenho uma nota emitida (importar XML)</summary><label className="block">XML autorizado<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label></details>}
+   {dados?.bloqueioExterno&&!dados.externa&&!r&&<details><summary className="cursor-pointer text-muted-foreground">Já tenho uma nota emitida (importar XML)</summary><label className="block">XML autorizado<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label></details>}
    {dados?.canal==='amazon'&&dados.novaEmissao&&!dados.externa&&!r&&!dados.bloqueioExterno&&!pedidoConferido&&<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void agir('conferir_amazon')}>Tentar conferir pedido novamente</Button>}
+   {dados?.novaEmissao&&!r&&!dados.bloqueioExterno&&<TributacaoPedido vendaId={vendaId}/>}
    {pedidoConferido&&<p role="status">✓ Pedido Amazon conferido. Complete os dados abaixo se necessário.</p>}
    {r&&<p>Série 2 nº {r.numero} · {r.status} {r.codigo&&' · cStat '+r.codigo} {r.motivo&&' · '+r.motivo}</p>}
    {dados?.evento&&<p>Cancelamento {dados.evento.status} · {dados.evento.motivo}</p>}
