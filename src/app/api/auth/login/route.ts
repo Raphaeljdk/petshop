@@ -98,7 +98,7 @@ export async function POST(req: NextRequest) {
         candidate &&
         candidate.ativo &&
         valid &&
-        ['ADMIN', 'KANBAN'].includes(candidate.role)
+        ['ADMIN', 'KANBAN', 'CONTADOR'].includes(candidate.role)
       ) {
         user = candidate
       }
