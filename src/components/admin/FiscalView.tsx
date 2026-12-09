@@ -58,7 +58,7 @@ type ProntidaoFiscal = {
   aviso:string; concluido:number; total:number;
   requisitos:Array<{id:string;ok:boolean;titulo:string;detalhe:string}>
 }
-type FiscalData = { config: Config | null; vendas: Sale[]; notas: Nota[]; totalVendas: number; pagina: number; porPagina: number;
+type FiscalData = { servicosFiscais?: Array<{chave:string;nome:string}>; config: Config | null; vendas: Sale[]; notas: Nota[]; totalVendas: number; pagina: number; porPagina: number;
   emissaoConfigurada: boolean; emissaoMercadoLivreHabilitada: boolean;
   emissaoAviso: string; prontidaoNfeProducao: ProntidaoFiscal; pendenciasPorCanal: Array<{canal:string;total:number}>; autorizadasTotal:number }
 type Product = {
@@ -434,6 +434,7 @@ export function FiscalView() {
             <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
             <div className="flex items-center justify-between text-xs text-muted-foreground"><span>{data?.totalVendas ?? 0} venda(s)</span><div className="flex items-center gap-2"><Button variant="outline" size="sm" disabled={paginaVenda<=1||loading} onClick={()=>setPaginaVenda(p=>p-1)}>Anterior</Button><span>Página {paginaVenda}</span><Button variant="outline" size="sm" disabled={loading||paginaVenda*(data?.porPagina||50)>=(data?.totalVendas||0)} onClick={()=>setPaginaVenda(p=>p+1)}>Próxima</Button></div></div>
           </section>
+          {filtroVenda==='servicos'&&<section className="rounded-xl border p-3 space-y-2"><h3 className="font-semibold text-sm">Tributação dos serviços cadastrados</h3><p className="text-xs text-muted-foreground">Referência para estética animal: item 5.08 da LC 116/2003. Código nacional/municipal, competência, ISS e eventual retenção devem ser confirmados com a contabilidade. Não preencher NCM ou CFOP de mercadoria para estes serviços.</p><div className="grid gap-2 sm:grid-cols-2">{data?.servicosFiscais?.map(s=><div key={s.chave} className="flex flex-wrap justify-between gap-2 rounded border p-2 text-sm"><span>{s.nome}</span><Badge variant="outline">Revisar NFS-e</Badge></div>)}</div><a className="inline-block text-sm underline" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">Abrir Emissor Nacional</a></section>}
           {loading ? <p className="py-8 text-center text-sm text-muted-foreground">Carregando...</p> : vendas.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">Nenhuma venda neste filtro. Selecione Todos os períodos e Todos os canais para consultar o histórico.</p> : (
             <div className="divide-y rounded-xl border">
               {vendas.map((v) => (
