@@ -78,6 +78,8 @@ export async function carregarOperacao(tx:TransacaoFiscal,vendaId:string){
  if(venda.canal==='amazon'){
   exigir(venda.statusEntrega!=='entregue','A mercadoria deste pedido já foi entregue.')
   const numero=numeroPedidoAmazon(venda.marketplaceOrderId)
+  const bloqueio=await tx.nfeRealBloqueioPedido.findUnique({where:{canal_pedido:{canal:'amazon',pedido:numero}},select:{ativo:true,motivo:true}})
+  exigir(!bloqueio?.ativo,'Pedido com emissão externa em conferência. Importe e concilie o XML autorizado antes de emitir.')
   const duplicada=await tx.venda.findFirst({where:{id:{not:venda.id},canal:'amazon',marketplaceOrderId:{in:[numero,'amazon:'+numero]}},select:{id:true}})
   exigir(!duplicada,'O mesmo pedido Amazon consta em duas vendas. Concilie os registros antes de emitir.')
  }

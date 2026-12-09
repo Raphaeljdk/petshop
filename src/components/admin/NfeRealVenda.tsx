@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { PREFIXO_IBGE_UF } from '@/lib/nfe-destino'
 import { Button } from '@/components/ui/button'
+import { FileText, Loader2, CheckCircle2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 
 type Operacao={status:string;numero:number;chave:string;codigo:number|null;motivo:string|null;podeReenviar:boolean}
@@ -10,6 +11,8 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
  const [aberto,setAberto]=useState(false),[dados,setDados]=useState<Dados|null>(null),[ocupado,setOcupado]=useState(false),[erro,setErro]=useState('')
  const [pag,setPag]=useState(''),[integra,setIntegra]=useState('')
  const [pedidoConferido,setPedidoConferido]=useState('')
+ const [alterado,setAlterado]=useState(false)
+ const [revisar,setRevisar]=useState(false)
  const url='/api/admin/fiscal/real?vendaId='+encodeURIComponent(vendaId)
  async function ler(){
   const res=await fetch(url,{cache:'no-store'}),json=await res.json()
@@ -17,8 +20,9 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
   setDados(json)
  }
  async function abrir(){
-  setAberto(!aberto)
-  if(!aberto){setErro('');try{await ler()}catch(e){setErro((e as Error).message)}}
+  if(aberto){setAberto(false);if(alterado){setAlterado(false);onChange()}return}
+  setAberto(true);setDados(null);setRevisar(false);setErro('');setOcupado(true)
+  try{await ler()}catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
  async function agir(acao:string,extra:Record<string,unknown>={}){
   setOcupado(true);setErro('');setPedidoConferido('')
@@ -27,7 +31,7 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
    const json=await res.json()
    if(!res.ok)throw Error(json.error)
    if(acao==='conferir_amazon'){setPedidoConferido(json.pedido);return}
-   await ler();onChange()
+   setAlterado(true);setRevisar(false);await ler()
   }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
  async function importarExterna(file:File){
@@ -37,24 +41,27 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
   try{
    const res=await fetch('/api/admin/fiscal/externa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({vendaId,xml:await file.text(),confirmacao:'VINCULAR NOTA EXTERNA AO PEDIDO'})})
    const json=await res.json();if(!res.ok)throw Error(json.error)
-   await ler();onChange()
+   setAlterado(true);setRevisar(false);await ler()
   }catch(e){setErro((e as Error).message)}finally{setOcupado(false)}
  }
  const r=dados?.reserva
  return <div className="w-full">
-  <Button type="button" variant="outline" size="sm" aria-expanded={aberto} onClick={()=>void abrir()}>NF-e própria · série 2</Button>
+  <Button type="button" variant={aberto?"outline":"default"} size="sm" disabled={ocupado} aria-expanded={aberto} onClick={()=>void abrir()}><FileText className="mr-1 size-4"/>{aberto?"Fechar emissão":"Emitir / consultar NF-e"}</Button>
   {aberto&&<section className="mt-2 space-y-2 rounded border p-3 text-sm">
-   {erro&&<p role="alert">{erro}</p>}
+   {ocupado&&<p role="status" className="flex items-center gap-2"><Loader2 className="size-4 animate-spin"/>Processando operação fiscal…</p>}
+   {erro&&<p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-destructive">{erro}</p>}
+   <p className="font-semibold">NF-e própria · série 2</p>
+   <p className="text-xs text-muted-foreground">1. Conferir pedido e dados · 2. Preparar e assinar · 3. Transmitir e conferir retorno.</p>
    {dados?.bloqueioExterno&&<p role="status" className="rounded-md border border-amber-300 p-2 text-amber-800 dark:text-amber-300">{dados.bloqueioExterno} Importe o XML original após conferir o comprador.</p>}
    {dados&&!dados.novaEmissao&&!dados.externa&&!r&&<p>Documento fiscal já registrado. Consulte ou concilie a nota existente antes de emitir.</p>}
-   {dados&&!dados.habilitado&&<p>Emissão real bloqueada. A liberação exige a conciliação da série e regras aprovadas para produção.</p>}
+   {dados&&!dados.habilitado&&<p>Emissão real indisponível. Consulte a aba Dados do emitente para verificar os requisitos pendentes.</p>}
    {dados?.externa&&<div><p>NF-e externa autorizada · série 2 nº {dados.externa.numero}</p><div className="flex gap-3"><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=xml'}>Baixar XML</a><a href={'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(vendaId)+'&arquivo=pdf'}>Baixar DANFE</a></div></div>}
    {dados&&!dados.externa&&!r&&['site','amazon'].includes(dados.canal)&&<label className="block">Importar XML autorizado do Sebrae<Input type="file" accept=".xml,text/xml,application/xml" disabled={ocupado} onChange={e=>{const file=e.target.files?.[0];if(file)void importarExterna(file);e.target.value=''}}/></label>}
    {dados?.canal==='amazon'&&dados.novaEmissao&&!dados.externa&&!r&&!dados.bloqueioExterno&&<Button type="button" variant="outline" size="sm" disabled={ocupado} onClick={()=>void agir('conferir_amazon')}>Conferir pedido na Amazon</Button>}
    {pedidoConferido&&<p role="status">Pedido {pedidoConferido} conferido. A Amazon indica envio pelo vendedor, aguardando expedição e sem NF-e carregada. Os dados do comprador estão disponíveis para a nota.</p>}
    {r&&<p>Série 2 nº {r.numero} · {r.status} {r.codigo&&' · cStat '+r.codigo} {r.motivo&&' · '+r.motivo}</p>}
    {dados?.evento&&<p>Cancelamento {dados.evento.status} · {dados.evento.motivo}</p>}
-   {dados?.habilitado&&!dados.externa&&!dados.bloqueioExterno&&(dados.novaEmissao||!!r)&&(dados.canal!=='amazon'||!!pedidoConferido||!!r)&&(!r||r.status==='rejeitada'||r.status==='preparada')&&<form className="space-y-2" onSubmit={e=>{
+   {dados?.habilitado&&!dados.externa&&!dados.bloqueioExterno&&(dados.novaEmissao||!!r)&&(dados.canal!=='amazon'||!!pedidoConferido||!!r)&&(!r||r.status==='rejeitada'||r.status==='preparada'&&revisar)&&<form className="space-y-2" onSubmit={e=>{
     e.preventDefault()
     const form=new FormData(e.currentTarget),get=(k:string)=>String(form.get(k)||'').trim()
     void agir(r?'corrigir':'preparar',{dados:{endereco:{logradouro:get('logradouro'),numero:get('numero'),complemento:get('complemento'),bairro:get('bairro'),municipio:get('municipio'),codigoMunicipio:get('codigoMunicipio'),cep:get('cep'),uf:get('uf')},
@@ -70,9 +77,10 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
     {pag==='17'&&integra==='1'&&<><label>CNPJ da instituição<Input name="cnpjInstituicao" required/></label><label>Autorização do pagamento<Input name="codigoAutorizacao" required/></label></>}
     <label>Frete<select name="frete" defaultValue="" required><option value="">Selecione</option><option value="0">Por conta do remetente</option><option value="1">Por conta do destinatário</option><option value="2">Por conta de terceiros</option><option value="9">Sem transporte</option></select></label></div>
     <label className="block"><input type="checkbox" required/> Conferi a venda, o pagamento e o endereço. É uma venda a consumidor final não contribuinte, sem nota de outro emissor.</label>
-    <Button disabled={ocupado} size="sm">{r?'Corrigir com o mesmo número':'Reservar número e assinar'}</Button>
+    <Button disabled={ocupado} size="sm">{r?'Corrigir com o mesmo número':'Preparar NF-e e assinar'}</Button>
    </form>}
-   {r?.status==='preparada'&&dados?.habilitado&&<Button disabled={ocupado} size="sm" onClick={()=>{if(confirm('Transmitir a NF-e real desta venda à SEFAZ-SP?'))void agir('transmitir',{confirmacao:'EMITIR VENDA SELECIONADA'})}}>Transmitir NF-e real</Button>}
+   {r?.status==='preparada'&&dados?.habilitado&&!dados.bloqueioExterno&&!revisar&&<Button disabled={ocupado} size="sm" onClick={()=>{if(confirm('Transmitir a NF-e real desta venda à SEFAZ-SP?'))void agir('transmitir',{confirmacao:'EMITIR VENDA SELECIONADA'})}}>Emitir NF-e na SEFAZ</Button>}
+   {r?.status==='preparada'&&dados?.habilitado&&!dados.bloqueioExterno&&<Button variant="outline" size="sm" disabled={ocupado} onClick={()=>setRevisar(v=>!v)}>{revisar?'Cancelar revisão':'Revisar dados da nota'}</Button>}
    {(r&&['incerta','recebida','enviando'].includes(r.status)||dados?.evento&&['incerta','enviando'].includes(dados.evento.status))&&<Button size="sm" disabled={ocupado} onClick={()=>void agir('consultar')}>Consultar na SEFAZ</Button>}
    {dados?.evento&&['incerta','enviando'].includes(dados.evento.status)&&<Button size="sm" disabled={ocupado} onClick={()=>{if(confirm('Confirma que a mercadoria não circulou? O sistema consultará a chave antes de reenviar o mesmo evento.'))void agir('reenviar_cancelamento',{semCirculacao:true})}}>Conferir e reenviar cancelamento</Button>}
    {r?.podeReenviar&&dados?.habilitado&&<Button size="sm" disabled={ocupado} onClick={()=>{if(confirm('Reenviar o mesmo XML assinado desta venda?'))void agir('retransmitir',{confirmacao:'REENVIAR MESMO XML'})}}>Retransmitir o mesmo XML</Button>}
@@ -85,6 +93,7 @@ export function NfeRealVenda({vendaId,onChange}:{vendaId:string;onChange:()=>voi
      <Button size="sm" disabled={ocupado}>Solicitar protocolo de inutilização</Button>
     </form></details>}
    {r?.status==='autorizada'&&<div className="space-y-1">
+    <p className="flex items-center gap-2 font-semibold text-green-700 dark:text-green-400"><CheckCircle2 className="size-4"/>NF-e autorizada</p>
     <p>E-mail fiscal: {dados?.email?.status||'não enfileirado'}</p>
     {dados?.emailManual&&(!dados.email||['pendente','tentar_novamente','enviando'].includes(dados.email.status))&&<Button type="button" size="sm" disabled={ocupado} onClick={()=>{if(confirm('Enviar somente o XML e DANFE desta venda para o e-mail confirmado do comprador?'))void agir('enviar_email',{confirmacao:'ENVIAR NF-E AO COMPRADOR'})}}>Enviar NF-e por e-mail</Button>}
     {!dados?.emailManual&&<p>Envio manual ainda desativado neste ambiente.</p>}
