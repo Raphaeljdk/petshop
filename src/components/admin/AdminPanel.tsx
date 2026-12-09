@@ -17,6 +17,8 @@ import { NotificacoesView } from '@/components/notificacoes/NotificacoesView'
 import { ClientesView } from '@/components/clientes/ClientesView'
 import { EntregasView } from '@/components/admin/EntregasView'
 import { PagamentosView } from '@/components/admin/PagamentosView'
+import { ContabilidadeView } from './ContabilidadeView'
+import { ComandasView } from './ComandasView'
 import { FiscalView } from '@/components/admin/FiscalView'
 import { CuponsView } from '@/components/admin/CuponsView'
 import { AdminInvitations } from '@/components/admin/AdminInvitations'
@@ -82,6 +84,8 @@ function AdminPanelImpl() {
     entregas: 'Entregas',
     pagamentos: 'Pagamentos',
     fiscal: 'Fiscal e Notas',
+    comandas: 'Comandas',
+    contabilidade: 'Contabilidade',
     cupons: 'Cupons e parceiros',
     relacionamento: 'Relacionamento',
     equipe: 'Equipe e convites',
@@ -163,6 +167,7 @@ function AdminPanelImpl() {
 
   if (!user) return null
 
+  if (user.role === 'CONTADOR') return <div className="min-h-dvh bg-background"><header className="flex items-center justify-between gap-3 border-b p-4"><Logo size="sm"/><Button variant="outline" onClick={handleLogout}>Sair</Button></header><main className="mx-auto max-w-6xl p-4 sm:p-8"><ContabilidadeView/></main></div>
   if (user.role === 'KANBAN') {
     const acessoOperacional = isOperationalOperator(user)
     return (
@@ -272,6 +277,8 @@ function AdminPanelImpl() {
             {tab === 'entregas' && <EntregasView refreshSignal={entregasRefreshSignal} />}
             {tab === 'pagamentos' && <PagamentosView refreshSignal={pagamentosRefreshSignal} />}
             {tab === 'fiscal' && <FiscalView />}
+            {tab === 'comandas' && <ComandasView />}
+            {tab === 'contabilidade' && <ContabilidadeView />}
             {tab === 'cupons' && <CuponsView />}
             {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}

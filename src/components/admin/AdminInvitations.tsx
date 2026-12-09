@@ -21,6 +21,7 @@ const date = (value: string) => new Date(value).toLocaleString('pt-BR', { dateSt
 export function AdminInvitations() {
   const [items, setItems] = useState<Invitation[]>([])
   const [email, setEmail] = useState('')
+  const [perfil, setPerfil] = useState<'equipe'|'contador'>('equipe')
   const acessoOperacional = isOperationalEmail(email)
   const [issued, setIssued] = useState<IssuedCode | null>(null)
   const [copied, setCopied] = useState(false)
@@ -52,7 +53,7 @@ export function AdminInvitations() {
     setNotice('')
     setCopied(false)
     try {
-      const res = await fetch('/api/admin/convites', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: parsed.data }) })
+      const res = await fetch('/api/admin/convites', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: parsed.data, perfil }) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Não foi possível gerar o convite.')
       setIssued({ email: data.invitation.email, expiresAt: data.invitation.expiresAt, code: data.code })
@@ -101,9 +102,11 @@ export function AdminInvitations() {
           <div className="relative"><Mail className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input id="invite-email" name="email" type="email" required maxLength={254} value={email}
             disabled={busy} onChange={event => setEmail(event.target.value)} placeholder="pessoa@exemplo.com" className="h-10 pl-10" /></div>
         </div>
+        <div><label htmlFor="invite-perfil" className="mb-2 block text-sm font-medium">Perfil de acesso</label><select id="invite-perfil" className="h-10 rounded-md border bg-background px-3 text-sm w-full" value={perfil} onChange={e=>setPerfil(e.target.value as 'equipe'|'contador')}><option value="equipe">Equipe / administração</option><option value="contador">Contador (somente consulta)</option></select></div>
         <Button type="submit" disabled={busy || !!issued} className="h-10">{busy ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}Gerar convite</Button>
       </form>
-      {acessoOperacional && <p className="mt-3 text-sm font-medium text-teal-700 dark:text-teal-300">Perfil operacional restrito, sem poderes administrativos.</p>}
+      {perfil === 'contador' && <p className="mt-3 text-sm text-muted-foreground">Acesso exclusivo aos relatórios contábeis e XMLs. Não altera vendas nem notas.</p>}
+      {perfil === 'equipe' && acessoOperacional && <p className="mt-3 text-sm font-medium text-teal-700 dark:text-teal-300">Perfil operacional restrito, sem poderes administrativos.</p>}
       <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Ao gerar outro convite para o mesmo e-mail, o anterior é revogado.</p>
     </div>
     {issued && <div className="rounded-2xl border border-teal-600/30 bg-teal-50 p-5 dark:bg-teal-950/30">

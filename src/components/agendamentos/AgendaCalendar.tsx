@@ -43,8 +43,9 @@ const statusLabel: Record<StatusAgendamento,string> = {
   agendado:'Agendado', confirmado:'Em andamento', concluido:'Concluído', cancelado:'Cancelado',
 }
 
-export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,profissionais,refreshKey}:{
+export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,onDelete,profissionais,refreshKey}:{
   onEdit:(item:AgendaCalendarEntry)=>void
+  onDelete?:(item:AgendaCalendarEntry)=>Promise<void>
   onCreateAt:(day:Date)=>void
   onStatusChange:(item:AgendaCalendarEntry,status:StatusAgendamento)=>Promise<void>
   profissionais:AgendaProfessional[]
@@ -116,6 +117,7 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,profissionais,r
   const visiveis=useMemo(()=>{
     const termo=busca.trim().toLowerCase()
     return items.filter(x=>{
+      if(status==='todos'&&x.status==='cancelado')return false
       if(status!=='todos'&&x.status!==status)return false
       if(profissionalFiltro==='sem-profissional'&&x.profissionalId)return false
       if(profissionalFiltro!=='todos'&&profissionalFiltro!=='sem-profissional'&&x.profissionalId!==profissionalFiltro)return false
@@ -284,7 +286,7 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,profissionais,r
                         disabled={alterandoStatus===a.id} onChange={e=>void atualizarStatus(a,e.target.value as StatusAgendamento)}>
                         {Object.entries(statusLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}
                       </select>
-                      {a.status!=='cancelado'&&<Button type="button" size="sm" variant="outline" className="w-full" onClick={()=>setComanda(a)}>Abrir comanda</Button>}
+                      {a.status!=='cancelado'&&<><Button type="button" size="sm" variant="outline" className="w-full" onClick={()=>setComanda(a)}>Abrir comanda</Button>{onDelete&&<Button size="sm" variant="outline" className="w-full text-destructive" onClick={()=>void onDelete(a)}>Excluir agendamento</Button>}</>}
                     </article>)}
                   </div>
                 </section>

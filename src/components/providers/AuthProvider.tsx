@@ -6,7 +6,7 @@ export interface UserLogado {
   id: string
   nome: string
   email: string
-  role: 'ADMIN' | 'CLIENTE' | 'KANBAN'
+  role: 'ADMIN' | 'CLIENTE' | 'KANBAN' | 'CONTADOR'
   clienteId?: string | null
   siggmaCliCod?: number | null
   googleVinculado?: boolean
@@ -65,7 +65,7 @@ async function readSession(signal?: AbortSignal): Promise<SessaoUser> {
   const data = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store', signal })
     .then(res => res.ok ? res.json() : null)
     .catch(() => null)
-  if (!data?.autenticado || !data.user || !['ADMIN', 'CLIENTE', 'KANBAN'].includes(data.user.role)) return SESSAO_INICIAL
+  if (!data?.autenticado || !data.user || !['ADMIN', 'CLIENTE', 'KANBAN', 'CONTADOR'].includes(data.user.role)) return SESSAO_INICIAL
   return {
     autenticado: true,
     user: { id: data.user.id, nome: data.user.nome, email: data.user.email, role: data.user.role, clienteId: data.user.clienteId ?? null, siggmaCliCod: data.user.siggmaCliCod ?? null, googleVinculado: Boolean(data.user.googleVinculado) },

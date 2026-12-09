@@ -17,7 +17,7 @@ interface ClienteInfo {
 
 export async function GET() {
   try {
-    const user = await getUsuarioLogado()
+    const user = await getUsuarioLogado(true)
 
     if (!user) {
       return authJson({ autenticado: false })

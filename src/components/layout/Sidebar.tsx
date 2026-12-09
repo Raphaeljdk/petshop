@@ -34,6 +34,8 @@ export type TabId =
   | 'entregas'
   | 'pagamentos'
   | 'fiscal'
+  | 'comandas'
+  | 'contabilidade'
   | 'cupons'
   | 'equipe'
   | 'relacionamento'
@@ -66,6 +68,7 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
         { id: 'kanban', label: 'Kanban de pets', icon: KanbanSquare, badge: counts?.novo },
         { id: 'anamnese', label: 'Ficha de Anamnese', icon: Stethoscope },
         { id: 'agendamentos', label: 'Agendamentos', icon: CalendarClock },
+        { id: 'comandas', label: 'Comandas', icon: FileText },
         { id: 'clientes', label: 'Cadastro de clientes', icon: UsersRound },
       ],
     },
@@ -76,6 +79,7 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
         { id: 'entregas', label: 'Entregas', icon: Truck },
         { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard },
         { id: 'fiscal', label: 'Fiscal e Notas', icon: FileText },
+        { id: 'contabilidade', label: 'Contabilidade', icon: ShieldCheck },
         { id: 'cupons', label: 'Cupons e parceiros', icon: TicketPercent },
         { id: 'relacionamento', label: 'Relacionamento', icon: UsersRound },
       ],

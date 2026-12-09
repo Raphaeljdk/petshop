@@ -76,8 +76,8 @@ export async function POST(req: NextRequest) {
         })
       }
 
-      const invitation = await tx.adminInvitation.findUnique({
-        where: { tokenHash }, include: { createdBy: { select: { ativo: true, role: true } } },
+      const invitation = await tx.adminInvitation.findFirst({
+        where: { tokenHash: { in: [tokenHash, 'contador:' + tokenHash] } }, include: { createdBy: { select: { ativo: true, role: true } } },
       })
       if (!invitation || invitation.email !== email || invitation.usedAt || invitation.revokedAt
         || invitation.expiresAt <= now
@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
       if (consumed.count !== 1) throw new AuthError('Este convite não está mais disponível.', 403)
       // Consumo e criação pertencem à mesma transação: falhas não gastam o convite.
       return tx.user.create({
-        data: { nome, email, senha: senhaHash, role: roleForTeamInvitation(email) },
+        data: { nome, email, senha: senhaHash, role: invitation.tokenHash.startsWith('contador:') ? 'CONTADOR' : roleForTeamInvitation(email) },
         select: { id: true, nome: true, email: true, role: true, clienteId: true },
       })
     })
