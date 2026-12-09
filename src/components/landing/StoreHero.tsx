@@ -69,10 +69,9 @@ export function StoreHero({
   productFor: (slot: string) => ShopProduct | undefined
   onProduct: (p: ShopProduct) => void
 }) {
-  const [motionActive, setMotionActive] = useState(false)
-  const [hovered, setHovered] = useState(false)
+  const [carouselVisible, setCarouselVisible] = useState(false)
   const [keyboardFocus, setKeyboardFocus] = useState(false)
-  const frame = useStoreMotion<HTMLElement>(paused, setMotionActive)
+  const frame = useStoreMotion<HTMLElement>(paused)
   const [slide, setSlide] = useState(0)
   const [reaction, setReaction] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -83,12 +82,33 @@ export function StoreHero({
   const touch = useRef<{x:number; y:number} | null>(null)
   const ignoreClick = useRef(false)
   const [touching, setTouching] = useState(false)
+  // Banner rotation is independent of the decorative Husky animation and device speed.
+  useEffect(() => {
+    const el = frame.current
+    if (!el) return
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let visible = true
+    const sync = () => setCarouselVisible(visible && !document.hidden && !reduce.matches)
+    const observer = typeof IntersectionObserver === 'function' ? new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting
+      sync()
+    }) : null
+    observer?.observe(el)
+    document.addEventListener('visibilitychange', sync)
+    reduce.addEventListener('change', sync)
+    sync()
+    return () => {
+      observer?.disconnect()
+      document.removeEventListener('visibilitychange', sync)
+      reduce.removeEventListener('change', sync)
+    }
+  }, [frame])
   useEffect(() => {
     elapsed.current = 0
     if (fill.current) fill.current.style.transform = 'scaleX(0)'
   }, [slide])
   useEffect(() => {
-    if (!motionActive || paused || hovered || keyboardFocus || touching) return
+    if (!carouselVisible || paused || keyboardFocus || touching) return
     const start = performance.now()
     const previous = elapsed.current
     let id = 0
@@ -103,7 +123,7 @@ export function StoreHero({
       cancelAnimationFrame(id)
       elapsed.current = previous + performance.now() - start
     }
-  }, [motionActive, paused, hovered, keyboardFocus, touching, slide])
+  }, [carouselVisible, paused, keyboardFocus, touching, slide])
   useEffect(() => {
     const el = frame.current
     if (!el || !('IntersectionObserver' in window)) return
@@ -186,8 +206,7 @@ export function StoreHero({
         ignoreClick.current = false
       }}
       onPointerMove={follow}
-      onPointerEnter={event => setHovered(event.pointerType === 'mouse')}
-      onPointerLeave={() => { setHovered(false); reset() }}
+      onPointerLeave={reset}
       onFocusCapture={event => setKeyboardFocus(event.target.matches(':focus-visible'))}
       onBlurCapture={event => {
         if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocus(false)
