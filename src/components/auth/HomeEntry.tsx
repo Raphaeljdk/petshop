@@ -35,7 +35,7 @@ export function HomeEntry({mayHaveSession}:{mayHaveSession:boolean}) {
     return <AuthScreen />
   }
 
-  if (sessao.user?.role === 'ADMIN' || sessao.user?.role === 'KANBAN') {
+  if (sessao.user?.role === 'ADMIN' || sessao.user?.role === 'KANBAN' || sessao.user?.role === 'CONTADOR') {
     return <AdminPanel />
   }
 
