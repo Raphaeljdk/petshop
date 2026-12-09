@@ -369,13 +369,15 @@ export function ClientStore({
     finally{setGiftChecking(false)}
   }
 
-  const finalizarCompra = async () => {
+  const finalizarCompra = async (presencial = false) => {
     if (finalizando) return
     if (carrinho.length === 0) return toast.error('Carrinho vazio')
     if (checkoutZettaBloqueado) {
       return toast.error('A compra online está indisponível no momento. Fale com a loja pelo WhatsApp.')
     }
     if (!freteSelecionado) return toast.error('Selecione uma opção de entrega')
+    if(presencial && (freteSelecionado.tipoEntrega!=='retirada'||giftApplied))return toast.error('Pagamento na loja disponível somente para retirada, sem vale-presente.')
+    if(presencial&&!window.confirm('Reservar os produtos para retirada e pagamento presencial? O pedido ficará pendente até o recebimento na loja.'))return
     if (
       (freteSelecionado.tipoEntrega === 'entrega_propria' ||
         freteSelecionado.tipoEntrega === 'sedex' ||
@@ -391,7 +393,7 @@ export function ClientStore({
         credentials: 'same-origin',
         body: JSON.stringify({
           itens: carrinho.map((i) => ({ produtoId: i.produto.id, quantidade: i.quantidade })),
-          observacoes: observacoes || null,
+          observacoes: presencial ? ['PAGAMENTO NA LOJA — aguardando recebimento presencial',observacoes].filter(Boolean).join(' | ') : observacoes || null,
           tipoEntrega: freteSelecionado.tipoEntrega,
           cepEntrega: freteSelecionado.cepEntrega,
           enderecoEntrega: freteSelecionado.tipoEntrega === 'retirada' ? null : enderecoEntrega.trim(),
@@ -408,6 +410,9 @@ export function ClientStore({
       if(created.status==='concluida'&&created.mercadoPagoStatus==='paid_gift') {
         onPagamentoAprovado(created)
         return
+      }
+      if(presencial){
+        setCarrinho([]);setObservacoes('');setFreteSelecionado(null);setCupomAplicado(null);setCupomCodigo('');setCheckoutOpen(false);onCompraFinalizada?.();setRefreshKey(v=>v+1);toast.success('Pedido reservado! Pague na loja. Nenhum pagamento foi registrado.');return
       }
       setVendaEmPagamento(created)
       toast.info('Pedido criado! Escolha a forma de pagamento abaixo.')
@@ -860,7 +865,7 @@ export function ClientStore({
                   <div className="flex flex-wrap items-baseline justify-between gap-2"><span className="text-sm text-muted-foreground">{freteSelecionado ? 'Total da compra' : 'Subtotal · frete a calcular'}</span><strong className="text-xl text-primary tabular-nums">{fmtMoeda(total)}</strong></div>
                   {checkoutZettaBloqueado ? <Button asChild className="w-full btn-brand min-h-12 h-auto whitespace-normal py-3"><a href={whatsappPedido} target="_blank" rel="noreferrer"><MessageCircle className="size-4 shrink-0" /> Consultar compra no WhatsApp</a></Button> : <Button
                     className="w-full btn-brand min-h-12 h-auto whitespace-normal py-3 text-sm"
-                    onClick={finalizarCompra}
+                    onClick={()=>void finalizarCompra()}
                     disabled={finalizando || !freteSelecionado || checkoutZettaBloqueado}
                   >
                     <CheckCircle2 className="size-4" />
@@ -872,6 +877,7 @@ export function ClientStore({
                           ? 'Selecione uma opção de entrega'
                           : 'Confirmar compra'}
                   </Button>}
+                  {!checkoutZettaBloqueado && freteSelecionado?.tipoEntrega==='retirada' && !giftApplied && <Button variant="outline" className="w-full min-h-12" disabled={finalizando} onClick={()=>void finalizarCompra(true)}>Pagar na loja (teste)</Button>}
                 </div>
               )}
             </SheetContent>
