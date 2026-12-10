@@ -6,6 +6,7 @@ import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { assertSameOrigin } from '@/lib/auth-http'
 import { selecionarReservaAutomatica } from '@/lib/catalogo-agenda-publica'
 
+import { bookingDeposit } from '@/lib/booking-payment'
 import { cancelarReservaOnline } from '@/lib/booking-cancelamento'
 import { inferirCategoriaAgenda } from '@/lib/agenda-servicos'
 import { horarioNoIntervalo } from '@/lib/agenda-horarios-portal'
@@ -36,6 +37,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const input = z
       .object({
+        modalidade: z.enum(['integral', 'sinal']).default('sinal'),
         petKey: z.string().min(1).max(100),
         service: z.string().trim().min(3).max(120),
         profissionalId: z.string().min(1).max(100).optional(),
@@ -69,6 +71,9 @@ export async function POST(req: NextRequest) {
       const clienteId=user.cliente!.id
       const existente=await tx.bookingRequest.findUnique({where:{clienteId_petKey_desiredAt:{clienteId,petKey:pet.id,desiredAt:desired}},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       if(existente){
+       if ((existente.sinalCentavos != null) !== (input.modalidade === 'sinal')) {
+         return {error:'Este horário já tem uma reserva com outra forma de pagamento. Consulte seus agendamentos.',status:409}
+       }
        if(existente.agendamentoId&&existente.status==='confirmado'&&existente.service===input.service&&(!input.profissionalId||await tx.agendamento.findFirst({where:{id:existente.agendamentoId,profissionalId:input.profissionalId},select:{id:true}})))return {booking:existente,reused:true}
        return {error:'Já existe um registro para este pet neste horário. Consulte seus agendamentos ou escolha outra hora.',status:409}
       }
@@ -80,8 +85,8 @@ export async function POST(req: NextRequest) {
       const conflitos=await tx.agendamento.findMany({where:{petId:pet.id,status:{in:['agendado','confirmado']},dataHora:{gte:new Date(desired.getTime()-1440*60000),lt:fim}},select:{dataHora:true,duracaoMinutos:true}})
       if(conflitos.some(a=>a.dataHora.getTime()+(a.duracaoMinutos??720)*60000>desired.getTime()))return {error:'Este pet já tem um atendimento que coincide com o horário escolhido.',status:409}
       const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'confirmado',observacoes:input.notes||null}})
-      const { profissionalId: _preferencia, ...bookingInput } = input
-      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,sinalCentavos:Math.ceil((servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0))/2),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
+      const { profissionalId: _preferencia, modalidade, ...bookingInput } = input
+      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,sinalCentavos:bookingDeposit(servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0), modalidade),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'confirmado_automaticamente',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
       return {booking,reused:false}
     },{isolationLevel:'Serializable'})

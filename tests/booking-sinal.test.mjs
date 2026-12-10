@@ -14,3 +14,9 @@ test('legados continuam exigindo integral; centavo ímpar preservado',()=>{
  assert.equal(principalQuitado(10500,null,paid('legado',105),null),true)
  assert.equal(principalQuitado(10501,5251,paid('a',52.51),paid('b',52.50)),true)
 })
+test('escolha do tutor mantém o integral ou divide o total com a personalização', async () => {
+ const {bookingDeposit} = await import('../src/lib/booking-payment.ts')
+ assert.equal(bookingDeposit(15500, 'integral'), null)
+ assert.equal(bookingDeposit(15500, 'sinal'), 7750)
+ assert.equal(bookingDeposit(15501, 'sinal'), 7751)
+})

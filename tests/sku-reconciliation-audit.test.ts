@@ -44,3 +44,9 @@ describe('Auditoria sem escrita dos SKUs',()=>{
    expect(a.groups[0].items).toHaveLength(2)
  })
 })
+test('exibe todos os cadastros quando o kit compartilha SKU com unidade',()=>{
+ const audit = buildSkuAudit([prod('kit','001',3,{nome:'Kit 2 areias'}),prod('un','001',8,{nome:'Areia'})])
+ expect(audit.groups[0].includesKit).toBe(true)
+ expect(audit.groups[0].items).toHaveLength(2)
+ expect(audit.groups[0].status).toBe('physical_count')
+})
