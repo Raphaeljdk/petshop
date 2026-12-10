@@ -89,6 +89,7 @@ function AdminPanelImpl() {
     cupons: 'Cupons e parceiros',
     relacionamento: 'Relacionamento',
     equipe: 'Equipe e convites',
+    blog: 'Gerenciamento do Blog',
   }
   const user = sessao.user
 
@@ -283,7 +284,8 @@ function AdminPanelImpl() {
             {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
             {tab === 'relacionamento' && <ClubManagement />}
-            {tab === 'relacionamento' && <><PortalEditorialAdmin /><EditorialManager /></>}
+            {tab === 'relacionamento' && <><PortalEditorialAdmin section="services" /><EditorialManager /></>}
+            {tab === 'blog' && <PortalEditorialAdmin section="blog" />}
           </div>
         </main>
       </div>

@@ -39,6 +39,7 @@ export type TabId =
   | 'cupons'
   | 'equipe'
   | 'relacionamento'
+  | 'blog'
 
 interface SidebarCounts {
   novo?: number
@@ -87,6 +88,7 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
     {
       label: 'Gerenciamento',
       items: [
+        { id: 'blog', label: 'Gerenciamento do Blog', icon: FileText },
         { id: 'equipe', label: 'Equipe e convites', icon: ShieldCheck },
         { id: 'notificacoes', label: 'Notificações', icon: Bell, badge: counts?.notificacoesNaoLidas },
         { id: 'integracoes', label: 'Integrações', icon: Plug },

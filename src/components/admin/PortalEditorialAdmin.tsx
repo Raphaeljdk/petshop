@@ -38,7 +38,7 @@ const emptyArticle = {
 }
 const money=(cents:number)=>(cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 
-export function PortalEditorialAdmin() {
+export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'blog' | 'services' } = {}) {
   const [data,setData]=useState<PortalAdmin|null>(null)
   const [error,setError]=useState('')
   const [refresh,setRefresh]=useState(0)
@@ -88,12 +88,12 @@ export function PortalEditorialAdmin() {
   return <Card className="mt-5">
     <CardContent className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div><h2 className="flex items-center gap-2 text-lg font-bold"><BookOpen className="size-5 text-primary"/>Conteúdos e novos serviços do portal</h2>
-          <p className="text-xs text-muted-foreground">Gestão interna; artigos publicados aparecem somente no perfil dos clientes.</p></div>
+        <div><h2 className="flex items-center gap-2 text-lg font-bold"><BookOpen className="size-5 text-primary"/>{section === 'blog' ? 'Gerenciamento do Blog' : 'Serviços do portal'}</h2>
+          <p className="text-xs text-muted-foreground">Revise artigos e histórias autorizadas; histórias dos pets ficam restritas ao portal dos clientes.</p></div>
         <Button variant="outline" size="sm" onClick={()=>setRefresh(x=>x+1)}><RefreshCw className="mr-1 size-4"/>Atualizar</Button>
       </div>
       {error&&<p className="text-sm text-destructive" role="alert">{error}</p>}
-      <details className="rounded-lg border p-3">
+      {section !== 'blog' && <details className="rounded-lg border p-3">
         <summary className="cursor-pointer text-sm font-semibold">Integrações — prontidão para ativação</summary>
         <div className="mt-3 space-y-2 text-xs">
           <p><strong>Assinaturas Mercado Pago:</strong> {data?.integrations?.subscriptions.enabled?'Liberação técnica habilitada':'Bloqueadas até homologação'}.
@@ -108,8 +108,8 @@ export function PortalEditorialAdmin() {
             {data?.integrations?.notifications.cronConfigured?' · Cron autenticado configurado.':' · Cron não configurado.'}</p>
           <p className="text-muted-foreground">Este diagnóstico indica somente presença das configurações. Não valida saldos, pagamentos, domínio ou entregas reais.</p>
         </div>
-      </details>
-      <details open className="rounded-lg border p-3">
+      </details>}
+      {section !== 'services' && <details open className="rounded-lg border p-3">
         <summary className="cursor-pointer font-semibold">Blog — criar e revisar artigos</summary>
         <div className="mt-4 space-y-3">
           <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
@@ -182,7 +182,8 @@ export function PortalEditorialAdmin() {
             {data?.articles.length===0&&<p className="text-xs text-muted-foreground">Ainda não há artigos cadastrados.</p>}
           </div>
         </div>
-      </details>
+      </details>}
+      {section !== 'blog' && <>
       <details className="rounded-lg border p-3">
         <summary className="cursor-pointer font-semibold">Planos de banho — cadastrar e validar solicitações</summary>
         <div className="mt-3 space-y-3">
@@ -295,6 +296,7 @@ export function PortalEditorialAdmin() {
           })}><Camera className="mr-1 size-4"/>Adicionar foto privada</Button>
         </div>
       </details>
+      </>}
     </CardContent>
   </Card>
 }
