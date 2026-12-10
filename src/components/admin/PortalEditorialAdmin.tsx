@@ -54,6 +54,8 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
   const [reference,setReference]=useState('')
   const [processId,setProcessId]=useState('')
   const [sessionProcessId,setSessionProcessId]=useState('')
+  const [scheduleFirst,setScheduleFirst]=useState('')
+  const [scheduleInterval,setScheduleInterval]=useState('7')
   const [photoKind,setPhotoKind]=useState<'banho_antes'|'banho_depois'>('banho_antes')
   const [photoTitle,setPhotoTitle]=useState('Foto do atendimento')
   const [image,setImage]=useState<string|null>(null)
@@ -207,6 +209,7 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
           <label className="block space-y-1 text-xs">ID do atendimento concluído para baixar sessão de um plano ativo
             <Input value={sessionProcessId} onChange={(e)=>setSessionProcessId(e.target.value)} placeholder="ID do atendimento finalizado"/>
           </label>
+          <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2"><h3 className="font-semibold sm:col-span-2">Cronograma automático de banhos</h3><label className="text-xs">Primeiro banho (horário de Brasília)<Input type="datetime-local" step={600} value={scheduleFirst} onChange={e=>setScheduleFirst(e.target.value)}/></label><label className="text-xs">Intervalo em dias<Input type="number" min="1" max="90" value={scheduleInterval} onChange={e=>setScheduleInterval(e.target.value)}/></label><p className="text-xs text-muted-foreground sm:col-span-2">Escolha a data e o intervalo e gere o cronograma no plano ativo. Todos os horários precisam estar disponíveis.</p></div>
           {data?.requests.map((r)=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
             <div><strong>{r.plan.title}</strong><p>Cliente: {r.clienteId} · Pet: {r.petKey} · {r.status==='ativo'?r.sessionsUsed+'/'+r.plan.sessions+' sessões':'Solicitado'}</p></div>
             <div className="flex gap-2">
@@ -215,8 +218,8 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
                   onClick={()=>void submit({action:'plan-review',id:r.id,status:'ativo',paymentVerified:true,paymentReference:reference})}>Confirmar pago e ativar</Button>
                 <Button size="sm" variant="outline" disabled={busy}
                   onClick={()=>void submit({action:'plan-review',id:r.id,status:'recusado',paymentVerified:false})}>Recusar</Button>
-              </>:<Button size="sm" disabled={busy||!sessionProcessId.trim()||r.sessionsUsed>=r.plan.sessions}
-                onClick={()=>void submit({action:'plan-use',requestId:r.id,processoId:sessionProcessId})}>Baixar sessão concluída</Button>}
+              </>:<><Button size="sm" variant="outline" disabled={busy||!scheduleFirst||!Number.isInteger(Number(scheduleInterval))||Number(scheduleInterval)<1||Number(scheduleInterval)>90||r.sessionsUsed>0} onClick={()=>void submit({action:'plan-schedule',requestId:r.id,first:new Date(scheduleFirst+'-03:00').toISOString(),intervalDays:Number(scheduleInterval)})}>Gerar cronograma</Button><Button size="sm" disabled={busy||!sessionProcessId.trim()||r.sessionsUsed>=r.plan.sessions}
+                onClick={()=>void submit({action:'plan-use',requestId:r.id,processoId:sessionProcessId})}>Baixar sessão concluída</Button></>}
             </div>
           </div>)}
           <p className="text-xs text-muted-foreground">A cobrança recorrente utiliza o Mercado Pago e a baixa manual de sessões está vinculada aos atendimentos concluídos. Só ative após validação de pagamentos reais e webhook assinado.</p>

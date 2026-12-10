@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 import { db } from '@/lib/db'
+import { selecionarReservaAutomatica, conflitoAgenda } from '@/lib/catalogo-agenda-publica'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { imageData } from '@/lib/portal-care'
@@ -30,6 +31,7 @@ const actions = z.discriminatedUnion('action', [
     description:z.string().trim().min(10).max(500),
     sessions:z.number().int().min(1).max(30), durationDays:z.number().int().min(7).max(365),
     priceCents:z.number().int().min(100).max(1000000), active:z.boolean() }).strict(),
+  z.object({ action:z.literal('plan-schedule'), requestId:z.string().min(1), first:z.string().datetime(), intervalDays:z.number().int().min(1).max(90) }).strict(),
   z.object({ action:z.literal('plan-use'), requestId:z.string().min(1), processoId:z.string().min(1) }).strict(),
   z.object({ action:z.literal('plan-review'), id:z.string().min(1), status:z.enum(['recusado','ativo']),
     paymentVerified:z.boolean(), paymentReference:z.string().trim().min(4).max(150).optional() }).strict(),
@@ -161,6 +163,33 @@ export async function POST(req: NextRequest) {
           approvedAt:new Date(), approvedByUserId:staff.id,
           paymentReference:data.status==='ativo'?data.paymentReference:null } })
       return NextResponse.json({ success:true, note:'Registro administrativo; confira as evidências de pagamento fora deste painel.' })
+    }
+    if (data.action === 'plan-schedule') {
+      const result = await db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+        const request = await tx.portalCarePlanRequest.findFirst({where:{id:data.requestId,status:'ativo'},include:{plan:true}})
+        if (!request?.startsAt || !request.expiresAt) return {error:'Plano ativo com validade obrigatória.'}
+        const pet = await tx.pet.findFirst({where:{id:request.petKey,clienteId:request.clienteId,ativo:true,cliente:{ativo:true}}})
+        if (!pet) return {error:'Pet ativo não encontrado.'}
+        const marker = 'Cronograma do plano '+request.id
+        if (await tx.agendamento.count({where:{petId:pet.id,observacoes:marker,status:{not:'cancelado'}}})) return {error:'Já existe cronograma para este plano.'}
+        if (request.sessionsUsed > 0 || request.plan.sessions>52) return {error:'Plano parcialmente utilizado ou com mais de 52 sessões: revise manualmente.'}
+        const first = new Date(data.first)
+        const dates = Array.from({length:request.plan.sessions},(_,i)=>new Date(first.getTime()+i*data.intervalDays*86400000))
+        if (dates.some(d=>d<=new Date()||d<request.startsAt!||d>request.expiresAt!||d.getUTCMinutes()%10!==0||d.getUTCSeconds()!==0||d.getUTCMilliseconds()!==0)) return {error:'Horários devem ser futuros, na grade de 10 minutos e dentro da validade.'}
+        const slots = []
+        for (const inicio of dates) {
+          const slot = await selecionarReservaAutomatica(tx,pet.raca,'Banho',inicio)
+          if (!slot || (await conflitoAgenda(tx,{inicio,fim:new Date(inicio.getTime()+slot.servico.duracaoMinutos*60000),profissionalId:slot.profissionalId,petId:pet.id,servico:slot.servico.nome})).conflito) return {error:'Horário indisponível: '+inicio.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+'. Nenhum horário foi reservado.'}
+          slots.push({inicio,slot})
+        }
+        for (const {inicio,slot} of slots) {
+          const created=await tx.agendamento.create({data:{petId:pet.id,clienteId:request.clienteId,dataHora:inicio,servico:slot.servico.nome,categoria:'Estéticos',profissionalId:slot.profissionalId,duracaoMinutos:slot.servico.duracaoMinutos,observacoes:marker}})
+          await tx.agendaEvento.create({data:{agendamentoId:created.id,acao:'criado',autorId:staff.id}})
+        }
+        return {success:true,note:slots.length+' banhos reservados. Nenhuma cobrança criada.'}
+      },{isolationLevel:'Serializable',timeout:60000})
+      return NextResponse.json(result,{status:'error' in result?409:200})
     }
     if (data.action === 'plan-use') {
       const result = await db.$transaction(async (tx) => {
