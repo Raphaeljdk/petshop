@@ -12,6 +12,7 @@ export type AuditProduct = {
 export type AuditSkuGroup = {
   sku: string
   items: AuditProduct[]
+  includesKit: boolean
   divergentStock: boolean
   divergentHub: boolean
   divergentNames: boolean
@@ -42,7 +43,8 @@ export function buildSkuAudit(products:AuditProduct[]) {
       const status:AuditSkuGroup['status'] =
         divergentStock||divergentHub||divergentPublication?'physical_count'
         :divergentNames?'identity_review':'identical_mirrors'
-      return {sku,items,divergentStock,divergentHub,divergentNames,
+      const includesKit = items.some(p => /\b(?:kits?|combos?|packs?)\b/i.test(p.nome))
+      return {sku,items,includesKit,divergentStock,divergentHub,divergentNames,
         divergentPublication,linkedMl,linkedAmazon,status}
     })
     .sort((a,b)=>{

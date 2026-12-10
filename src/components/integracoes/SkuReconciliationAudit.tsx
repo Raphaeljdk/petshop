@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 type Row={id:string;sku:string|null;nome:string;estoque:number;estoqueHub:number;
   ativo:boolean;mlItemId:string|null;amazonAsin:string|null}
 type Group={
-  sku:string;items:Row[];status:'physical_count'|'identity_review'|'identical_mirrors'
+  sku:string;items:Row[];includesKit:boolean;status:'physical_count'|'identity_review'|'identical_mirrors'
   divergentStock:boolean;divergentHub:boolean;divergentNames:boolean;divergentPublication:boolean
 }
 type Audit={
@@ -40,6 +40,8 @@ export function SkuReconciliationAudit() {
   const [checking,setChecking]=useState(false)
   const [exporting,setExporting]=useState(false)
   const [all,setAll]=useState(false)
+  const [kitsOnly, setKitsOnly] = useState(false)
+  const groups = audit?.groups.filter(group => !kitsOnly || group.includesKit) ?? []
   const [testing,setTesting]=useState(false)
   const [channels,setChannels]=useState<{ml:ChannelResult;amazon:ChannelResult}|null>(null)
 
@@ -136,7 +138,9 @@ export function SkuReconciliationAudit() {
           Não some os saldos espelhados.
         </p>
         <div className="space-y-2">
-          {audit.groups.slice(0,all?undefined:12).map(group=><details key={group.sku}
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={kitsOnly} onChange={e=>{setKitsOnly(e.target.checked);setAll(false)}}/>Mostrar apenas SKUs com kits</label>
+          {kitsOnly && !groups.length && <p className="text-sm">Nenhum SKU duplicado com kit identificado.</p>}
+          {groups.slice(0,all?undefined:12).map(group=><details key={group.sku}
             className="rounded-lg border p-3">
             <summary className="cursor-pointer text-xs font-semibold">
               SKU {group.sku} · {group.items.length} cadastros · {descriptions[group.status]}
@@ -153,9 +157,9 @@ export function SkuReconciliationAudit() {
               </div>)}
             </div>
           </details>)}
-          {audit.groups.length>12&&<Button variant="outline" size="sm"
+          {groups.length>12&&<Button variant="outline" size="sm"
             onClick={()=>setAll(v=>!v)}>
-            {all?'Mostrar menos':`Ver todos os ${audit.groups.length} SKUs`}
+            {all?'Mostrar menos':`Ver todos os ${groups.length} SKUs`}
           </Button>}
         </div>
         <p className="text-xs text-muted-foreground">
