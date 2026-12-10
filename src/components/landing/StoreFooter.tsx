@@ -47,16 +47,21 @@ export function StoreFooter({
       <section className="mp-section mp-story" id="nossa-historia">
         <div>
           <span className="mp-kicker">Nossa história</span>
-          <h2>Uma família cuidando da sua.</h2>
+          <h2>Uma família cuidando da sua!</h2>
         </div>
         <div>
           <p>
-            Aleksander e Karine construíram a Matilha Prado com as próprias mãos. O nome reúne o sobrenome
-            da família e a matilha que inspirou a loja, com os huskies Ragnar e Gyda e a pit bull Kira.
+            Aleksander e Karine construíram a Matilha Prado com as próprias mãos, transformando o amor
+            pelos animais em um negócio familiar. O nome une o sobrenome da família à matilha que inspirou
+            esse sonho: os Huskies Ragnar e Gyda e a Pit Bull Kira.
           </p>
           <p>
-            Desde 21 de outubro de 2024, a família recebe os pets de Santana para o banho, a tosa e os
-            cuidados da boutique.
+            Desde 21 de outubro de 2024, a Matilha Prado recebe os pets de Santana com muito carinho,
+            dedicação e cuidado, oferecendo serviços de Banho e Tosa e produtos selecionados em sua Boutique Pet.
+          </p>
+          <p>
+            Mais do que um Pet Shop, somos uma família apaixonada por cuidar dos integrantes de quatro patas
+            da sua família.
           </p>
           {photo && /^https:\/\//.test(photo) && (
             <img
