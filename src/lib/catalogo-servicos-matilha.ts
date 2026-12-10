@@ -16,10 +16,10 @@ export function chaveServicoPersonalizado(nome: string): string {
   return 'personalizado-' + slugServico(nome)
 }
 
-export const CATALOGO_ESTETICO_MATILHA = SERVICOS_ESTETICOS_MATILHA.map((nome) => ({
+export const CATALOGO_ESTETICO_MATILHA = [...SERVICOS_ESTETICOS_MATILHA.map((nome) => ({
   chave: nome === 'Tosa raspada' ? 'banho-e-tosa' : nome === 'Tosa comercial' ? 'tosa-modalidade-a-definir' : slugServico(nome),
   nome,
-}))
+})), { chave: 'pacotes-de-banho', nome: 'Pacotes de banho por raça' }]
 
 export type ConfiguracaoServico = {
   chave: string
@@ -74,6 +74,8 @@ export function catalogoPorRaca(registros: ConfiguracaoServico[], raca: string |
   const pendentes:Array<{chave:string;nome:string}>=[]
 
   for (const s of todos) {
+    // Pacotes são configuração comercial interna, não um banho avulso reservável.
+    if (s.chave === 'pacotes-de-banho') continue
     if (s.chave === 'desembolo' || s.chave === 'escovacao-de-dentes') {
       // Desembolo é cobrado pelo tempo real na loja; não cobrar estimativa antecipada.
       if (s.chave === 'escovacao-de-dentes' && s.confirmado && s.duracaoMinutos)
