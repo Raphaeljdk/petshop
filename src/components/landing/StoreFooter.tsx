@@ -88,7 +88,7 @@ export function StoreFooter({
             </p>
             <p>
               <Clock />
-              Atendimento das 09h às 20h
+              Atendimento das 9h às 20h
             </p>
             <div className="mp-social">
               <a href={matilhaWhatsAppUrl()}>
