@@ -177,7 +177,7 @@ export async function POST(req: NextRequest) {
         const first = new Date(data.first)
         const dates = Array.from({length:request.plan.sessions},(_,i)=>new Date(first.getTime()+i*data.intervalDays*86400000))
         if (dates.some(d=>d<=new Date()||d<request.startsAt!||d>request.expiresAt!||d.getUTCMinutes()%10!==0||d.getUTCSeconds()!==0||d.getUTCMilliseconds()!==0)) return {error:'Horários devem ser futuros, na grade de 10 minutos e dentro da validade.'}
-        const slots = []
+        const slots: { inicio: Date; slot: NonNullable<Awaited<ReturnType<typeof selecionarReservaAutomatica>>> }[] = []
         for (const inicio of dates) {
           const slot = await selecionarReservaAutomatica(tx,pet.raca,'Banho',inicio)
           if (!slot || (await conflitoAgenda(tx,{inicio,fim:new Date(inicio.getTime()+slot.servico.duracaoMinutos*60000),profissionalId:slot.profissionalId,petId:pet.id,servico:slot.servico.nome})).conflito) return {error:'Horário indisponível: '+inicio.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+'. Nenhum horário foi reservado.'}
