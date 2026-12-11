@@ -5,9 +5,9 @@ import { AuthError } from '@/lib/auth-http'
 import { emailSchema } from '@/lib/auth-validation'
 
 export const hashInvitation = (token: string) => createHash('sha256').update(token).digest('hex')
-export function invitationMailConfig() {
+export function invitationMailConfig(fallbackFrom?: string) {
   const key = process.env.RESEND_API_KEY?.trim()
-  const from = process.env.INVITATION_EMAIL_FROM?.trim()
+  const from = process.env.INVITATION_EMAIL_FROM?.trim() || fallbackFrom?.trim()
   const replyTo = process.env.INVITATION_EMAIL_REPLY_TO?.trim()
   const raw = process.env.APP_URL?.trim() || process.env.NEXTAUTH_URL?.trim()
   let origin = ''

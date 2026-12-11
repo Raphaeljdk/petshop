@@ -28,7 +28,7 @@ export async function GET() {
   try {
     await requireAdmin()
     const invitations = await db.adminInvitation.findMany({ select: invitationFields, orderBy: { createdAt: 'desc' }, take: 50 })
-    return authJson({ success: true, invitations: invitations.map(publicInvitation), emailConfigured: invitationMailConfig().configured })
+    return authJson({ success: true, invitations: invitations.map(publicInvitation), emailConfigured: invitationMailConfig(process.env.RESEND_FROM_EMAIL).configured })
   } catch (error) { return authFailure(error) }
 }
 
@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
       return invitation
     })
     // O código é exibido uma única vez. Só envia quando o administrador solicita.
-    const config = invitationMailConfig()
+    const config = invitationMailConfig(process.env.RESEND_FROM_EMAIL)
     let emailStatus: 'nao_solicitado' | 'manual' | 'aceito' | 'nao_confirmado' = 'nao_solicitado'
     if (enviarEmail) {
       emailStatus = 'manual'
