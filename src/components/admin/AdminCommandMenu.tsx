@@ -18,6 +18,7 @@ import {
   TicketPercent,
   ShieldCheck,
   Stethoscope,
+  Gift, MessageSquare, HeartHandshake, Megaphone, ChartNoAxesCombined,
 } from 'lucide-react'
 import type { TabId } from '@/components/layout/Sidebar'
 import {
@@ -58,8 +59,15 @@ const navigation: Array<{
   { id: 'fiscal', label: 'Fiscal e Notas', icon: FileText, keywords: 'nota fiscal nfe nf-e xml danfe sefaz imposto' },
   { id: 'integracoes', label: 'Integrações', icon: Plug, keywords: 'marketplace mercado livre amazon api' },
   { id: 'notificacoes', label: 'Notificações', icon: Bell, keywords: 'avisos alertas mensagens' },
-  { id: 'cupons', label: 'Cupons e parceiros', icon: TicketPercent, keywords: 'descontos influenciadores promocoes' },
+  { id: 'cupons', label: 'Cupons e influenciadores', icon: TicketPercent, keywords: 'descontos influenciadores promocoes' },
   { id: 'relacionamento', label: 'Relacionamento e fidelidade', icon: UsersRound, keywords: 'favoritos lembretes avaliacao agendamento clube pontos resgate' },
+  { id: 'gravatas', label: 'Gravatas personalizadas', icon: Gift, keywords: 'foto nome ideia personalização gravata' },
+  { id: 'solicitacoes', label: 'Solicitações de clientes', icon: MessageSquare, keywords: 'mensagens agendamento responder' },
+  { id: 'servicos-portal', label: 'Planos e vales-presente', icon: Gift, keywords: 'pacotes banho cronograma presente' },
+  { id: 'clube', label: 'Clube Matilha', icon: HeartHandshake, keywords: 'fidelidade pontos clube' },
+  { id: 'vitrine', label: 'Vitrine e campanhas', icon: Megaphone, keywords: 'marketing campanhas banners editorial' },
+  { id: 'gestao', label: 'Gestão da loja', icon: LayoutDashboard, keywords: 'gestão administração financeiro operação' },
+  { id: 'indicadores', label: 'Indicadores de vendas', icon: ChartNoAxesCombined, keywords: 'analytics vendas métricas indicadores' },
   { id: 'blog', label: 'Gerenciamento do Blog', icon: FileText, keywords: 'artigos histórias aprovação publicar diário' },
   { id: 'equipe', label: 'Equipe e convites', icon: ShieldCheck, keywords: 'usuarios administradores acesso' },
 ]

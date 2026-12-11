@@ -113,6 +113,8 @@ function StatCard({ title, value, subtitle, icon: Icon }: { title: string; value
 }
 
 export function CuponsView() {
+  const [filtro, setFiltro] = useState<'todos'|'influenciadores'|'campanhas'>('todos')
+  const [busca, setBusca] = useState('')
   const [cupons, setCupons] = useState<CupomAdmin[]>([])
   const [loading, setLoading] = useState(true)
   const [salvando, setSalvando] = useState(false)
@@ -136,12 +138,17 @@ export function CuponsView() {
 
   useEffect(() => { void carregar() }, [carregar])
 
+  const visiveis = useMemo(() => cupons.filter(cupom => {
+    if(filtro==='influenciadores'&&!cupom.influenciadorNome)return false
+    if(filtro==='campanhas'&&cupom.influenciadorNome)return false
+    return [cupom.codigo,cupom.descricao,cupom.influenciadorNome,cupom.influenciadorContato].some(value=>value?.toLowerCase().includes(busca.trim().toLowerCase()))
+  }),[cupons,filtro,busca])
   const metricas = useMemo(() => ({
-    ativos: cupons.filter((cupom) => statusCupom(cupom).label === 'Ativo').length,
-    usos: cupons.reduce((acc, cupom) => acc + cupom.metricas.usosAprovados, 0),
-    vendas: cupons.reduce((acc, cupom) => acc + cupom.metricas.vendasGeradas, 0),
-    comissoes: cupons.reduce((acc, cupom) => acc + cupom.metricas.comissaoPendente, 0),
-  }), [cupons])
+    ativos: visiveis.filter((cupom) => statusCupom(cupom).label === 'Ativo').length,
+    usos: visiveis.reduce((acc, cupom) => acc + cupom.metricas.usosAprovados, 0),
+    vendas: visiveis.reduce((acc, cupom) => acc + cupom.metricas.vendasGeradas, 0),
+    comissoes: visiveis.reduce((acc, cupom) => acc + cupom.metricas.comissaoPendente, 0),
+  }), [visiveis])
 
   const abrirNovo = () => {
     setEditando(null)
@@ -244,12 +251,16 @@ export function CuponsView() {
   return (
     <div className="space-y-5">
       <div className="page-heading gap-3">
-        <div className="min-w-0"><h1 className="text-xl sm:text-2xl font-bold tracking-tight">Cupons e parceiros</h1><p className="text-xs sm:text-sm text-muted-foreground">Crie descontos, rastreie indicações e calcule comissões de influenciadores.</p></div>
+        <div className="min-w-0"><h1 className="text-xl sm:text-2xl font-bold tracking-tight">Gestão de cupons e influenciadores</h1><p className="text-xs sm:text-sm text-muted-foreground">Crie descontos, rastreie indicações e calcule comissões de influenciadores.</p></div>
         <Button onClick={abrirNovo} className="btn-brand shrink-0"><Plus className="size-4" /> Novo cupom</Button>
       </div>
 
+      <div className="flex flex-wrap gap-2 items-center">
+        <Input aria-label="Buscar cupom ou influenciador" placeholder="Buscar código ou influenciador" value={busca} onChange={e=>setBusca(e.target.value)} className="max-w-sm"/>
+        {(['todos','influenciadores','campanhas'] as const).map(value=><Button size="sm" key={value} variant={filtro===value?'default':'outline'} onClick={()=>setFiltro(value)}>{value==='todos'?'Todos':value==='influenciadores'?'Influenciadores':'Sem influenciador'}</Button>)}
+      </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
-        <StatCard title="Cupons ativos" value={metricas.ativos} subtitle={`${cupons.length} cadastrados`} icon={TicketPercent} />
+        <StatCard title="Cupons ativos" value={metricas.ativos} subtitle={`${visiveis.length} no filtro`} icon={TicketPercent} />
         <StatCard title="Usos aprovados" value={metricas.usos} subtitle="Pagamentos concluídos" icon={Users} />
         <StatCard title="Vendas atribuídas" value={fmtMoeda(metricas.vendas)} subtitle="Total após descontos e frete" icon={CircleDollarSign} />
         <StatCard title="Comissões calculadas" value={fmtMoeda(metricas.comissoes)} subtitle="Base: produtos líquidos" icon={HandCoins} />
@@ -259,9 +270,11 @@ export function CuponsView() {
         <div className="flex items-center justify-center py-16 text-muted-foreground"><Loader2 className="size-5 animate-spin mr-2" /> Carregando cupons...</div>
       ) : cupons.length === 0 ? (
         <Card><CardContent className="py-14 text-center"><BadgePercent className="size-12 mx-auto text-muted-foreground/40 mb-3" /><p className="font-semibold">Nenhum cupom cadastrado</p><p className="text-sm text-muted-foreground mt-1">Crie o primeiro código para uma campanha ou influenciador local.</p><Button onClick={abrirNovo} className="mt-4 btn-brand"><Plus className="size-4" /> Criar primeiro cupom</Button></CardContent></Card>
+      ) : visiveis.length === 0 ? (
+        <p className="text-sm text-muted-foreground p-4 border rounded-lg">Nenhum cupom corresponde aos filtros.</p>
       ) : (
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-          {cupons.map((cupom) => {
+          {visiveis.map((cupom) => {
             const status = statusCupom(cupom)
             const desconto = cupom.tipoDesconto === 'percentual' ? `${cupom.valor.toLocaleString('pt-BR')}% OFF` : `${fmtMoeda(cupom.valor)} OFF`
             return (

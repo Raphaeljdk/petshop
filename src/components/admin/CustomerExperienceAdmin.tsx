@@ -158,7 +158,7 @@ function BookingDecision({
   )
 }
 
-export function CustomerExperienceAdmin() {
+export function CustomerExperienceAdmin({ section = 'relacionamento' }: { section?: 'relacionamento' | 'solicitacoes' } = {}) {
   const [data, setData] = useState<Data | null>(null)
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG)
   const [error, setError] = useState('')
@@ -201,7 +201,7 @@ export function CustomerExperienceAdmin() {
     return (
       <Card>
         <CardContent className="space-y-3 p-6">
-          <h1 className="text-xl font-bold">Relacionamento com clientes</h1>
+          <h1 className="text-xl font-bold">{section === 'solicitacoes' ? 'Solicitações de clientes' : 'Relacionamento com clientes'}</h1>
           <p>{error}</p>
           <p className="text-sm text-muted-foreground">
             Se este é o primeiro acesso após a atualização, aplique a migração
@@ -216,13 +216,13 @@ export function CustomerExperienceAdmin() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Relacionamento com clientes</h1>
+        <h1 className="text-2xl font-bold">{section === 'solicitacoes' ? 'Solicitações de clientes' : 'Relacionamento com clientes'}</h1>
         <p className="text-sm text-muted-foreground">
           {data.saved} produtos favoritados · {data.restock} avisos de reposição
           ativos
         </p>
       </div>
-      <Card>
+      {section === 'relacionamento' && <Card>
         <CardContent className="space-y-4 p-6">
           <h2 className="text-lg font-bold">Programa de fidelidade</h2>
           <p className="text-sm text-muted-foreground">
@@ -315,8 +315,8 @@ export function CustomerExperienceAdmin() {
             <Button disabled={busy}>Salvar política</Button>
           </form>
         </CardContent>
-      </Card>
-      <Card>
+      </Card>}
+      {section === 'solicitacoes' && <Card>
         <CardContent className="space-y-4 p-6">
           <h2 className="text-lg font-bold">Solicitações de agendamento</h2>
           <p className="text-sm text-muted-foreground">
@@ -334,8 +334,8 @@ export function CustomerExperienceAdmin() {
             />
           ))}
         </CardContent>
-      </Card>
-      <Card>
+      </Card>}
+      {section === 'relacionamento' && <Card>
         <CardContent className="space-y-4 p-6">
           <h2 className="text-lg font-bold">Avaliações verificadas</h2>
           <p className="text-sm text-muted-foreground">
@@ -371,7 +371,7 @@ export function CustomerExperienceAdmin() {
             </article>
           ))}
         </CardContent>
-      </Card>
+      </Card>}
     </div>
   )
 }

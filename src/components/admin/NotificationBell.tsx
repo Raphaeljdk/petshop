@@ -13,10 +13,13 @@ import {
 } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useRealtime } from '@/hooks/use-realtime'
+import type { AdminAlert, AdminAlertTab } from '@/lib/admin-requests'
 import type { Notificacao } from '@/lib/types'
 
 interface NotificationBellProps {
   onVerTodas?: () => void
+  alerts?: AdminAlert[]
+  onOpenAlert?: (tab:AdminAlertTab,id?:string|null)=>void
 }
 
 // Ícone por tipo de notificação (sms -> Phone, email -> Mail, whatsapp -> MessageSquare, push -> Bell)
@@ -47,7 +50,7 @@ function truncar(texto: string, max = 80): string {
   return texto.length > max ? texto.slice(0, max).trimEnd() + '…' : texto
 }
 
-export function NotificationBell({ onVerTodas }: NotificationBellProps) {
+export function NotificationBell({ onVerTodas, alerts = [], onOpenAlert }: NotificationBellProps) {
   const [notificacoes, setNotificacoes] = useState<Notificacao[]>([])
   const [loading, setLoading] = useState(true)
   const [open, setOpen] = useState(false)
@@ -93,7 +96,7 @@ export function NotificationBell({ onVerTodas }: NotificationBellProps) {
 
   // Últimas 10 para o popover
   const ultimas10 = notificacoes.slice(0, 10)
-  const count = notificacoes.length
+  const count = notificacoes.length + alerts.reduce((sum,alert)=>sum+alert.count,0)
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -128,6 +131,10 @@ export function NotificationBell({ onVerTodas }: NotificationBellProps) {
           <span className="text-xs text-muted-foreground">últimas 24h</span>
         </div>
 
+        {alerts.some(alert=>alert.count>0)&&<div className="border-b p-2 space-y-1">
+          <p className="px-2 text-xs font-semibold text-muted-foreground">Solicitações internas</p>
+          {alerts.filter(alert=>alert.count>0).map(alert=><Button key={alert.tab} variant="ghost" size="sm" className="w-full justify-between h-auto text-left whitespace-normal" onClick={()=>{setOpen(false);onOpenAlert?.(alert.tab,alert.newestId)}}><span className="flex-1">{alert.title}</span><Badge>{alert.count}</Badge><ChevronRight className="size-4 shrink-0"/></Button>)}
+        </div>}
         <ScrollArea className="max-h-[360px]">
           {loading ? (
             <div className="p-6 text-center text-sm text-muted-foreground">

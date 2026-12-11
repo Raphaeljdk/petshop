@@ -12,7 +12,7 @@ export async function GET() {
       db.loyaltyConfig.findUnique({ where: { id: 'default' } }),
       db.bookingRequest.findMany({
         where: { status: { in: ['solicitado', 'confirmado'] } },
-        orderBy: { desiredAt: 'asc' },
+        orderBy: [{ status: 'desc' }, { createdAt: 'desc' }],
         take: 100,
         include: { cliente: { select: { nome: true } }, pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}} },
       }),

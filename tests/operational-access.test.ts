@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { isAndreOperator, isOperationalOperator, isOperationalEmail, canViewAppointments, canScheduleBath, canViewDeliveryAddresses, roleForTeamInvitation } from '../src/lib/operational-access'
+import { isAndreOperator, isOperationalOperator, isOperationalEmail, canViewAppointments, canScheduleBath, canViewDeliveryAddresses, roleForTeamInvitation, invitationHash, invitationHashes, invitationRole } from '../src/lib/operational-access'
 
 describe('permissões individuais do André', () => {
   const andre = { email: 'Andreflavieira21@gmail.com', role: 'KANBAN' }
@@ -41,5 +41,20 @@ describe('perfil operacional do Aleksander', () => {
     expect(roleForTeamInvitation(aleksander.email)).toBe('KANBAN')
     expect(isOperationalOperator({ ...aleksander, role: 'CLIENTE' })).toBe(false)
     expect(roleForTeamInvitation('outro@exemplo.com')).toBe('ADMIN')
+  })
+})
+
+describe('convites com perfil explícito', () => {
+  const hash = 'a'.repeat(64)
+  test('equipe nunca cria administrador mesmo para e-mails sem cadastro anterior', () => {
+    expect(invitationRole('novo@example.test', invitationHash('equipe',hash))).toBe('KANBAN')
+    expect(invitationRole('novo@example.test', hash, true)).toBe('KANBAN')
+    expect(invitationRole('novo@example.test', invitationHash('administrador',hash), true)).toBe('ADMIN')
+    expect(invitationRole('andreflavieira21@gmail.com', invitationHash('administrador',hash))).toBe('KANBAN')
+    expect(invitationRole('novo@example.test', invitationHash('contador',hash))).toBe('CONTADOR')
+  })
+  test('aceitação reconhece todos os formatos e preserva bootstrap administrativo antigo',()=>{
+    expect(invitationHashes(hash)).toEqual([hash,'equipe:'+hash,'administrador:'+hash,'contador:'+hash])
+    expect(invitationRole('novo@example.test',hash)).toBe('ADMIN')
   })
 })

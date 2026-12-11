@@ -473,6 +473,8 @@ model BookingRequest {
   gravataWhatsStatus String @default("aguardando_pagamento")
   gravataWhatsId String?
   gravataWhatsEnviadoEm DateTime?
+  gravataVistaEm DateTime?
+  gravataConcluidaEm DateTime?
   clienteId String
   petKey String
   petName String
@@ -489,6 +491,7 @@ model BookingRequest {
   processo Processo?
   @@unique([clienteId, petKey, desiredAt])
   @@index([status, desiredAt])
+  @@index([gravataConcluidaEm, gravataVistaEm, createdAt])
 }
 
 model ManagementEdition {
