@@ -16,6 +16,7 @@ import {
   TicketPercent,
   FileText,
   Stethoscope,
+  Gift, MessageSquare, HeartHandshake, BookOpen, Megaphone, ChartNoAxesCombined,
 } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { cn } from '@/lib/utils'
@@ -40,11 +41,22 @@ export type TabId =
   | 'equipe'
   | 'relacionamento'
   | 'blog'
+  | 'gravatas'
+  | 'solicitacoes'
+  | 'servicos-portal'
+  | 'clube'
+  | 'vitrine'
+  | 'gestao'
+  | 'indicadores'
 
 interface SidebarCounts {
   novo?: number
   andamento?: number
   notificacoesNaoLidas?: number
+  gravatas?: number
+  solicitacoes?: number
+  blog?: number
+  servicosPortal?: number
 }
 interface SidebarProps {
   active: TabId
@@ -69,6 +81,8 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
         { id: 'kanban', label: 'Kanban de pets', icon: KanbanSquare, badge: counts?.novo },
         { id: 'anamnese', label: 'Ficha de Anamnese', icon: Stethoscope },
         { id: 'agendamentos', label: 'Agendamentos', icon: CalendarClock },
+        { id: 'solicitacoes', label: 'Solicitações de clientes', icon: MessageSquare, badge: counts?.solicitacoes },
+        { id: 'gravatas', label: 'Gravatas personalizadas', icon: Gift, badge: counts?.gravatas },
         { id: 'comandas', label: 'Comandas', icon: FileText },
         { id: 'clientes', label: 'Cadastro de clientes', icon: UsersRound },
       ],
@@ -81,14 +95,19 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
         { id: 'pagamentos', label: 'Pagamentos', icon: CreditCard },
         { id: 'fiscal', label: 'Fiscal e Notas', icon: FileText },
         { id: 'contabilidade', label: 'Contabilidade', icon: ShieldCheck },
-        { id: 'cupons', label: 'Cupons e parceiros', icon: TicketPercent },
+        { id: 'cupons', label: 'Cupons e influenciadores', icon: TicketPercent },
         { id: 'relacionamento', label: 'Relacionamento', icon: UsersRound },
+        { id: 'clube', label: 'Clube Matilha', icon: HeartHandshake },
+        { id: 'servicos-portal', label: 'Planos e vales-presente', icon: Gift, badge: counts?.servicosPortal },
+        { id: 'vitrine', label: 'Vitrine e campanhas', icon: Megaphone },
       ],
     },
     {
       label: 'Gerenciamento',
       items: [
-        { id: 'blog', label: 'Gerenciamento do Blog', icon: FileText },
+        { id: 'gestao', label: 'Gestão da loja', icon: LayoutDashboard },
+        { id: 'indicadores', label: 'Indicadores de vendas', icon: ChartNoAxesCombined },
+        { id: 'blog', label: 'Gerenciamento do Blog', icon: BookOpen, badge: counts?.blog },
         { id: 'equipe', label: 'Equipe e convites', icon: ShieldCheck },
         { id: 'notificacoes', label: 'Notificações', icon: Bell, badge: counts?.notificacoesNaoLidas },
         { id: 'integracoes', label: 'Integrações', icon: Plug },

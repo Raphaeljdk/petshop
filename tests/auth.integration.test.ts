@@ -317,3 +317,61 @@ test('convite de André cria KANBAN com agenda e endereços, sem privilégios de
   })
   expect(otherService.status).toBe(403)
 })
+
+test('convites equipe e administração são separados no servidor, sem elevar funcionários', async () => {
+  const seed=await invite('role-manager')
+  const cookie=cookieOf(await post('/api/auth/register/admin',adminBody('role-manager',seed.code)))
+  for(const [profile,role] of [['equipe','KANBAN'],['administrador','ADMIN'],['contador','CONTADOR']] as const){
+    const name='role-'+profile
+    const issued=await post('/api/admin/convites',{email:email(name),perfil:profile,enviarEmail:false},cookie)
+    expect(issued.status).toBe(201)
+    const {code,invitation}=await issued.json()
+    expect(invitation.role).toBe(role)
+    expect(invitation.tokenHash).toBeUndefined()
+    const registered=await post('/api/auth/register/admin',adminBody(name,code))
+    expect(registered.status).toBe(201)
+    expect((await registered.json()).user.role).toBe(role)
+    if(role==='KANBAN'){
+      const headers={Cookie:cookieOf(registered)}
+      expect((await fetch(base+'/api/admin/gravatas',{headers})).status).toBe(403)
+      expect((await fetch(base+'/api/admin/alertas',{headers})).status).toBe(403)
+      expect((await fetch(base+'/api/admin/cupons',{headers})).status).toBe(403)
+      expect((await fetch(base+'/api/admin/convites',{headers})).status).toBe(403)
+    }
+  }
+})
+
+test('gravatas chegam ao painel mesmo sem WhatsApp, sem expor imagens para clientes ou equipe',async()=>{
+  const seed=await invite('gravata-manager')
+  const cookie=cookieOf(await post('/api/auth/register/admin',adminBody('gravata-manager',seed.code)))
+  const headers={Cookie:cookie}
+  const registered=await post('/api/auth/register',client('gravata-tutor'))
+  expect(registered.status).toBe(201)
+  const clienteId=(await registered.json()).user.clienteId
+  const before=await fetch(base+'/api/admin/alertas',{headers})
+  expect(before.status).toBe(200)
+  const count=(await before.json()).alerts.find((a:any)=>a.tab==='gravatas').count
+  const foto='data:image/png;base64,AAAB'
+  const booking=await db.bookingRequest.create({data:{clienteId,petKey:'teste-gravata',petName:'Pet teste',service:'Banho',desiredAt:new Date(Date.now()+86400000),status:'confirmado',gravataNome:'Teste',gravataIdeia:'Azul',gravataFoto:foto,gravataPrecoCentavos:500,servicoPrecoCentavos:10000}})
+  const path='/api/admin/gravatas'
+  const list=await fetch(base+path,{headers})
+  expect(list.status).toBe(200)
+  const listBody=await list.json()
+  expect(listBody.items.find((i:any)=>i.id===booking.id)?.gravataFoto).toBeUndefined()
+  expect(listBody.items.some((i:any)=>i.id===booking.id)).toBe(true)
+  expect((await fetch(base+path+'?id='+booking.id,{headers:{Cookie:cookieOf(registered)}})).status).toBe(403)
+  const alert=await (await fetch(base+'/api/admin/alertas',{headers})).json()
+  expect(alert.alerts.find((a:any)=>a.tab==='gravatas').count).toBe(count+1)
+  const detail=await (await fetch(base+path+'?id='+booking.id,{headers})).json()
+  expect(detail.item.gravataFoto).toBe(foto)
+  expect(detail.item.pagamento).toContain('não confirmado')
+  const patch=(action:string)=>fetch(base+path,{method:'PATCH',headers:{...headers,Origin:base,'Content-Type':'application/json'},body:JSON.stringify({id:booking.id,action})})
+  expect((await patch('visualizar')).status).toBe(200)
+  const readAlert=await (await fetch(base+'/api/admin/alertas',{headers})).json()
+  expect(readAlert.alerts.find((a:any)=>a.tab==='gravatas').count).toBe(count)
+  expect((await patch('concluir')).status).toBe(200)
+  expect((await db.bookingRequest.findUnique({where:{id:booking.id}}))?.gravataConcluidaEm).not.toBeNull()
+  expect((await patch('reabrir')).status).toBe(200)
+  expect((await db.bookingRequest.findUnique({where:{id:booking.id}}))?.gravataConcluidaEm).toBeNull()
+  await db.bookingRequest.delete({where:{id:booking.id}})
+})

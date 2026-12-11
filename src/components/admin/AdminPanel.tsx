@@ -36,6 +36,10 @@ import { ManagementConsole } from './ManagementConsole'
 import { ClubManagement } from './ClubManagement'
 import { CustomerExperienceAdmin } from './CustomerExperienceAdmin'
 import { PortalEditorialAdmin } from './PortalEditorialAdmin'
+import { GravatasView } from './GravatasView'
+import { AdminAlerts } from './AdminAlerts'
+import { useAdminAlerts } from '@/hooks/use-admin-alerts'
+import type { AdminAlertTab } from '@/lib/admin-requests'
 import { SalesInsights } from '@/components/dashboard/SalesInsights'
 
 function AdminPanelImpl() {
@@ -86,12 +90,30 @@ function AdminPanelImpl() {
     fiscal: 'Fiscal e Notas',
     comandas: 'Comandas',
     contabilidade: 'Contabilidade',
-    cupons: 'Cupons e parceiros',
+    cupons: 'Cupons e influenciadores',
+    gravatas: 'Gravatas personalizadas',
+    solicitacoes: 'Solicitações de clientes',
+    'servicos-portal': 'Planos e vales-presente',
+    clube: 'Clube Matilha',
+    vitrine: 'Vitrine e campanhas',
+    gestao: 'Gestão da loja',
+    indicadores: 'Indicadores de vendas',
     relacionamento: 'Relacionamento',
     equipe: 'Equipe e convites',
     blog: 'Gerenciamento do Blog',
   }
   const user = sessao.user
+  const [gravataId,setGravataId] = useState<string|null>(null)
+  const openAlert = (next:AdminAlertTab,id?:string|null) => {
+    if(next==='gravatas')setGravataId(id??null)
+    setTab(next)
+  }
+  const {alerts,error:alertsError,refresh:refreshAlerts} = useAdminAlerts(user?.role==='ADMIN',openAlert)
+  const alertCount = (next: AdminAlertTab) => alerts.find(a=>a.tab===next)?.count || 0
+  const alertTotal = alerts.reduce((sum,a)=>sum+a.count,0)
+  const sidebarCounts = {...counts, notificacoesNaoLidas:(counts.notificacoesNaoLidas||0)+alertTotal,
+    gravatas:alertCount('gravatas'), solicitacoes:alertCount('solicitacoes'), blog:alertCount('blog'), servicosPortal:alertCount('servicos-portal')}
+
 
   const handleRealtime = useCallback((event: string, data: any) => {
     if (event === 'processo:novo') {
@@ -238,7 +260,7 @@ function AdminPanelImpl() {
                 Ctrl K
               </kbd>
             </Button>
-            <NotificationBell onVerTodas={() => setTab('notificacoes')} />
+            <NotificationBell onVerTodas={() => setTab('notificacoes')} alerts={alerts} onOpenAlert={openAlert} />
             <Button variant="outline" size="sm" onClick={handleLogout} aria-label="Sair da conta" className="h-9 sm:h-9">
               <LogOut className="size-4" /><span className="hidden sm:inline ml-1">Sair</span>
             </Button>
@@ -247,7 +269,7 @@ function AdminPanelImpl() {
       </header>
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
-        <Sidebar active={tab} onChange={setTab} counts={counts} mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
+        <Sidebar active={tab} onChange={next=>{setGravataId(null);setTab(next)}} counts={sidebarCounts} mobileOpen={sidebarOpen} onMobileClose={() => setSidebarOpen(false)} />
         <main id="admin-content" tabIndex={-1} className="app-main flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 custom-scrollbar">
           <div className="tab-transition" key={tab}>
             {tab === 'dashboard' && <InstallAppCard compact className="mb-6" />}
@@ -272,7 +294,7 @@ function AdminPanelImpl() {
             {tab === 'agendamentos' && <AgendamentosView />}
             {tab === 'ecommerce' && <EcommerceView refreshSignal={ecommerceRefreshSignal} />}
             {tab === 'integracoes' && <IntegracoesView />}
-            {tab === 'notificacoes' && <NotificacoesView />}
+            {tab === 'notificacoes' && <><AdminAlerts alerts={alerts} error={alertsError} onOpen={openAlert} onRefresh={refreshAlerts}/><NotificacoesView /></>}
             {tab === 'clientes' && <ClientesView />}
             {tab === 'equipe' && <AdminInvitations />}
             {tab === 'entregas' && <EntregasView refreshSignal={entregasRefreshSignal} />}
@@ -281,10 +303,15 @@ function AdminPanelImpl() {
             {tab === 'comandas' && <ComandasView />}
             {tab === 'contabilidade' && <ContabilidadeView />}
             {tab === 'cupons' && <CuponsView />}
-            {tab === 'dashboard' && <><SalesInsights /><ManagementConsole /><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
+            {tab === 'dashboard' && <><AdminAlerts alerts={alerts} error={alertsError} onOpen={openAlert} onRefresh={refreshAlerts}/><HuskyAssistant onAccount={()=>setTab('dashboard')} onAgenda={()=>setTab('agendamentos')}/></>}
             {tab === 'relacionamento' && <CustomerExperienceAdmin />}
-            {tab === 'relacionamento' && <ClubManagement />}
-            {tab === 'relacionamento' && <><PortalEditorialAdmin section="services" /><EditorialManager /></>}
+            {tab === 'gravatas' && <GravatasView initialId={gravataId} onUpdated={refreshAlerts}/>}
+            {tab === 'solicitacoes' && <CustomerExperienceAdmin section="solicitacoes"/>}
+            {tab === 'clube' && <ClubManagement />}
+            {tab === 'gestao' && <ManagementConsole />}
+            {tab === 'indicadores' && <SalesInsights />}
+            {tab === 'servicos-portal' && <PortalEditorialAdmin section="services" />}
+            {tab === 'vitrine' && <EditorialManager />}
             {tab === 'blog' && <PortalEditorialAdmin section="blog" />}
           </div>
         </main>
@@ -293,7 +320,7 @@ function AdminPanelImpl() {
       <AdminCommandMenu
         open={commandOpen}
         onOpenChange={setCommandOpen}
-        onNavigate={(nextTab) => setTab(nextTab)}
+        onNavigate={(nextTab) => {setGravataId(null);setTab(nextTab)}}
         onAction={(action: AdminCommandAction) => {
           if (action === 'novo-produto') handleNovoProduto()
           if (action === 'novo-agendamento') handleNovoAgendamento()

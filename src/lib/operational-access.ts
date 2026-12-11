@@ -30,3 +30,18 @@ export function canViewDeliveryAddresses(user: OperationalIdentity): boolean {
 export function roleForTeamInvitation(email: string): 'KANBAN' | 'ADMIN' {
   return [...operationalEmails, OLD_ANDRE_OPERATIONS_EMAIL].includes(email.trim().toLowerCase()) ? 'KANBAN' : 'ADMIN'
 }
+
+// Novos convites têm perfil explícito, persistido no prefixo do hash (não no formulário de cadastro).
+export type TeamInviteProfile = 'equipe' | 'administrador' | 'contador'
+export function invitationRole(email: string, tokenHash: string, legacyPendingTeam = false): 'KANBAN' | 'ADMIN' | 'CONTADOR' {
+  if (tokenHash.startsWith('contador:')) return 'CONTADOR'
+  if (tokenHash.startsWith('equipe:') || (legacyPendingTeam && !tokenHash.includes(':'))) return 'KANBAN'
+  // Mantém os convites antigos e nunca promove as contas operacionais conhecidas.
+  return roleForTeamInvitation(email)
+}
+export function invitationHash(profile: TeamInviteProfile, hash: string): string {
+  return profile + ':' + hash
+}
+export function invitationHashes(hash: string): string[] {
+  return [hash, invitationHash('equipe', hash), invitationHash('administrador', hash), invitationHash('contador', hash)]
+}
