@@ -1387,3 +1387,22 @@ model CarouselSignal {
   @@id([sessionDay, banner, step])
   @@index([day, banner, step])
 }
+
+model BathCourtesy {
+  id String @id @default(cuid())
+  code String @unique
+  label String
+  quantity Int
+  used Int @default(0)
+  createdBy String
+  createdAt DateTime @default(now())
+  uses BathCourtesyUse[]
+}
+model BathCourtesyUse {
+  id String @id @default(cuid())
+  courtesyId String
+  processoId String @unique
+  actor String
+  createdAt DateTime @default(now())
+  courtesy BathCourtesy @relation(fields: [courtesyId], references: [id], onDelete: Restrict)
+}
