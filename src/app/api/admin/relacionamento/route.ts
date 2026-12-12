@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       )
     const result = await db.bookingRequest.updateMany({
-      where: { id: data.id, status: 'solicitado' },
+      where: { id: data.id, status: 'solicitado', pagamentoOnlineObrigatorio: false },
       data: {
         status: data.status,
         confirmedAt: data.status === 'confirmado' ? data.confirmedAt : null,
