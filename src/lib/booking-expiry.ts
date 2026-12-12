@@ -1,4 +1,8 @@
 import {db} from '@/lib/db'
+import {getOuCriarConfigPagamento} from '@/lib/mercado-pago'
+import {consultarOrderMercadoPago,cancelarOrderMercadoPago,mapearOrderParaVenda} from '@/lib/mercado-pago-orders'
+import {orderConfereComanda} from '@/lib/comanda-pagamento-policy'
+import {applyPaymentSaleState} from '@/lib/payment-sale-state'
 import {cancelarReservaOnline} from '@/lib/booking-cancelamento'
 
 export const BOOKING_TTL_MS=2*60*60*1000
@@ -8,6 +12,23 @@ export async function expireUnpaidBookings(now=new Date()){
  let cancelled=0
  for(const row of rows){
   try{
+   const snapshot=await db.bookingRequest.findUnique({where:{id:row.id},include:{pagamentoVenda:true}})
+   const sale=snapshot?.pagamentoVenda
+   if(sale?.status==='pendente'&&sale.mercadoPagoId&&!/^SIM[-_]/i.test(sale.mercadoPagoId)){
+    const config=await getOuCriarConfigPagamento()
+    let order=await consultarOrderMercadoPago(sale.mercadoPagoId,config)
+    if(!orderConfereComanda(order.raw,sale))continue
+    let state=mapearOrderParaVenda(order.status,order.statusDetail)
+    if(!state.aprovado&&!state.rejeitado){
+     try{await cancelarOrderMercadoPago(sale.mercadoPagoId,config)}catch{}
+     order=await consultarOrderMercadoPago(sale.mercadoPagoId,config)
+     if(!orderConfereComanda(order.raw,sale))continue
+     state=mapearOrderParaVenda(order.status,order.statusDetail)
+    }
+    if(state.aprovado){await applyPaymentSaleState(sale.id,{status:'concluida',mercadoPagoStatus:'approved'});continue}
+    if(!state.rejeitado)continue
+    await applyPaymentSaleState(sale.id,{status:'cancelada',mercadoPagoStatus:'cancelled'})
+   }
    const changed=await db.$transaction(async tx=>{
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+row.id}))`
