@@ -6,6 +6,7 @@ import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { assertSameOrigin } from '@/lib/auth-http'
 import { selecionarReservaAutomatica } from '@/lib/catalogo-agenda-publica'
 
+import { expireUnpaidBookings } from '@/lib/booking-expiry'
 import { bookingDeposit } from '@/lib/booking-payment'
 import { cancelarReservaOnline } from '@/lib/booking-cancelamento'
 import { inferirCategoriaAgenda } from '@/lib/agenda-servicos'
@@ -16,6 +17,7 @@ export async function GET() {
     const user = await getUsuarioLogado()
     if (!user?.cliente)
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    await expireUnpaidBookings()
     return NextResponse.json(
       await db.bookingRequest.findMany({
         where: { clienteId: user.cliente.id },
@@ -66,6 +68,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Pet não encontrado' }, { status: 404 })
     if ((input.gravataFoto||input.gravataNome) && !input.service.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes('banho'))
       return NextResponse.json({ error: 'A gravata personalizada está disponível nos serviços de banho.' }, { status: 400 })
+    await expireUnpaidBookings()
     const result=await db.$transaction(async tx=>{
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
       const clienteId=user.cliente!.id
