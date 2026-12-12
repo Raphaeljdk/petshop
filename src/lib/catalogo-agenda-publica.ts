@@ -63,7 +63,10 @@ export async function consultarCatalogoPublico(raca: string | null, desiredAt?: 
 }
 
 /** Consulta somente leitura: uma carga da escala e dos bloqueios por dia. Não reserva horário. */
+import {expireUnpaidBookings} from '@/lib/booking-expiry'
+
 export async function consultarHorariosPublicos(raca:string|null,dia:string,chave:string, ignorarId?:string, profissionalId?:string|null, nomeReservado?:string) {
+  await expireUnpaidBookings()
   const configs=await db.servicoEsteticoConfig.findMany()
   const {todos,opcoes}=catalogoPorRaca(configs,raca)
   const servico=opcoes.find(s=>nomeReservado?(s.nome===nomeReservado||s.chave===slugServico(nomeReservado)):s.chave===chave)
