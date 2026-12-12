@@ -19,17 +19,17 @@ export async function POST(req:NextRequest){
   const clienteId=user.cliente.id
   const result=await db.$transaction(async tx=>{
    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+id}))`
-   const b=await tx.bookingRequest.findFirst({where:{id,clienteId,status:'confirmado'},include:{pagamentoVenda:true,processo:{select:{id:true}}}})
+   const b=await tx.bookingRequest.findFirst({where:{id,clienteId,status:{in:['solicitado','confirmado']}},include:{pagamentoVenda:true,processo:{select:{id:true}}}})
    if(!b||(!b.pagamentoOnlineObrigatorio&&((!b.gravataFoto&&!b.gravataNome)||b.gravataPrecoCentavos!==500))||b.servicoPrecoCentavos==null||b.servicoPrecoCentavos<=0)return {error:'Agendamento sem preço confirmado ou sem pagamento online habilitado.',status:409}
    if(b.pagamentoVenda){
     if(b.pagamentoVenda.status==='cancelada')return {error:'Pagamento cancelado. Solicite conciliação à equipe antes de tentar novamente.',status:409}
     return {id:b.pagamentoVenda.id,total:b.pagamentoVenda.total,status:b.pagamentoVenda.status}
    }
-   if(!b.processo&&(!b.confirmedAt||b.confirmedAt<=new Date()))return {error:'Consulte a equipe para o pagamento de um atendimento já iniciado.',status:409}
+   if(!b.processo&&((b.confirmedAt||b.desiredAt)<=new Date()))return {error:'Consulte a equipe para o pagamento de um atendimento já iniciado.',status:409}
    let processoId=b.processo?.id
    if(b.sinalCentavos!=null&&!processoId){
     const a=b.agendamentoId?await tx.agendamento.findUnique({where:{id:b.agendamentoId},include:{profissional:{select:{nome:true}}}}):null
-    if(!a||a.clienteId!==clienteId||a.status!=='confirmado')return {error:'Reserva não disponível para abrir comanda.',status:409}
+    if(!a||a.clienteId!==clienteId||!['agendado','confirmado'].includes(a.status))return {error:'Reserva não disponível para abrir comanda.',status:409}
     const precisaFicha=requiresFichaAtendimento(a.servico)
     const p=await tx.processo.create({data:{agendamentoId:a.id,bookingRequestId:b.id,petId:a.petId,servico:a.servico,valorServico:b.servicoPrecoCentavos/100,responsavel:a.profissional?.nome,requiresFicha:precisaFicha,status:'novo',...(precisaFicha?{ficha:{create:{petId:a.petId,clienteId}}}:{})},select:{id:true}})
     processoId=p.id
