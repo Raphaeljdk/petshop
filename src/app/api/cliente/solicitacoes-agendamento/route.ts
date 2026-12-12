@@ -45,10 +45,10 @@ export async function POST(req: NextRequest) {
         notes: z.string().trim().max(1000).optional(),
         gravataNome: z.string().trim().min(1).max(80).optional(),
         gravataIdeia: z.string().trim().max(400).optional(),
-        gravataFoto: z.string().max(400000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
+        gravataFoto: z.string().max(4000000).regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/).optional(),
       })
       .strict().refine(v=>!v.gravataIdeia||!!(v.gravataFoto||v.gravataNome),'Informe o nome ou a foto da personalização.')
-      .parse(await experienceBody(req, 420000))
+      .parse(await experienceBody(req, 4100000))
     const desired = new Date(input.desiredAt)
     if (
       desired.getTime() <= Date.now() ||
@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
        if ((existente.sinalCentavos != null) !== (input.modalidade === 'sinal')) {
          return {error:'Este horário já tem uma reserva com outra forma de pagamento. Consulte seus agendamentos.',status:409}
        }
-       if(existente.agendamentoId&&existente.status==='confirmado'&&existente.service===input.service&&(!input.profissionalId||await tx.agendamento.findFirst({where:{id:existente.agendamentoId,profissionalId:input.profissionalId},select:{id:true}})))return {booking:existente,reused:true}
+       if(existente.agendamentoId&&['solicitado','confirmado'].includes(existente.status)&&existente.service===input.service&&(!input.profissionalId||await tx.agendamento.findFirst({where:{id:existente.agendamentoId,profissionalId:input.profissionalId},select:{id:true}})))return {booking:existente,reused:true}
        return {error:'Já existe um registro para este pet neste horário. Consulte seus agendamentos ou escolha outra hora.',status:409}
       }
       if(desired<=new Date())return {error:'Este horário já passou. Escolha outro.',status:409}
@@ -84,10 +84,10 @@ export async function POST(req: NextRequest) {
       const fim=new Date(desired.getTime()+servico.duracaoMinutos*60000)
       const conflitos=await tx.agendamento.findMany({where:{petId:pet.id,status:{in:['agendado','confirmado']},dataHora:{gte:new Date(desired.getTime()-1440*60000),lt:fim}},select:{dataHora:true,duracaoMinutos:true}})
       if(conflitos.some(a=>a.dataHora.getTime()+(a.duracaoMinutos??720)*60000>desired.getTime()))return {error:'Este pet já tem um atendimento que coincide com o horário escolhido.',status:409}
-      const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'confirmado',observacoes:input.notes||null}})
+      const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'agendado',observacoes:input.notes||null}})
       const { profissionalId: _preferencia, modalidade, ...bookingInput } = input
-      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'confirmado',confirmedAt:desired,confirmationRef:agendamento.id,reply:'Agendamento confirmado automaticamente pelo portal.',agendamentoId:agendamento.id,sinalCentavos:bookingDeposit(servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0), modalidade),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
-      await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'confirmado_automaticamente',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
+      const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'solicitado',confirmationRef:agendamento.id,reply:'Horário reservado temporariamente. Aguardando pagamento.',agendamentoId:agendamento.id,sinalCentavos:bookingDeposit(servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0), modalidade),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
+      await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'reservado_aguardando_pagamento',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
       return {booking,reused:false}
     },{isolationLevel:'Serializable'})
     if('error'in result)return NextResponse.json({error:result.error},{status:result.status})
