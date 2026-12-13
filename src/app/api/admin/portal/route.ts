@@ -22,6 +22,8 @@ const articleForm = z.object({
   published:z.boolean().default(false),
 })
 const actions = z.discriminatedUnion('action', [
+  z.object({action:z.literal('courtesy-create'),label:z.string().trim().min(2).max(100),quantity:z.number().int().min(1).max(100)}).strict(),
+  z.object({action:z.literal('courtesy-use'),code:z.string().trim().min(1).max(100),processoId:z.string().trim().min(1).max(100)}).strict(),
   articleForm.extend({ action:z.literal('article-create') }).strict(),
   articleForm.extend({ action:z.literal('article-update'), id:z.string().min(1) }).strict(),
   z.object({ action:z.literal('article-unpublish'), id:z.string().min(1) }).strict(),
@@ -60,8 +62,7 @@ export async function GET() {
       db.portalCarePlan.findMany({ orderBy:{ createdAt:'desc' }, take:100 }),
       db.portalCarePlanRequest.findMany({ where:{ status:{ in:['solicitado','ativo'] } }, take:100,
         orderBy:{ createdAt:'desc' }, include:{ plan:{ select:{ title:true,sessions:true } } } }),
-      db.portalGiftRequest.findMany({ where:{ status:{ in:['solicitado','aguardando_pagamento'] } }, take:100,
-        orderBy:{ createdAt:'desc' } }),
+      db.portalGiftRequest.findMany({take:100,orderBy:{createdAt:'desc'},include:{redemptions:true}}),
       db.portalReferralClaim.findMany({ where:{ status:'aguardando_compra' }, take:100,
         orderBy:{ createdAt:'desc' } }),
       db.portalReferralConfig.findUnique({where:{id:'default'}}),
@@ -99,7 +100,8 @@ export async function GET() {
         cronConfigured:Boolean(process.env.CRON_SECRET?.trim()),
       },
     }
-    return NextResponse.json({ articles,plans,requests,gifts,referrals,referralConfig,integrations,blogStories },
+    const courtesies=await db.bathCourtesy.findMany({take:100,orderBy:{createdAt:'desc'},include:{uses:true}})
+    return NextResponse.json({ articles,plans,requests,gifts,referrals,referralConfig,integrations,blogStories,courtesies },
       { headers:{ 'Cache-Control':'private, no-store' } })
   } catch (error) { return experienceError(error) }
 }
@@ -110,6 +112,23 @@ export async function POST(req: NextRequest) {
     const staff = await getUsuarioLogado()
     if (!staff || staff.role !== 'ADMIN') return NextResponse.json({ error:'Acesso negado.' }, { status:403 })
     const data = actions.parse(await experienceBody(req, 250000))
+    if(data.action==='courtesy-create'){
+      const row=await db.bathCourtesy.create({data:{code:'MP-BANHO-'+randomBytes(9).toString('hex').toUpperCase(),label:data.label,quantity:data.quantity,createdBy:staff.id}})
+      return NextResponse.json({note:'Código criado: '+row.code})
+    }
+    if(data.action==='courtesy-use'){
+      const result=await db.$transaction(async tx=>{
+        const row=await tx.bathCourtesy.findUnique({where:{code:data.code.toUpperCase()}})
+        if(!row||row.used>=row.quantity)return {error:'Código inválido ou esgotado.'}
+        const service=await tx.processo.findFirst({where:{id:data.processoId,status:'finalizado'},select:{id:true,servico:true}})
+        if(!service||!service.servico.toLowerCase().includes('banho'))return {error:'Informe um atendimento de banho finalizado.'}
+        const changed=await tx.bathCourtesy.updateMany({where:{id:row.id,used:{lt:row.quantity}},data:{used:{increment:1}}})
+        if(!changed.count)return {error:'Cortesia esgotada.'}
+        await tx.bathCourtesyUse.create({data:{courtesyId:row.id,processoId:service.id,actor:staff.id}})
+        return {note:'Banho de cortesia registrado.'}
+      },{isolationLevel:'Serializable'})
+      return NextResponse.json(result,{status:'error' in result?409:200})
+    }
     if (data.action === 'article-create' || data.action === 'article-update') {
       const article = {
         title:data.title, category:data.category, summary:data.summary, body:data.body,

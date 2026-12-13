@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cancelExpiredPendingSales } from '@/lib/pending-sales'
 
+import {expireUnpaidBookings} from '@/lib/booking-expiry'
+
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 export const maxDuration = 300
@@ -13,7 +15,8 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Não autorizado' }, { status: 401 })
 
   const pending = await cancelExpiredPendingSales()
-  return NextResponse.json({ok:true,pending:{
+  const bookings=await expireUnpaidBookings()
+  return NextResponse.json({ok:true,bookings,pending:{
     checked:pending.checked,cancelled:pending.cancelled,
     cutoff:pending.cutoff.toISOString(),
   }})

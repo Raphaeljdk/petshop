@@ -17,12 +17,12 @@ type PlanRequest = {
   id:string;clienteId:string;petKey:string;status:string;sessionsUsed:number
   plan:{ title:string;sessions:number }
 }
-type Gift = {id:string;clienteId:string;recipientName:string;recipientPhone:string|null;amountCents:number;status:string}
+type Gift = {id:string;clienteId:string;recipientName:string;recipientPhone:string|null;amountCents:number;status:string;voucherCode:string|null;balanceCents:number;redemptions:{id:string;amountCents:number;status:string}[]}
 type Referral = {id:string;invitedId:string;status:string}
 type PetBlogStory = {id:string;title:string;notes:string|null;imageData:string|null;blogStatus:string;createdAt:string}
 type PortalAdmin = {
   articles:Article[];plans:Array<{id:string;title:string;priceCents:number;active:boolean}>
-  requests:PlanRequest[];gifts:Gift[];referrals:Referral[];blogStories:PetBlogStory[]
+  courtesies:{id:string;code:string;label:string;quantity:number;used:number;uses:{id:string;processoId:string}[]}[];requests:PlanRequest[];gifts:Gift[];referrals:Referral[];blogStories:PetBlogStory[]
   referralConfig:{active:boolean;awardCents:number;minimumPurchaseCents:number;validDays:number}|null
   integrations?:{
     subscriptions:{enabled:boolean;configured:boolean;validatedEndToEnd:boolean}
@@ -50,6 +50,10 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
   const [sessions,setSessions]=useState('4')
   const [duration,setDuration]=useState('30')
   const [price,setPrice]=useState('100')
+  const [courtesyLabel,setCourtesyLabel]=useState('')
+  const [courtesyQuantity,setCourtesyQuantity]=useState('1')
+  const [courtesyCode,setCourtesyCode]=useState('')
+  const [courtesyProcess,setCourtesyProcess]=useState('')
   const [giftExpiry,setGiftExpiry]=useState<Record<string,string>>({})
   const [reference,setReference]=useState('')
   const [processId,setProcessId]=useState('')
@@ -260,19 +264,33 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
           <label className="block space-y-1 text-xs">Referência do pagamento conferido<Input value={reference} onChange={(e)=>setReference(e.target.value)}/></label>
           {data?.gifts.map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
             <div><strong>{g.recipientName}</strong><p>{money(g.amountCents)} · {g.status} · Cliente {g.clienteId}</p><p>{g.recipientPhone ? 'Telefone: +' + g.recipientPhone : 'Vale anterior à exigência de telefone'}</p></div>
-            <div className="flex flex-wrap gap-2">
+            {g.voucherCode&&<div><p>Código: <strong>{g.voucherCode}</strong></p><p>Saldo: {money(g.balanceCents)}</p>{g.redemptions.map(r=><p key={r.id}>{money(r.amountCents)} · {r.status}</p>)}</div>}
+            {['solicitado','aguardando_pagamento'].includes(g.status)&&<div className="flex flex-wrap gap-2">
               <label>Validade acordada (opcional)<Input type="date" value={giftExpiry[g.id]||''} onChange={e=>setGiftExpiry({...giftExpiry,[g.id]:e.target.value})}/></label>
               <Button size="sm" disabled={busy||reference.trim().length<4}
                 onClick={()=>void submit({...(giftExpiry[g.id]?{expiresAt:new Date(giftExpiry[g.id]+'T23:59:59-03:00').toISOString()}:{}),action:'gift-review',id:g.id,status:'pago',paymentVerified:true,paymentReference:reference})}>Confirmar pagamento</Button>
               <Button size="sm" variant="outline" disabled={busy}
                 onClick={()=>void submit({action:'gift-review',id:g.id,status:'aguardando_pagamento',paymentVerified:false})}>Aguardar</Button>
-            </div>
+            </div>}
           </div>)}
           {data?.referrals.map((r)=><div key={r.id} className="flex flex-wrap justify-between gap-2 rounded-lg border p-3 text-xs">
             <p>Indicação de cliente {r.invitedId} · {r.status}</p>
             <Button size="sm" variant="outline" disabled={busy} onClick={()=>void submit({action:'referral-review',id:r.id})}>Verificar compra paga</Button>
           </div>)}
           <p className="text-xs text-muted-foreground">Vale-presente tem resgate programado no checkout, mas ainda exige homologação de pagamento, saldo, cancelamento e conciliação fiscal antes de liberar para clientes.</p>
+        </div>
+      </details>
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer font-semibold">Banhos gratuitos por código</summary>
+        <div className="space-y-3 mt-3">
+          <label>Identificação<Input value={courtesyLabel} onChange={e=>setCourtesyLabel(e.target.value)}/></label>
+          <label>Quantidade<Input type="number" min="1" max="100" value={courtesyQuantity} onChange={e=>setCourtesyQuantity(e.target.value)}/></label>
+          <Button disabled={busy||courtesyLabel.trim().length<2} onClick={()=>void submit({action:'courtesy-create',label:courtesyLabel,quantity:Number(courtesyQuantity)})}>Gerar código</Button>
+          <label>Código<Input value={courtesyCode} onChange={e=>setCourtesyCode(e.target.value)}/></label>
+          <label>ID do atendimento finalizado<Input value={courtesyProcess} onChange={e=>setCourtesyProcess(e.target.value)}/></label>
+          <Button disabled={busy||!courtesyCode||!courtesyProcess} onClick={()=>void submit({action:'courtesy-use',code:courtesyCode,processoId:courtesyProcess})}>Registrar utilização</Button>
+          <p className="text-xs text-muted-foreground">Controle administrativo de cortesias. Não altera valores da comanda automaticamente.</p>
+          {data?.courtesies.map(c=><div key={c.id} className="border rounded p-3"><strong>{c.label} · {c.code}</strong><p>{c.quantity-c.used} disponíveis · {c.used} utilizados</p>{c.uses.map(u=><p key={u.id} className="text-xs">Atendimento {u.processoId}</p>)}</div>)}
         </div>
       </details>
       <details className="rounded-lg border p-3">

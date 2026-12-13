@@ -206,12 +206,12 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                   }),
                 })
                 trackStoreEvent(reserva.status==='confirmado'?'schedule':'booking_request',{id:reserva.id})
-                toast.success('Agendamento confirmado! Realize o pagamento para concluir a parte financeira.')
+                toast.success('Horário reservado. Conclua o pagamento para confirmar o agendamento.')
                 onBooked?.()
                 setDesired('')
                 setNotes(''); setPersonalizar(false); setGravataFoto(null); setGravataNome(''); setGravataIdeia('')
                 await load()
-                try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:reserva.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error('Sua reserva foi confirmada. '+(e instanceof Error?e.message:'Abra o pagamento em Meus Agendamentos.'))}
+                try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:reserva.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error('Seu horário está reservado, aguardando pagamento. '+(e instanceof Error?e.message:'Abra o pagamento em Meus Agendamentos.'))}
               }
             } catch (error) {
               toast.error((error as Error).message)
@@ -300,7 +300,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
             <p className="text-sm text-muted-foreground">Uma gravata normal já está inclusa no banho, sem custo adicional. A personalização com foto, nome ou ambos é opcional.</p>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={personalizar} onChange={e=>{setPersonalizar(e.target.checked);if(!e.target.checked){setGravataFoto(null);setGravataNome('');setGravataIdeia('')}}}/>Quero personalizar minha gravata com foto, nome ou os dois</label>
             {personalizar&&<div className="space-y-1"><label htmlFor="gravata-nome" className="text-sm font-medium">Nome para personalizar (opcional)</label><Input id="gravata-nome" maxLength={80} placeholder="Ex.: Gyda" value={gravataNome} onChange={e=>setGravataNome(e.target.value)}/><p className="text-xs text-muted-foreground">Informe um nome, envie uma foto ou escolha os dois pelo mesmo valor de R$ 5,00.</p></div>}
-            {personalizar && <div className="space-y-2"><label htmlFor="gravata-foto" className="flex items-center gap-2 text-sm font-medium"><Camera className="size-4"/>Envie a foto (opcional)</label><Input id="gravata-foto" type="file" accept="image/jpeg,image/png,image/webp" disabled={fotoBusy||busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setFotoBusy(true);setGravataFoto(null);let url='';try{if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('Envie JPG, PNG ou WebP de até 10 MB.');url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();const canvas=document.createElement('canvas');const scale=Math.min(1,640/Math.max(img.width,img.height));canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));const ctx=canvas.getContext('2d');if(!ctx)throw Error('Não foi possível abrir a foto.');ctx.drawImage(img,0,0,canvas.width,canvas.height);const foto=canvas.toDataURL('image/jpeg',0.8);if(foto.length>400000)throw Error('Escolha uma foto menor.');setGravataFoto(foto)}catch(e){toast.error(e instanceof Error?e.message:'Foto inválida.')}finally{if(url)URL.revokeObjectURL(url);setFotoBusy(false)}}}/>{gravataFoto&&<img src={gravataFoto} alt="Prévia da foto para a gravata" className="size-24 rounded-lg object-contain border"/>}</div>}
+            {personalizar && <div className="space-y-2"><label htmlFor="gravata-foto" className="flex items-center gap-2 text-sm font-medium"><Camera className="size-4"/>Envie a foto (opcional)</label><Input id="gravata-foto" type="file" accept="image/jpeg,image/png,image/webp" disabled={fotoBusy||busy} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;setFotoBusy(true);setGravataFoto(null);let url='';try{if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2900000)throw Error('Envie JPG, PNG ou WebP de até 2,9 MB.');url=URL.createObjectURL(file);const img=new Image();img.src=url;await img.decode();const foto=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(Error('Foto inválida.'));reader.onerror=()=>reject(Error('Não foi possível ler a foto.'));reader.readAsDataURL(file)});if(foto.length>4000000)throw Error('Escolha uma foto menor.');setGravataFoto(foto)}catch(e){toast.error(e instanceof Error?e.message:'Foto inválida.')}finally{if(url)URL.revokeObjectURL(url);setFotoBusy(false)}}}/>{gravataFoto&&<img src={gravataFoto} alt="Prévia da foto para a gravata" className="size-24 rounded-lg object-contain border"/>}</div>}
             {personalizar&&<div className="space-y-2"><label htmlFor="gravata-ideia" className="text-sm font-medium">Nos informe sua ideia</label><Textarea id="gravata-ideia" rows={3} maxLength={400} placeholder="Ex.: tema de aniversário, nome do pet, cores favoritas ou uma frase especial..." value={gravataIdeia} onChange={e=>setGravataIdeia(e.target.value)}/><p className="text-xs text-muted-foreground">A gravata será preparada pela equipe após a confirmação do pagamento integral e colocada no seu pet ao finalizar o banho. O nome, a foto e a ideia ficam registrados no agendamento.</p></div>}
           </section>}
           {!directMode && selecionado && <fieldset className="space-y-2 rounded-lg border p-3 sm:col-span-2">
@@ -315,7 +315,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                 </span>
               </label>
             })}
-            <p className="text-xs text-muted-foreground">Após confirmar, escolha Pix ou cartão.</p>
+            <p className="text-xs text-muted-foreground">Reserve o horário e pague via Pix ou cartão para confirmar.</p>
           </fieldset>}
           <Button
             type="submit"
@@ -328,12 +328,12 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
             {busy
               ? 'Enviando...'
               : directMode
-                ? 'Confirmar agendamento'
-                : 'Confirmar agendamento'}
+                ? 'Reservar e pagar'
+                : 'Reservar e pagar'}
           </Button>
         </form>
 
-        {pagamento&&<PagamentoCheckout key={pagamento.id} vendaId={pagamento.id} total={pagamento.total} onAprovado={()=>{setPagamento(null);void load()}} onCancelar={()=>{setPagamento(null);void load()}}/>}
+        {pagamento&&<PagamentoCheckout key={pagamento.id} vendaId={pagamento.id} total={pagamento.total} onAprovado={()=>{setPagamento(null);void load();onBooked?.()}} onCancelar={()=>{setPagamento(null);void load()}}/>}
 
         {!pets.length && (
           <p className="text-sm text-muted-foreground">
@@ -347,7 +347,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="font-semibold">{b.petName} · {b.service}</h3>
                 <span className="rounded-full bg-primary/10 px-3 py-1 text-xs">
-                  {b.status === 'solicitado' ? 'Aguardando confirmação' : b.status==='confirmado'?'Agendado':b.status}
+                  {b.status === 'solicitado' ? (b.pagamentoOnlineObrigatorio?'Aguardando pagamento':'Aguardando confirmação') : b.status==='confirmado'?'Agendado':b.status}
                 </span>
               </div>
               <p className="mt-2 text-sm">{b.status==='solicitado'?'Preferência:':'Data agendada:'} {dateLabel(b.confirmedAt||b.desiredAt)}</p>
@@ -364,7 +364,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                 {b.servicoPrecoCentavos!=null&&<p className="font-semibold">Total do agendamento: {preco(b.servicoPrecoCentavos+(b.gravataPrecoCentavos||0))}</p>}
                 {b.sinalCentavos!=null&&<p>Sinal: {preco(b.sinalCentavos)} · Saldo na comanda: {preco((b.servicoPrecoCentavos||0)+(b.gravataPrecoCentavos||0)-b.sinalCentavos)}</p>}
                 {!!b.gravataPrecoCentavos&&<p className="text-xs text-muted-foreground">{b.pagamentoVenda?.status==='concluida'&&b.pagamentoVenda.mercadoPagoStatus==='approved'?(b.sinalCentavos!=null?'Sinal recebido. Consulte o saldo da comanda.':'Pagamento confirmado. A gravata será colocada no pet ao finalizar o banho.'):'Personalização aguardando pagamento integral.'}</p>}
-                {b.status==='confirmado'&&b.servicoPrecoCentavos!=null&&b.servicoPrecoCentavos>0&&(!b.pagamentoVenda||b.pagamentoVenda.status==='pendente')&&<Button size="sm" disabled={busy} onClick={async()=>{setBusy(true);try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:b.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível abrir pagamento.')}finally{setBusy(false)}}}>{b.sinalCentavos!=null?'Pagar sinal de 50%':b.gravataPrecoCentavos?'Pagar serviço e gravata':'Pagar valor integral'}</Button>}
+                {['solicitado','confirmado'].includes(b.status)&&b.servicoPrecoCentavos!=null&&b.servicoPrecoCentavos>0&&(!b.pagamentoVenda||b.pagamentoVenda.status==='pendente')&&<Button size="sm" disabled={busy} onClick={async()=>{setBusy(true);try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:b.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error(e instanceof Error?e.message:'Não foi possível abrir pagamento.')}finally{setBusy(false)}}}>{b.sinalCentavos!=null?'Pagar sinal de 50%':b.gravataPrecoCentavos?'Pagar serviço e gravata':'Pagar valor integral'}</Button>}
               </div>}
               {b.reply && (
                 <p className="mt-2 break-words text-sm">Resposta da loja: {b.reply}</p>

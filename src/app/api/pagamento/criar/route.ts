@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
 
     const venda = await db.venda.findUnique({
       where: { id: vendaId },
-      include: { itens: { include: { produto: true } }, bookingPagamento:{select:{id:true,status:true}},cliente:{select:{email:true}},comandaProcesso:{select:{comandaFechadaEm:true,status:true}} },
+      include: { itens: { include: { produto: true } }, bookingPagamento:{select:{id:true,status:true,createdAt:true,pagamentoOnlineObrigatorio:true}},cliente:{select:{email:true}},comandaProcesso:{select:{comandaFechadaEm:true,status:true}} },
     })
 
     if (!venda) {
@@ -76,6 +76,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
     }
 
+    if(venda.bookingPagamento?.pagamentoOnlineObrigatorio && venda.bookingPagamento.status==='solicitado' && Date.now()-venda.bookingPagamento.createdAt.getTime()>=7200000)
+      return NextResponse.json({error:'Reserva expirada após duas horas. Escolha outro horário.'},{status:409})
     if (await cancelExpiredPendingSale(venda.id)) {
       return NextResponse.json(
         {
@@ -130,7 +132,7 @@ export async function POST(req: NextRequest) {
 
     const config = await getOuCriarConfigPagamento()
 
-    if((venda.comandaProcessoId||venda.bookingPagamento)&&((venda.bookingPagamento&&venda.bookingPagamento.status!=='confirmado')||config.mercadoPagoSandbox||!(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())||(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())?.startsWith('TEST-')))return NextResponse.json({error:'Pagamento real da comanda ou agendamento indisponível.'},{status:409})
+    if((venda.comandaProcessoId||venda.bookingPagamento)&&((venda.bookingPagamento&&!['solicitado','confirmado'].includes(venda.bookingPagamento.status))||config.mercadoPagoSandbox||!(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())||(process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim())?.startsWith('TEST-')))return NextResponse.json({error:'Pagamento real da comanda ou agendamento indisponível.'},{status:409})
     if (metodo === 'pix' && !config.pixAtivo) {
       return NextResponse.json({ error: 'PIX desativado' }, { status: 400 })
     }
@@ -145,7 +147,7 @@ export async function POST(req: NextRequest) {
     if (valorRestante <= 0) return NextResponse.json({ error:'Venda já coberta por vale-presente; não gere outra cobrança.' },{status:409})
     // Reserva o canal online antes de chamar o gateway externo, impedindo conciliação POS concorrente.
     if(venda.comandaProcessoId||venda.bookingPagamento){
-      const claim=await db.venda.updateMany({where:{id:venda.id,status:'pendente',posPagamentoId:null},data:{pagamentoOnlineIniciadoEm:new Date()}})
+      const claim=await db.venda.updateMany({where:{id:venda.id,status:'pendente',posPagamentoId:null,...(venda.bookingPagamento?{bookingPagamento:{is:{status:{in:['solicitado','confirmado']},OR:[{status:'confirmado'},{createdAt:{gt:new Date(Date.now()-7200000)}}]}}}: {})},data:{pagamentoOnlineIniciadoEm:new Date()}})
       if(claim.count!==1)return NextResponse.json({error:'Venda já conciliada ou indisponível para cobrança.'},{status:409})
     }
     const resultado = await criarOrderMercadoPago(

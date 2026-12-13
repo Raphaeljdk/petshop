@@ -78,6 +78,17 @@ export async function applyPaymentSaleState(
           updatedAt: new Date(),
         },
       })
+      if (result.status === 'concluida' && result.mercadoPagoStatus === 'approved' && result.mercadoPagoId && !/^SIM[-_]/i.test(result.mercadoPagoId)) {
+        const booking = await tx.bookingRequest.findUnique({where:{pagamentoVendaId:vendaId}})
+        if (booking?.agendamentoId && booking.status === 'solicitado' && booking.pagamentoOnlineObrigatorio &&
+            result.clienteId === booking.clienteId && (booking.servicoPrecoCentavos ?? 0) > 0 &&
+            Math.round(result.total * 100) === (booking.sinalCentavos ?? ((booking.servicoPrecoCentavos ?? 0) + booking.gravataPrecoCentavos))) {
+          const changed = await tx.agendamento.updateMany({where:{id:booking.agendamentoId,status:'agendado'},data:{status:'confirmado'}})
+          if (changed.count) {
+            await tx.bookingRequest.update({where:{id:booking.id},data:{status:'confirmado',confirmedAt:booking.desiredAt,reply:'Pagamento aprovado. Agendamento confirmado.'}})
+          }
+        }
+      }
       if(patch.status==='concluida'&&current.status==='pendente')
         await awardReferralForPaidSale(tx,vendaId)
       return {result,productIds:firstPendingCancellation
