@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "if [ \"$VERCEL_ENV\" != \"preview\" ]; then bun run diagnostico:pedidos:build || exit 1; fi; bun run build",
+  "buildCommand": "bun run build:code-only",
   "crons": [
     {
       "path": "/api/cron/cancelar-pendentes",
