@@ -9,9 +9,10 @@ export async function GET() {
     if (!user) throw new AuthError('Entre na sua conta.', 401)
     if (user.role !== 'ADMIN') throw new AuthError('Acesso permitido apenas à administração.', 403)
     const gravatas = {...gravataAtivaWhere, gravataVistaEm:null}
-    const bookings = {status:'solicitado'}
+    const bookings = {status:'solicitado',pagamentoOnlineObrigatorio:false}
     const blog = {blogStatus:'pendente', blogConsentAt:{not:null}}
     const portal = {status:'solicitado'}
+    const vales = {status:{in:['solicitado','aguardando_pagamento']}}
     const newest = {createdAt:'desc' as const}
     const [gravatasCount, gravata, bookingCount, booking, blogCount, story,
       planCount, plan, giftCount, gift] = await Promise.all([
@@ -23,15 +24,15 @@ export async function GET() {
       db.portalPetMemory.findFirst({where:blog, select:{id:true}, orderBy:newest}),
       db.portalCarePlanRequest.count({where:portal}),
       db.portalCarePlanRequest.findFirst({where:portal, select:{id:true,createdAt:true}, orderBy:newest}),
-      db.portalGiftRequest.count({where:portal}),
-      db.portalGiftRequest.findFirst({where:portal, select:{id:true,createdAt:true}, orderBy:newest}),
+      db.portalGiftRequest.count({where:vales}),
+      db.portalGiftRequest.findFirst({where:vales, select:{id:true,createdAt:true}, orderBy:newest}),
     ])
     const latestPortal = !plan ? gift : !gift ? plan : plan.createdAt > gift.createdAt ? plan : gift
     const alerts: AdminAlert[] = [
       {tab:'gravatas', title:'Novas personalizações de gravatas', count:gravatasCount, newestId:gravata?.id??null},
       {tab:'solicitacoes', title:'Solicitações de agendamento', count:bookingCount, newestId:booking?.id??null},
       {tab:'blog', title:'Histórias aguardando aprovação', count:blogCount, newestId:story?.id??null},
-      {tab:'servicos-portal', title:'Pedidos de planos e vales-presente', count:planCount+giftCount, newestId:latestPortal?.id??null},
+      {tab:'servicos-portal', title:giftCount ? 'Vales sem pagamento confirmado ('+giftCount+') e planos ('+planCount+')' : 'Pedidos de planos', count:planCount+giftCount, newestId:latestPortal?.id??null},
     ]
     return authJson({alerts})
   } catch(error) { return authFailure(error) }

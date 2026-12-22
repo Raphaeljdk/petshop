@@ -10,7 +10,7 @@ import { expireUnpaidBookings } from '@/lib/booking-expiry'
 import { bookingDeposit } from '@/lib/booking-payment'
 import { cancelarReservaOnline } from '@/lib/booking-cancelamento'
 import { inferirCategoriaAgenda } from '@/lib/agenda-servicos'
-import { horarioNoIntervalo } from '@/lib/agenda-horarios-portal'
+import { horarioNoIntervalo, podeAgendar } from '@/lib/agenda-horarios-portal'
 
 export async function GET() {
   try {
@@ -53,11 +53,11 @@ export async function POST(req: NextRequest) {
       .parse(await experienceBody(req, 4100000))
     const desired = new Date(input.desiredAt)
     if (
-      desired.getTime() <= Date.now() ||
+       !podeAgendar(desired,'CLIENTE') ||
       desired.getTime() > Date.now() + 180 * 86400000
     )
       return NextResponse.json(
-        { error: 'Escolha uma data futura nos próximos seis meses.' },
+        { error: 'Escolha um horário a partir de amanhã, nos próximos seis meses.' },
         { status: 400 },
       )
     if(!horarioNoIntervalo(desired))return NextResponse.json({error:'Escolha um horário em intervalos de 10 minutos.'},{status:400})
@@ -80,7 +80,7 @@ export async function POST(req: NextRequest) {
        if(existente.agendamentoId&&['solicitado','confirmado'].includes(existente.status)&&existente.service===input.service&&(!input.profissionalId||await tx.agendamento.findFirst({where:{id:existente.agendamentoId,profissionalId:input.profissionalId},select:{id:true}})))return {booking:existente,reused:true}
        return {error:'Já existe um registro para este pet neste horário. Consulte seus agendamentos ou escolha outra hora.',status:409}
       }
-      if(desired<=new Date())return {error:'Este horário já passou. Escolha outro.',status:409}
+      if(!podeAgendar(desired,'CLIENTE'))return {error:'Este horário já passou. Escolha outro.',status:409}
       const reserva=await selecionarReservaAutomatica(tx,pet.raca,input.service,desired,undefined,input.profissionalId)
       if(!reserva)return {error:'O horário não está mais disponível. Atualize a agenda e escolha outro.',status:409}
       const {servico,profissionalId}=reserva

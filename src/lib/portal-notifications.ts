@@ -22,7 +22,7 @@ export async function enqueueAppointmentReminders(now=new Date()){
   const lower=new Date(now.getTime()+18*3600000)
   const upper=new Date(now.getTime()+42*3600000)
   const rows=await db.agendamento.findMany({where:{
-    dataHora:{gte:lower,lte:upper},status:{in:['agendado','confirmado']},
+    bookingRequest:{isNot:{pagamentoOnlineObrigatorio:true,status:"solicitado"}},dataHora:{gte:lower,lte:upper},status:{in:['agendado','confirmado']},
   },include:{pet:{select:{nome:true}},cliente:{select:{id:true,nome:true}}},take:150})
   let queued=0
   for(const row of rows){

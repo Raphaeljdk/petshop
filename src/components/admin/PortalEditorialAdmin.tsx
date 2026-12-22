@@ -17,7 +17,7 @@ type PlanRequest = {
   id:string;clienteId:string;petKey:string;status:string;sessionsUsed:number
   plan:{ title:string;sessions:number }
 }
-type Gift = {id:string;clienteId:string;recipientName:string;recipientPhone:string|null;amountCents:number;status:string;voucherCode:string|null;balanceCents:number;redemptions:{id:string;amountCents:number;status:string}[]}
+type Gift = {createdAt:string;paidAt:string|null;id:string;clienteId:string;recipientName:string;recipientPhone:string|null;amountCents:number;status:string;voucherCode:string|null;balanceCents:number;redemptions:{id:string;amountCents:number;status:string}[]}
 type Referral = {id:string;invitedId:string;status:string}
 type PetBlogStory = {id:string;title:string;notes:string|null;imageData:string|null;blogStatus:string;createdAt:string}
 type PortalAdmin = {
@@ -258,12 +258,13 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
           })}>Salvar valor e regras de indicação</Button>
         </div>
       </details>
-      <details className="rounded-lg border p-3">
+      <details open={data?.gifts.some(g=>['solicitado','aguardando_pagamento'].includes(g.status))} className="rounded-lg border p-3">
         <summary className="cursor-pointer font-semibold">Vales-presente e indicações</summary>
+        <p className="mt-2 text-sm">Uma solicitação não comprova pagamento. Confira o recebimento antes de liberar o crédito.</p>
         <div className="mt-3 space-y-3">
           <label className="block space-y-1 text-xs">Referência do pagamento conferido<Input value={reference} onChange={(e)=>setReference(e.target.value)}/></label>
           {data?.gifts.map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
-            <div><strong>{g.recipientName}</strong><p>{money(g.amountCents)} · {g.status} · Cliente {g.clienteId}</p><p>{g.recipientPhone ? 'Telefone: +' + g.recipientPhone : 'Vale anterior à exigência de telefone'}</p></div>
+            <div><strong>{g.recipientName}</strong><p>Solicitado em {new Date(g.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p><p>{g.paidAt?'Pagamento registrado em '+new Date(g.paidAt).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem pagamento registrado'}</p><p>{money(g.amountCents)} · {g.status} · Cliente {g.clienteId}</p><p>{g.recipientPhone ? 'Telefone: +' + g.recipientPhone : 'Vale anterior à exigência de telefone'}</p></div>
             {g.voucherCode&&<div><p>Código: <strong>{g.voucherCode}</strong></p><p>Saldo: {money(g.balanceCents)}</p>{g.redemptions.map(r=><p key={r.id}>{money(r.amountCents)} · {r.status}</p>)}</div>}
             {['solicitado','aguardando_pagamento'].includes(g.status)&&<div className="flex flex-wrap gap-2">
               <label>Validade acordada (opcional)<Input type="date" value={giftExpiry[g.id]||''} onChange={e=>setGiftExpiry({...giftExpiry,[g.id]:e.target.value})}/></label>

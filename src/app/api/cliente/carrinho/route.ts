@@ -1,3 +1,4 @@
+import { precoDaCompra } from '@/lib/regras-balcao'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getClienteLogado, getUsuarioLogado } from '@/lib/auth-helpers'
@@ -205,7 +206,7 @@ export async function POST(req: NextRequest) {
         return {
           produtoId: produto.id,
           quantidade: item.quantidade,
-          precoUnit: produto.precoPromo ?? produto.preco,
+          precoUnit: precoDaCompra(produto, Boolean(cupomCodigo?.trim())),
           estoqueConfirmado: estoqueDisponivel,
         }
       })
