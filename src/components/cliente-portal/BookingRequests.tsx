@@ -12,6 +12,7 @@ import { toast } from 'sonner'
 import { AgendaDateTimePicker } from './AgendaDateTimePicker'
 import { horarioSolicitavel } from '@/lib/agenda-horarios-portal'
 import { bookingDeposit, type BookingPaymentMode } from '@/lib/booking-payment'
+import { combinarServicos, separadorReserva } from '@/lib/servicos-reserva'
 import { PagamentoCheckout } from './PagamentoCheckout'
 
 export type Booking = {
@@ -53,7 +54,7 @@ const dateLabel = (value: string) =>
     timeStyle: 'short',
   })
 
-export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
+export function BookingRequests({onBooked,versao=0}:{onBooked?:()=>void;versao?:number}={}) {
   const [bookings, setBookings] = useState<Booking[]>([])
   const [historicoServicos, setHistoricoServicos] = useState<Array<{ petId: string; servico: string; status: string; dataHora: string }>>([])
   const [pets, setPets] = useState<{ id: string; nome: string; raca?:string|null; ativo?:boolean }[]>([])
@@ -116,7 +117,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
       if (document.visibilityState === 'visible') void load()
     }, 60000)
     return () => clearInterval(timer)
-  }, [load])
+  }, [load,versao])
 
   useEffect(() => {
     let cancelado = false
@@ -144,8 +145,20 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
     .map(item => item.servico.trim()))).slice(0, 4)
 
   const disponiveis = catalogo?.opcoes ?? catalogo?.servicos ?? []
-  const selecionado = disponiveis.find(s => s.nome === service)
-  const horarioDisponivel=Boolean(desired&&horarioConsultado===desired&&catalogo?.servicos.some(s=>s.nome===service))
+  const selecionado = combinarServicos(disponiveis, service)
+  const nomes = service ? service.split(separadorReserva) : []
+  function alternarServico(nome: string) {
+    const proxima = (nomes.includes(nome) ? nomes.filter(n => n !== nome) : [...nomes, nome]).join(separadorReserva)
+    if (proxima && !combinarServicos(disponiveis, proxima)) {
+      toast.error('Esta combinação excede o limite da agenda. Selecione menos serviços.')
+      return
+    }
+    setService(proxima)
+    setDesired('')
+    setHorarioConsultado('')
+    if (!proxima.toLowerCase().includes('banho')) setPersonalizar(false)
+  }
+  const horarioDisponivel=Boolean(desired&&horarioConsultado===desired&&selecionado?.itens.every(item=>catalogo?.servicos.some(s=>s.chave===item.chave)))
   const racaPet=pets.find(p=>p.id===petKey)?.raca
   const banho = Boolean(selecionado?.nome.toLowerCase().includes('banho'))
   const adicional = banho && personalizar ? 500 : 0
@@ -167,7 +180,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
           <p className="text-sm text-muted-foreground">
             {directMode
               ? 'Escolha pet, serviço, data e horário. O Siggma valida o expediente antes de confirmar.'
-              : 'Escolha o pet, veja os serviços disponíveis para a raça e depois selecione a data. O horário disponível é reservado automaticamente. Depois, realize o pagamento.'}
+              : 'Selecione um ou mais serviços para o mesmo pet. Escolha um horário para a visita e pague tudo de uma vez.'}
           </p>
         </div>
 
@@ -175,6 +188,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
           className="grid gap-3 sm:grid-cols-2"
           onSubmit={async (e) => {
             e.preventDefault()
+            if (busy || (!directMode && (!selecionado || !horarioDisponivel || consultando || pagamento))) return
             setBusy(true)
             try {
               if (directMode) {
@@ -199,6 +213,8 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                     modalidade,
                     petKey,
                     service,
+                    precoVisto: selecionado?.precoCentavos,
+                    minutosVistos: selecionado?.duracaoMinutos,
                     ...(profissionalId?{profissionalId}:{}),
                     desiredAt: new Date(desired + ':00-03:00').toISOString(),
                     notes,
@@ -209,7 +225,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                 toast.success('Horário reservado. Conclua o pagamento para confirmar o agendamento.')
                 onBooked?.()
                 setDesired('')
-                setNotes(''); setPersonalizar(false); setGravataFoto(null); setGravataNome(''); setGravataIdeia('')
+                setService(''); setNotes(''); setPersonalizar(false); setGravataFoto(null); setGravataNome(''); setGravataIdeia('')
                 await load()
                 try{const v=await portalRequest<{id:string;total:number;status:string}>('/api/cliente/solicitacoes-agendamento/pagamento',{method:'POST',body:JSON.stringify({id:reserva.id})});if(v.status==='pendente')setPagamento(v);await load()}catch(e){toast.error('Seu horário está reservado, aguardando pagamento. '+(e instanceof Error?e.message:'Abra o pagamento em Meus Agendamentos.'))}
               }
@@ -238,10 +254,10 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
           </div>
 
           <div>
-            <label htmlFor="request-service" className="text-sm font-medium">Serviço</label>
+            <span id="servicos-label" className="text-sm font-medium">Serviços da visita</span>
             {directMode ? (
               <select
-                id="request-service"
+                id="request-service" aria-labelledby="servicos-label"
                 required
                 className="mt-1 h-11 w-full rounded-md border bg-background px-3"
                 value={serviceId}
@@ -253,15 +269,17 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                 ))}
               </select>
             ) : (
-              <select id="request-service" required disabled={!petKey || (!disponiveis.length && !catalogo?.pendentes?.length)} className="mt-1 h-11 w-full rounded-md border bg-background px-3" value={service} onChange={e => {setDesired('');setHorarioConsultado('');setService(e.target.value)}}>
-                <option value="">{consultando ? 'Consultando...' : 'Selecione o serviço'}</option>
-                {disponiveis.map(s => <option value={s.nome} key={s.chave}>{s.nome} · {preco(s.precoCentavos)} · {s.duracaoMinutos} min</option>)}
-                {catalogo?.pendentes?.map(s=><option key={'pendente-'+s.chave} value={'pendente-'+s.chave} disabled>{s.nome} · Sob consulta</option>)}
-              </select>
+              <div role="group" aria-labelledby="servicos-label" className="mt-1 max-h-72 divide-y overflow-y-auto rounded-xl border">
+                {disponiveis.map(s => <label key={s.chave} className={'flex min-h-12 cursor-pointer items-center gap-3 px-3 py-2 text-sm '+(nomes.includes(s.nome)?'bg-primary/10':'')}>
+                  <input type="checkbox" className="size-4 shrink-0 accent-primary" disabled={busy || consultando} checked={nomes.includes(s.nome)} onChange={()=>alternarServico(s.nome)} />
+                  <span className="min-w-0 flex-1">{s.nome}<span className="block text-xs text-muted-foreground">{s.duracaoMinutos} min</span></span>
+                  <strong className="whitespace-nowrap tabular-nums">{preco(s.precoCentavos)}</strong>
+                </label>)}
+              </div>
             )}
             {!directMode && (
               <>
-                {selecionado && <p className="mt-1 text-xs text-muted-foreground">Valor: {preco(selecionado.precoCentavos)} · Duração prevista: {selecionado.duracaoMinutos} min.</p>}
+                {selecionado && <p className="mt-1 text-xs text-muted-foreground">{selecionado.itens.length} {selecionado.itens.length === 1 ? 'serviço' : 'serviços'} · {selecionado.duracaoMinutos} min · {preco(selecionado.precoCentavos)}</p>}
                 {!petKey&&<p className="mt-1 text-xs text-muted-foreground">Escolha o pet para consultar os serviços.</p>}
                 {selecionado&&!desired&&<p className="mt-1 text-xs text-muted-foreground">Agora escolha a data e o horário.</p>}
                 {selecionado&&desired&&consultando&&<p className="mt-1 text-xs text-muted-foreground">Conferindo disponibilidade da equipe...</p>}
@@ -273,7 +291,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
                 {sugestoesRecentes.length > 0 && <div className="mt-2 space-y-1">
                   <p className="text-xs font-medium">Últimos serviços concluídos deste pet</p>
                   <div className="flex flex-wrap gap-1.5">
-                    {sugestoesRecentes.map(nome => <Button key={nome} type="button" size="sm" variant="outline" disabled={busy || !disponiveis.some(s => s.nome === nome)} onClick={() => {setDesired('');setHorarioConsultado('');setService(nome)}}>{nome}</Button>)}
+                    {sugestoesRecentes.map(nome => <Button key={nome} type="button" size="sm" variant="outline" disabled={busy || !disponiveis.some(s => s.nome === nome)} onClick={() => alternarServico(nome)}>{nome}</Button>)}
                   </div>
                 </div>}
               </>
@@ -305,6 +323,11 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
           </section>}
           {!directMode && selecionado && <fieldset className="space-y-2 rounded-lg border p-3 sm:col-span-2">
             <legend className="px-1 text-sm font-semibold">Quanto deseja pagar agora?</legend>
+            <div className="space-y-1 text-sm" aria-live="polite">
+              {selecionado.itens.map(s=><div key={s.chave} className="flex justify-between gap-2"><span>{s.nome}</span><span>{preco(s.precoCentavos)}</span></div>)}
+              {!!adicional && <div className="flex justify-between"><span>Gravata personalizada</span><span>{preco(adicional)}</span></div>}
+              <strong className="flex justify-between border-t pt-2"><span>Total da visita</span><span>{preco(selecionado.precoCentavos + adicional)}</span></strong>
+            </div>
             {(['integral','sinal'] as const).map(mode => {
               const total = selecionado.precoCentavos + adicional
               const valor = bookingDeposit(total, mode) ?? total
@@ -320,7 +343,7 @@ export function BookingRequests({onBooked}:{onBooked?:()=>void}={}) {
           <Button
             type="submit"
             disabled={
-              busy || fotoBusy || (banho && personalizar && !gravataFoto && !gravataNome.trim()) ||
+              busy || !!pagamento || fotoBusy || (banho && personalizar && !gravataFoto && !gravataNome.trim()) ||
               !pets.length ||
               (directMode ? (!desired || !serviceId || !petKey.startsWith('zetta:')) : (consultando || !selecionado || !horarioDisponivel))
             }

@@ -1,3 +1,4 @@
+import { dadosRemarcacao, podeRemarcarReserva } from '@/lib/remarcacao-paga'
 import { semReservaPendente } from '@/lib/regras-balcao'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
@@ -12,9 +13,18 @@ export async function GET() {
     const agendamentos = await db.agendamento.findMany({
       where: { ...semReservaPendente, clienteId: usuario.cliente.id },
       orderBy: { dataHora: 'asc' },
-      include: { pet: true },
+      include: { pet: true, ...dadosRemarcacao },
     })
-    return NextResponse.json(agendamentos, { headers: { 'Cache-Control': 'no-store' } })
+    const lista = agendamentos.map(item => {
+      const {processo: _processo, bookingRequest, ...agenda} = item
+      const podeRemarcar = item.pet.ativo && podeRemarcarReserva(item)
+      const pagamentoMantido = podeRemarcar && bookingRequest?.pagamentoVenda
+        ? (bookingRequest.sinalCentavos != null ? 'Sinal pago' : 'Pago') : null
+      const conferirPagamento = bookingRequest?.status === 'confirmado' && bookingRequest.pagamentoOnlineObrigatorio &&
+        (bookingRequest.pagamentoVenda?.status !== 'concluida' || bookingRequest.pagamentoVenda.mercadoPagoStatus !== 'approved')
+      return {...agenda,podeRemarcar,pagamentoMantido,conferirPagamento}
+    })
+    return NextResponse.json(lista, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('cliente/agendamentos GET:', error)
     return NextResponse.json({ error: 'Não foi possível consultar agendamentos.' }, { status: 500 })

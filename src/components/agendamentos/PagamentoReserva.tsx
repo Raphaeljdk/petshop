@@ -1,4 +1,5 @@
 export type FinanceiroReserva = {
+  status?: string
   servicoPrecoCentavos?: number | null
   gravataPrecoCentavos?: number | null
   sinalCentavos?: number | null
@@ -24,7 +25,7 @@ export function resumoReserva(b?: FinanceiroReserva | null) {
   else if (mp === 'charged_back' || mp === 'in_mediation') rotulo = 'Em contestação'
   else if (aprovado) rotulo = sinal ? 'Sinal pago' : 'Pago'
   else if (mp === 'approved' || venda?.status === 'concluida') rotulo = 'Conferir pagamento'
-  else if (mp === 'rejected') rotulo = 'Recusado'
+  else if (mp === 'rejected') rotulo = b?.status === 'confirmado' ? 'Conferir pagamento' : 'Pagamento não confirmado'
   else if (mp === 'cancelled' || venda?.status === 'cancelada') rotulo = 'Cobrança cancelada'
   else if (mp === 'in_process' || mp === 'authorized') rotulo = 'Em processamento'
   else if (venda?.status === 'pendente' || mp === 'pending') rotulo = 'Aguardando pagamento'
@@ -41,6 +42,7 @@ export function PagamentoReserva({ reserva, compacto = false }: {
   return <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-left text-xs tabular-nums">
     <span className={'rounded-md px-2 py-1 font-semibold ' + (aprovado && !sinal
       ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-950')}>{rotulo}</span>
+    {rotulo === 'Conferir pagamento' && <span>Verifique a transação antes de cobrar novamente.</span>}
     {cobrado != null && <span>Cobrança {reais(cobrado)}</span>}
     {aprovado && !sinal && <span>Saldo da reserva {reais(0)}</span>}
     {(!aprovado || sinal) && previsto != null && <span>Valor previsto {reais(previsto)}</span>}
