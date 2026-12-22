@@ -1,4 +1,5 @@
 'use client'
+import { PagamentoReserva, type FinanceiroReserva } from '@/components/agendamentos/PagamentoReserva'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { addDays, addMonths, eachDayOfInterval, endOfDay, endOfMonth, endOfWeek,
@@ -16,7 +17,7 @@ export function aguardandoPagamento(item:AgendaCalendarEntry) {
   return item.status !== 'cancelado' && item.bookingRequest?.pagamentoOnlineObrigatorio && item.bookingRequest.status === 'solicitado'
 }
 export type AgendaCalendarEntry = {
-  bookingRequest?: {pagamentoOnlineObrigatorio:boolean; status:string}|null
+  bookingRequest?: FinanceiroReserva & {pagamentoOnlineObrigatorio:boolean; status:string}|null
   id: string; clienteId: string; petId: string; servico: string; categoria?: CategoriaAgenda; dataHora: string
   status: StatusAgendamento; observacoes: string | null; updatedAt: string
   profissionalId?: string | null
@@ -154,7 +155,7 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,onDelete,profis
     return <button key={x.id} type="button" onClick={()=>onEdit(x)}
       title={format(parseISO(x.dataHora),'HH:mm')+' · '+x.pet.nome+' · '+x.cliente.nome+' · '+x.servico+' ('+(aguardandoPagamento(x)?'Aguardando pagamento':statusLabel[x.status])+')'}
       className={'relative z-10 block w-full truncate rounded border px-1.5 py-1 text-left text-[11px] font-medium transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary '+paleta[cat]+(x.status==='cancelado'?' line-through opacity-55':'')}>
-      {aguardandoPagamento(x)&&'Aguardando pagamento · '}{format(parseISO(x.dataHora),'HH:mm')} · {x.pet.nome} — {x.servico}
+      {aguardandoPagamento(x)&&'Aguardando pagamento · '}{format(parseISO(x.dataHora),'HH:mm')} · {x.pet.nome} — {x.servico}{!aguardandoPagamento(x) && <PagamentoReserva compacto reserva={x.bookingRequest} />}
     </button>
   }
 
@@ -284,6 +285,7 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,onDelete,profis
                       <button type="button" className="block w-full text-left focus-visible:outline-2 focus-visible:outline-primary" onClick={()=>onEdit(a)} aria-label={'Editar atendimento de '+a.pet.nome}>
                         <p className="text-xs font-semibold">{format(parseISO(a.dataHora),'HH:mm')} · {a.pet.nome}</p>
                         <p className="mt-1 text-xs">{a.cliente.nome} · {a.servico}</p>
+                        <PagamentoReserva reserva={a.bookingRequest} />
                         <p className="mt-1 text-[11px] text-muted-foreground">{a.profissional?.nome||'Sem profissional'} · {aguardandoPagamento(a)?'Aguardando pagamento':statusLabel[a.status]}</p>
                       </button>
                       {!aguardandoPagamento(a)&&<select aria-label={'Alterar status de '+a.pet.nome} className="h-8 w-full rounded-md border bg-background px-2 text-xs" value={a.status}

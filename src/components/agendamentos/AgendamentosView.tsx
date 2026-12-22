@@ -1,4 +1,5 @@
 'use client'
+import { PagamentoReserva, type FinanceiroReserva } from '@/components/agendamentos/PagamentoReserva'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { CalendarClock, CalendarDays, Clock, History, Plus, RefreshCw, Search, X, Pencil, Trash2 } from 'lucide-react'
 import { addDays, format, isSameDay, parseISO, startOfDay } from 'date-fns'
@@ -56,6 +57,7 @@ export function AgendamentosView() {
   const [total, setTotal] = useState(0)
   const [pagina, setPagina] = useState(1)
   const [formOpen, setFormOpen] = useState(false)
+  const [reservaEditada, setReservaEditada] = useState<FinanceiroReserva | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
   const [form, setForm] = useState<Form>({ ...empty })
   const [historico, setHistorico] = useState<Array<{ id: string; acao: string; createdAt: string; detalhe: string | null }>>([])
@@ -133,6 +135,7 @@ export function AgendamentosView() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function editar(x: Entry) {
+    setReservaEditada(x.bookingRequest ?? null)
     setEditId(x.id)
     setForm({ clienteId: x.clienteId, petId: x.petId, servico: x.servico, categoria: x.categoria || inferirCategoriaAgenda(x.servico), dataHora: dateInput(x.dataHora), observacoes: x.observacoes || '', status: x.status, profissionalId: x.profissionalId || '' })
     setFormOpen(true)
@@ -295,6 +298,7 @@ export function AgendamentosView() {
     {formOpen && <Card className="border-primary/30"><CardContent className="p-4 sm:p-6">
       <form onSubmit={salvar} className="space-y-4">
         <div className="flex justify-between items-center"><h2 className="font-semibold">{editId?'Editar / remarcar':'Novo agendamento'}</h2><Button variant="ghost" type="button" onClick={()=>setFormOpen(false)} aria-label="Fechar"><X className="size-4"/></Button></div>
+        {editId && <PagamentoReserva reserva={reservaEditada} />}
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5"><Label htmlFor="agenda-tutor">Cliente / tutor *</Label><select id="agenda-tutor" required className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={form.clienteId}
             onChange={e=>setForm(f=>({...f,clienteId:e.target.value,petId:''}))}><option value="">Selecione o tutor</option>{tutores.map(c=><option value={c.id} key={c.id}>{c.nome}</option>)}</select></div>
@@ -360,6 +364,7 @@ export function AgendamentosView() {
           <div><p className="font-semibold">{x.pet.nome} · {x.servico}</p><p className="text-xs text-muted-foreground">{x.cliente.nome} · {x.cliente.telefone}</p></div></div>
           <Badge className={statusMap[x.status]?.className}>{statusMap[x.status]?.label}</Badge></div>
         <p className="flex items-center gap-2 text-sm"><Clock className="size-4 text-muted-foreground"/>{format(parseISO(x.dataHora), "dd/MM/yyyy 'às' HH:mm", {locale:ptBR})}</p>
+        <PagamentoReserva reserva={x.bookingRequest} />
         {x.observacoes && <p className="border-l-2 pl-3 text-xs text-muted-foreground">{x.observacoes}</p>}
         <div className="flex flex-wrap gap-2 border-t pt-3"><Button variant="outline" size="sm" onClick={()=>editar(x)}>Editar / remarcar</Button>
           <Button variant="outline" size="sm" onClick={()=>void verHistorico(x.id)}><History className="mr-1 size-4"/>Histórico</Button>

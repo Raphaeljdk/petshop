@@ -1,4 +1,5 @@
 'use client'
+import { PagamentoReserva, type FinanceiroReserva } from '@/components/agendamentos/PagamentoReserva'
 
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { CalendarDays, ClipboardList, MapPin, RefreshCw, Trash2, LockKeyhole } from 'lucide-react'
@@ -10,6 +11,7 @@ import { toast } from 'sonner'
 type Area = 'kanban' | 'agenda' | 'entregas'
 type Tutor = { id: string; nome: string; pets: Array<{ id: string; nome: string; especie: string }> }
 type AgendaItem = {
+  bookingRequest?: FinanceiroReserva | null
   id: string; dataHora: string; status: string; servico: string
   pet?: { nome: string }; cliente?: { nome: string; telefone?: string }; profissional?: { nome: string } | null
 }
@@ -236,6 +238,7 @@ export function AndreOperations() {
               <span className="rounded-full bg-muted px-2 py-0.5 text-xs capitalize">{item.status}</span>
             </div>
             <p className="mt-1">{dateDisplay(item.dataHora)}</p>
+            <PagamentoReserva reserva={item.bookingRequest} />
             <p className="text-muted-foreground">Tutor: {item.cliente?.nome || 'Não identificado'} · Profissional: {item.profissional?.nome || 'A definir'}</p>
           </article>)}
         </div>

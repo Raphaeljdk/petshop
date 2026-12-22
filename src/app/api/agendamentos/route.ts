@@ -12,6 +12,12 @@ import { conflitoAgenda } from '@/lib/catalogo-agenda-publica'
 import { horarioBloqueado } from '@/lib/agenda-bloqueios-policy'
 
 export const dynamic = 'force-dynamic'
+const reservaAgenda = {
+  pagamentoOnlineObrigatorio: true, status: true, servicoPrecoCentavos: true,
+  gravataPrecoCentavos: true, sinalCentavos: true,
+  pagamentoVenda: { select: { total: true, status: true, mercadoPagoStatus: true } },
+} as const
+
 async function admin() {
   const user = await getUsuarioLogado()
   if (!user) return { denied: NextResponse.json({ error: 'Não autenticado.' }, { status: 401 }), user: null }
@@ -36,7 +42,7 @@ export async function GET(req: NextRequest) {
       const [items, total] = await Promise.all([
         db.agendamento.findMany({
           where, orderBy: [{dataHora:'asc'}, {id:'asc'}], take: 500,
-          include: { bookingRequest:{select:{pagamentoOnlineObrigatorio:true,status:true}}, cliente: { select: { id: true, nome: true, telefone: true } },
+          include: { bookingRequest:{ select: reservaAgenda }, cliente: { select: { id: true, nome: true, telefone: true } },
             pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
         }),
         db.agendamento.count({ where }),
@@ -49,7 +55,7 @@ export async function GET(req: NextRequest) {
     const [items, total] = await Promise.all([
       db.agendamento.findMany({
         where, orderBy: { dataHora: 'desc' }, skip: (page - 1) * limit,
-        take: limit, include: { bookingRequest:{select:{pagamentoOnlineObrigatorio:true,status:true}}, cliente: { select: { id: true, nome: true, telefone: true } }, pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
+        take: limit, include: { bookingRequest:{ select: reservaAgenda }, cliente: { select: { id: true, nome: true, telefone: true } }, pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
       }),
       db.agendamento.count({ where }),
     ])
