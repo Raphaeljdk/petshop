@@ -1,3 +1,4 @@
+import { semReservaPendente } from '@/lib/regras-balcao'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
@@ -29,7 +30,7 @@ async function contexto(id:string) {
  const user=await getUsuarioLogado()
  const staff=!!user&&['ADMIN','KANBAN'].includes(user.role)
  if(!user||(!staff&&(user.role!=='CLIENTE'||!user.clienteId)))return null
- const processo=await db.processo.findFirst({where:{id,...(!staff?{pet:{clienteId:user.clienteId!}}:{})},
+ const processo=await db.processo.findFirst({where:{id,...semReservaPendente,...(!staff?{pet:{clienteId:user.clienteId!}}:{})},
   select:{id:true,petId:true,comandaFechadaEm:true,comandaPrincipalVendaId:true,bookingRequestId:true,servico:true,status:true,valorServico:true,pet:{select:{nome:true,raca:true,clienteId:true}},
    ficha:{select:{checkinStatus:true,checkoutFinalizadoAt:true}}}})
  return processo?{user,staff,processo}:null

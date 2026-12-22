@@ -1,3 +1,4 @@
+import { semReservaPendente } from '@/lib/regras-balcao'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-helpers'
@@ -9,7 +10,7 @@ export async function GET() {
   if (!usuario?.cliente) return NextResponse.json({ error: 'Cliente não autenticado' }, { status: 401 })
   try {
     const agendamentos = await db.agendamento.findMany({
-      where: { clienteId: usuario.cliente.id },
+      where: { ...semReservaPendente, clienteId: usuario.cliente.id },
       orderBy: { dataHora: 'asc' },
       include: { pet: true },
     })

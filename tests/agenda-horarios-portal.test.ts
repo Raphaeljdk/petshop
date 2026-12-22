@@ -1,11 +1,10 @@
 import {describe,expect,test} from 'bun:test'
-import {diaBrasilia,horariosDoDia,horarioNoIntervalo,horarioSolicitavel} from '../src/lib/agenda-horarios-portal'
+import {podeAgendar,diaBrasilia,horariosDoDia,horarioNoIntervalo,horarioSolicitavel} from '../src/lib/agenda-horarios-portal'
 describe('horários do portal',()=>{
  const agora=new Date('2026-12-01T10:03:00-03:00')
  test('sugere somente horários futuros de dez em dez minutos',()=>{
   const h=horariosDoDia('2026-12-01',agora)
-  expect(h.slice(0,6)).toEqual(['10:10','10:20','10:30','10:40','10:50','11:00'])
-  expect(h.at(-1)).toBe('23:50')
+  expect(h).toEqual([])
   expect(horariosDoDia('2026-12-02',agora)).toHaveLength(144)
  })
  test('recusa minutos avulsos, segundos e data inválida',()=>{
@@ -20,4 +19,15 @@ describe('horários do portal',()=>{
   expect(horariosDoDia('2027-12-01',agora)).toEqual([])
   expect(horarioSolicitavel(agora,agora)).toBe(false)
  })
+})
+
+test('virada do dia em São Paulo, sem exigir 24 horas',()=>{
+  const agora=new Date('2026-12-23T02:40:00Z')
+  const hoje=new Date('2026-12-23T02:50:00Z')
+  const amanha=new Date('2026-12-23T03:00:00Z')
+  expect(podeAgendar(hoje,'ADMIN',agora)).toBe(true)
+  expect(podeAgendar(hoje,'KANBAN',agora)).toBe(false)
+  expect(horarioSolicitavel(hoje,agora)).toBe(false)
+  expect(horarioSolicitavel(amanha,agora)).toBe(true)
+  expect(podeAgendar(agora,'ADMIN',agora)).toBe(false)
 })

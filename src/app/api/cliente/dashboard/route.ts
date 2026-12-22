@@ -1,3 +1,4 @@
+import { semReservaPendente } from '@/lib/regras-balcao'
 // GET /api/cliente/dashboard - dados agregados para a tela inicial do cliente
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
@@ -37,7 +38,7 @@ export async function GET() {
       const pets = await db.pet.findMany({
         where: { clienteId: cliente.id },
         include: {
-          processos: { orderBy: { createdAt: 'desc' }, take: 1 },
+          processos: { where:semReservaPendente, orderBy: { createdAt: 'desc' }, take: 1 },
         },
       })
 
@@ -45,7 +46,7 @@ export async function GET() {
       processosAtivos = await db.processo.count({
         where: {
           petId: { in: petIds },
-          status: { in: ['novo', 'em_andamento'] },
+          ...semReservaPendente, status: { in: ['novo', 'em_andamento'] },
         },
       })
 
@@ -67,7 +68,7 @@ export async function GET() {
     const proximosAgendamentos = await db.agendamento.findMany({
       where: {
         clienteId: cliente.id,
-        dataHora: { gte: agora },
+        ...semReservaPendente, dataHora: { gte: agora },
         status: { in: ['agendado', 'confirmado'] },
       },
       include: {

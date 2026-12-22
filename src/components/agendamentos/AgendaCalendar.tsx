@@ -12,7 +12,11 @@ import { AgendaComandaDialog } from './AgendaComandaDialog'
 import type { StatusAgendamento } from '@/lib/types'
 import { CATEGORIAS_AGENDA, inferirCategoriaAgenda, type CategoriaAgenda } from '@/lib/agenda-servicos'
 
+export function aguardandoPagamento(item:AgendaCalendarEntry) {
+  return item.status !== 'cancelado' && item.bookingRequest?.pagamentoOnlineObrigatorio && item.bookingRequest.status === 'solicitado'
+}
 export type AgendaCalendarEntry = {
+  bookingRequest?: {pagamentoOnlineObrigatorio:boolean; status:string}|null
   id: string; clienteId: string; petId: string; servico: string; categoria?: CategoriaAgenda; dataHora: string
   status: StatusAgendamento; observacoes: string | null; updatedAt: string
   profissionalId?: string | null
@@ -148,9 +152,9 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,onDelete,profis
   function chip(x:AgendaCalendarEntry){
     const cat=categoriaAgendamento(x.servico,x.categoria)
     return <button key={x.id} type="button" onClick={()=>onEdit(x)}
-      title={format(parseISO(x.dataHora),'HH:mm')+' · '+x.pet.nome+' · '+x.cliente.nome+' · '+x.servico+' ('+statusLabel[x.status]+')'}
+      title={format(parseISO(x.dataHora),'HH:mm')+' · '+x.pet.nome+' · '+x.cliente.nome+' · '+x.servico+' ('+(aguardandoPagamento(x)?'Aguardando pagamento':statusLabel[x.status])+')'}
       className={'relative z-10 block w-full truncate rounded border px-1.5 py-1 text-left text-[11px] font-medium transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary '+paleta[cat]+(x.status==='cancelado'?' line-through opacity-55':'')}>
-      {format(parseISO(x.dataHora),'HH:mm')} · {x.pet.nome} — {x.servico}
+      {aguardandoPagamento(x)&&'Aguardando pagamento · '}{format(parseISO(x.dataHora),'HH:mm')} · {x.pet.nome} — {x.servico}
     </button>
   }
 
@@ -280,13 +284,13 @@ export function AgendaCalendar({onEdit,onCreateAt,onStatusChange,onDelete,profis
                       <button type="button" className="block w-full text-left focus-visible:outline-2 focus-visible:outline-primary" onClick={()=>onEdit(a)} aria-label={'Editar atendimento de '+a.pet.nome}>
                         <p className="text-xs font-semibold">{format(parseISO(a.dataHora),'HH:mm')} · {a.pet.nome}</p>
                         <p className="mt-1 text-xs">{a.cliente.nome} · {a.servico}</p>
-                        <p className="mt-1 text-[11px] text-muted-foreground">{a.profissional?.nome||'Sem profissional'} · {statusLabel[a.status]}</p>
+                        <p className="mt-1 text-[11px] text-muted-foreground">{a.profissional?.nome||'Sem profissional'} · {aguardandoPagamento(a)?'Aguardando pagamento':statusLabel[a.status]}</p>
                       </button>
-                      <select aria-label={'Alterar status de '+a.pet.nome} className="h-8 w-full rounded-md border bg-background px-2 text-xs" value={a.status}
+                      {!aguardandoPagamento(a)&&<select aria-label={'Alterar status de '+a.pet.nome} className="h-8 w-full rounded-md border bg-background px-2 text-xs" value={a.status}
                         disabled={alterandoStatus===a.id} onChange={e=>void atualizarStatus(a,e.target.value as StatusAgendamento)}>
                         {Object.entries(statusLabel).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-                      </select>
-                      {a.status!=='cancelado'&&<><Button type="button" size="sm" variant="outline" className="w-full" onClick={()=>setComanda(a)}>Abrir comanda</Button>{onDelete&&<Button size="sm" variant="outline" className="w-full text-destructive" onClick={()=>void onDelete(a)}>Excluir agendamento</Button>}</>}
+                      </select>}
+                      {!aguardandoPagamento(a)&&a.status!=='cancelado'&&<><Button type="button" size="sm" variant="outline" className="w-full" onClick={()=>setComanda(a)}>Abrir comanda</Button>{onDelete&&<Button size="sm" variant="outline" className="w-full text-destructive" onClick={()=>void onDelete(a)}>Excluir agendamento</Button>}</>}
                     </article>)}
                   </div>
                 </section>

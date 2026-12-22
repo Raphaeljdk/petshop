@@ -51,6 +51,7 @@ export async function PATCH(req: NextRequest, { params }: Params) {
     const item = await db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
       const booking=await tx.bookingRequest.findUnique({where:{agendamentoId:id},include:{pagamentoVenda:true}})
+      if(booking?.pagamentoOnlineObrigatorio && booking.status!=='confirmado' && status!=='cancelado')throw new Error('RESERVA_ONLINE')
       if(booking&&(petId!==existing.petId||clienteId!==existing.clienteId||dataHora.getTime()!==existing.dataHora.getTime()||(changes.servico&&changes.servico!==existing.servico)||existing.status==='cancelado'))throw new Error('RESERVA_ONLINE')
       if(status==='cancelado' && existing.status!=='cancelado'){
         if(existing.status==='concluido')throw Error('ATENDIMENTO_VINCULADO')

@@ -1,5 +1,6 @@
 'use client'
 
+import { precoDaCompra } from '@/lib/regras-balcao'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ShoppingCart,
@@ -223,12 +224,13 @@ export function ClientStore({
     })
   }, [produtos, busca, ordenacao, favoritesOnly, preferences, marcaSelecionada])
 
+  const subtotalNormal = carrinho.reduce((total,i)=>total+i.produto.preco*i.quantidade,0)
   const subtotal = useMemo(
     () => carrinho.reduce(
-      (acc, i) => acc + (i.produto.precoPromo ?? i.produto.preco) * i.quantidade,
+      (acc, i) => acc + precoDaCompra(i.produto,!!cupomAplicado) * i.quantidade,
       0
     ),
-    [carrinho]
+    [carrinho,cupomAplicado]
   )
   const valorFrete = freteSelecionado?.valorFrete ?? 0
   const descontoCupom = cupomAplicado?.desconto ?? 0
@@ -327,7 +329,7 @@ export function ClientStore({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ codigo, subtotal }),
+        body: JSON.stringify({ codigo, subtotal:subtotalNormal }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data?.error || 'Cupom inválido.')
@@ -335,6 +337,7 @@ export function ClientStore({
         toast.info('O carrinho mudou. Aplique o cupom novamente.')
         return
       }
+      if (subtotalNormal - data.cupom.desconto > subtotal + 0.005 && !window.confirm('Com o cupom, os produtos passam de '+fmtMoeda(subtotal)+' para '+fmtMoeda(subtotalNormal-data.cupom.desconto)+'. Trocar a promoção pelo cupom mesmo assim?')) return
       setCupomCodigo(data.cupom.codigo)
       setCupomAplicado(data.cupom)
       setGiftApplied(null)
@@ -763,7 +766,7 @@ export function ClientStore({
                           </div>
                           <div className="min-w-0 flex-1">
                             <p className="text-sm font-semibold leading-snug line-clamp-2">{i.produto.nome}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">{fmtMoeda(i.produto.precoPromo ?? i.produto.preco)} cada</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{fmtMoeda(precoDaCompra(i.produto,!!cupomAplicado))} cada</p>
                           </div>
                           <Button size="icon" variant="ghost" className="size-11 shrink-0 text-destructive" onClick={() => removerItem(i.produto.id)} aria-label={`Remover ${i.produto.nome}`}>
                             <Trash2 className="size-3.5" />
@@ -775,7 +778,7 @@ export function ClientStore({
                             <span aria-live="polite" className="w-8 text-center text-sm font-semibold tabular-nums">{i.quantidade}</span>
                             <Button size="icon" variant="ghost" className="size-11 rounded-l-none" aria-label={`Aumentar quantidade de ${i.produto.nome}`} disabled={(!i.produto.estoqueIlimitado && i.quantidade >= i.produto.estoque) || finalizando} onClick={() => alterarQtd(i.produto.id, 1)}><Plus className="size-4" /></Button>
                           </div>
-                          <p className="text-sm font-bold">{fmtMoeda((i.produto.precoPromo ?? i.produto.preco) * i.quantidade)}</p>
+                          <p className="text-sm font-bold">{fmtMoeda(precoDaCompra(i.produto,!!cupomAplicado) * i.quantidade)}</p>
                         </div>
                       </div>
                     ))}
@@ -783,10 +786,11 @@ export function ClientStore({
 
                   <div className="border-t border-border pt-3 space-y-2">
                     <div className="flex items-center gap-2"><TicketPercent className="size-4 text-primary" /><p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Cupom de desconto</p></div>
+                    <p className="text-xs text-muted-foreground">Um desconto por compra. O cupom substitui as promoções e é calculado sobre o preço normal. Remova o cupom para recuperar as ofertas.</p>
                     <div className="flex gap-2">
                       <Input
                         value={cupomCodigo}
-                        onChange={(e) => { setCupomCodigo(e.target.value.toUpperCase()); if (cupomAplicado) setCupomAplicado(null) }}
+                        onChange={(e) => { setCupomCodigo(e.target.value.toUpperCase()); if (cupomAplicado) {setCupomAplicado(null);setGiftApplied(null)} }}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void aplicarCupom() } }}
                         placeholder="Ex.: MATILHA10"
                         maxLength={30}

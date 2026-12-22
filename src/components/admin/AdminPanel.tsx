@@ -88,7 +88,7 @@ function AdminPanelImpl() {
     entregas: 'Entregas',
     pagamentos: 'Pagamentos',
     fiscal: 'Fiscal e Notas',
-    comandas: 'Comandas',
+    comandas: 'Comandas e caixa',
     contabilidade: 'Contabilidade',
     cupons: 'Cupons e influenciadores',
     gravatas: 'Gravatas personalizadas',

@@ -20,6 +20,7 @@ export function AgendaDateTimePicker({profissionalId,agendamentoId,petKey,servic
  const [erro,setErro]=useState('')
  const [tentativa,setTentativa]=useState(0)
  const hoje=diaBrasilia(new Date())
+ const amanha=diaBrasilia(new Date(Date.now()+86400000))
  const limite=diaBrasilia(new Date(Date.now()+LIMITE_AGENDA_DIAS*86400000))
  const selecionada=dia?parseISO(dia):undefined
  const chave=petKey+'|'+servicoChave
@@ -51,8 +52,8 @@ export function AgendaDateTimePicker({profissionalId,agendamentoId,petKey,servic
      </Button></PopoverTrigger>
      <PopoverContent align="start" className="w-[min(20rem,calc(100vw-1.5rem))] max-h-[var(--radix-popover-content-available-height)] overflow-auto rounded-xl p-2">
       <div className="px-2 pt-2 text-sm font-semibold">Escolha o dia</div>
-      <Calendar mode="single" locale={ptBR} selected={selecionada} defaultMonth={selecionada??parseISO(hoje)} today={parseISO(hoje)} onSelect={mudarDia} disabled={d=>{const key=format(d,'yyyy-MM-dd');return key<hoje||key>limite}} startMonth={parseISO(hoje)} endMonth={parseISO(limite)} className="mx-auto p-1 [--cell-size:clamp(1.8rem,8vw,2.4rem)]"/>
-      <div className="flex justify-between gap-2 border-t p-2"><Button variant="ghost" size="sm" type="button" onClick={()=>mudarDia()}>Limpar</Button><Button variant="outline" size="sm" type="button" onClick={()=>mudarDia(parseISO(hoje))}>Hoje</Button></div>
+      <Calendar mode="single" locale={ptBR} selected={selecionada} defaultMonth={selecionada??parseISO(amanha)} today={parseISO(hoje)} onSelect={mudarDia} disabled={d=>{const key=format(d,'yyyy-MM-dd');return key<amanha||key>limite}} startMonth={parseISO(hoje)} endMonth={parseISO(limite)} className="mx-auto p-1 [--cell-size:clamp(1.8rem,8vw,2.4rem)]"/>
+      <div className="flex justify-between gap-2 border-t p-2"><Button variant="ghost" size="sm" type="button" onClick={()=>mudarDia()}>Limpar</Button><Button variant="outline" size="sm" type="button" onClick={()=>mudarDia(parseISO(amanha))}>Amanhã</Button></div>
      </PopoverContent>
     </Popover>
    </div>

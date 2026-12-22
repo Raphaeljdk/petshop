@@ -1,3 +1,4 @@
+import { semReservaPendente } from '@/lib/regras-balcao'
 import { NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
@@ -21,15 +22,15 @@ export async function GET() {
       db.cliente.count({ where: { ativo: true } }),
       db.pet.count({ where: { ativo: true, cliente: { ativo: true } } }),
       db.produto.count({ where: { ativo: true } }),
-      db.processo.count({ where: { status: { not: 'cancelado' } } }),
-      db.agendamento.count({ where: { dataHora: { gte: inicioDia, lt: fimDia }, status: { not: 'cancelado' } } }),
+      db.processo.count({ where: { ...semReservaPendente, status: { not: 'cancelado' } } }),
+      db.agendamento.count({ where: { ...semReservaPendente, dataHora: { gte: inicioDia, lt: fimDia }, status: { not: 'cancelado' } } }),
       db.venda.count({ where: { status: 'pendente' } }),
       db.produto.count({ where: { ativo: true, estoqueIlimitado: false, estoque: { lt: 5 } } }),
       db.notaFiscal.count({ where: { status: { in: ['rascunho','pendente','erro'] } } }),
       db.notaFiscal.count({ where: { modelo: '55', status: 'autorizada', canceladaEm: null } }),
       db.venda.aggregate({ where: { ...paidSaleWhere, createdAt: { gte: inicioMes, lte: new Date() } }, _sum: { total: true }, _count: { id: true } }),
-      db.processo.findMany({ orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, status: true, servico: true, valorServico: true, createdAt: true, pet: { select: { nome: true, cliente: { select: { nome: true } } } } } }),
-      db.agendamento.findMany({ where: { dataHora: { gte: new Date() }, status: { in: ['agendado','confirmado'] } }, orderBy: { dataHora: 'asc' }, take: 5, select: { id: true, status: true, dataHora: true, servico: true, pet: { select: { nome: true } }, cliente: { select: { nome: true } } } }),
+      db.processo.findMany({ where:semReservaPendente, orderBy: { createdAt: 'desc' }, take: 5, select: { id: true, status: true, servico: true, valorServico: true, createdAt: true, pet: { select: { nome: true, cliente: { select: { nome: true } } } } } }),
+      db.agendamento.findMany({ where: { ...semReservaPendente, dataHora: { gte: new Date() }, status: { in: ['agendado','confirmado'] } }, orderBy: { dataHora: 'asc' }, take: 5, select: { id: true, status: true, dataHora: true, servico: true, pet: { select: { nome: true } }, cliente: { select: { nome: true } } } }),
       db.user.count({ where: { role: 'CLIENTE', ativo: true } }),
     ])
     return NextResponse.json({

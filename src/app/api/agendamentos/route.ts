@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { podeAgendar } from '@/lib/agenda-horarios-portal'
 import { z } from 'zod'
 import { db } from '@/lib/db'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
@@ -35,7 +36,7 @@ export async function GET(req: NextRequest) {
       const [items, total] = await Promise.all([
         db.agendamento.findMany({
           where, orderBy: [{dataHora:'asc'}, {id:'asc'}], take: 500,
-          include: { cliente: { select: { id: true, nome: true, telefone: true } },
+          include: { bookingRequest:{select:{pagamentoOnlineObrigatorio:true,status:true}}, cliente: { select: { id: true, nome: true, telefone: true } },
             pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
         }),
         db.agendamento.count({ where }),
@@ -48,7 +49,7 @@ export async function GET(req: NextRequest) {
     const [items, total] = await Promise.all([
       db.agendamento.findMany({
         where, orderBy: { dataHora: 'desc' }, skip: (page - 1) * limit,
-        take: limit, include: { cliente: { select: { id: true, nome: true, telefone: true } }, pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
+        take: limit, include: { bookingRequest:{select:{pagamentoOnlineObrigatorio:true,status:true}}, cliente: { select: { id: true, nome: true, telefone: true } }, pet: { select: { id: true, nome: true, especie: true } }, profissional: { select: { id: true, nome: true, especialidades: true, ativo: true } } },
       }),
       db.agendamento.count({ where }),
     ])
@@ -70,6 +71,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Esta conta pode agendar somente banho, sem alterar a equipe.' }, { status: 403 })
     }
     const dataHora = new Date(data.dataHora)
+    if (!podeAgendar(dataHora,auth.user.role)) return NextResponse.json({ error: 'Escolha um horário futuro. Apenas administradores podem agendar para hoje.' }, { status: 400 })
     if (Number.isNaN(dataHora.getTime())) return NextResponse.json({ error: 'Data/hora inválida.' }, { status: 400 })
     const pet = await db.pet.findFirst({
       where: { id: data.petId, clienteId: data.clienteId, ativo: true, cliente: { ativo: true } },

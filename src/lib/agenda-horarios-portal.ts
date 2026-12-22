@@ -9,13 +9,16 @@ export function diaBrasilia(data:Date):string {
 export function horarioNoIntervalo(data:Date):boolean {
   return Number.isFinite(data.getTime()) && data.getTime()%(INTERVALO_AGENDA_MIN*60000)===0
 }
+export function podeAgendar(data:Date, perfil:string, agora=new Date()):boolean {
+  return data > agora && (perfil === 'ADMIN' || diaBrasilia(data) > diaBrasilia(agora))
+}
 export function horarioSolicitavel(data:Date,agora=new Date()):boolean {
-  return horarioNoIntervalo(data)&&data.getTime()>agora.getTime()&&data.getTime()<=agora.getTime()+LIMITE_AGENDA_DIAS*DIA_MS
+  return horarioNoIntervalo(data)&&podeAgendar(data,'CLIENTE',agora)&&data.getTime()<=agora.getTime()+LIMITE_AGENDA_DIAS*DIA_MS
 }
 export function horariosDoDia(dia:string,agora=new Date()):string[]{
   if(!/^\d{4}-\d{2}-\d{2}$/.test(dia))return []
   const inicio=new Date(dia+'T00:00:00-03:00')
-  if(!Number.isFinite(inicio.getTime())||diaBrasilia(inicio)!==dia)return []
+  if(!Number.isFinite(inicio.getTime())||diaBrasilia(inicio)!==dia||dia<=diaBrasilia(agora))return []
   return Array.from({length:144},(_,i)=>{
     const min=i*INTERVALO_AGENDA_MIN
     const hora=String(Math.floor(min/60)).padStart(2,'0')+':'+String(min%60).padStart(2,'0')
