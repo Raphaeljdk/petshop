@@ -1,4 +1,5 @@
 'use client'
+import { PagamentoReserva } from '@/components/agendamentos/PagamentoReserva'
 import {useEffect,useState} from 'react'
 import {Button} from '@/components/ui/button'
 import {Dialog,DialogContent,DialogDescription,DialogHeader,DialogTitle} from '@/components/ui/dialog'
@@ -34,6 +35,7 @@ export function AgendaComandaDialog({item,onClose}:{item:AgendaCalendarEntry;onC
  <Dialog open={!ficha} onOpenChange={v=>{if(!v&&!ficha)onClose()}}>
   <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-y-auto">
    <DialogHeader><DialogTitle>Atendimento de {item.pet.nome}</DialogTitle><DialogDescription>{item.cliente.nome} · {item.servico}</DialogDescription></DialogHeader>
+   <PagamentoReserva reserva={item.bookingRequest} />
    {erro&&<p role="alert" className="text-sm text-destructive">{erro}</p>}
    {!dados&&!erro&&<p className="text-sm text-muted-foreground">Consultando atendimento...</p>}
    {dados?.processo?<><Button variant="outline" onClick={()=>void abrirFicha()}>Abrir anamnese e check-out</Button><ComandaAtendimento processoId={dados.processo.id} equipe/></>:dados&&<div className="space-y-3">
