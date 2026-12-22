@@ -11,8 +11,55 @@ import { Button } from '@/components/ui/button'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import { matilhaWhatsAppUrl } from '@/lib/matilha-contact'
 import type { Agendamento } from '@/lib/types'
+import { AgendaDateTimePicker } from './AgendaDateTimePicker'
+import { portalRequest } from './ExperienceProvider'
 import { BookingRequests } from './BookingRequests'
 import { MinhasComandas } from '@/components/atendimentos/ComandaAtendimento'
+
+type Visita = Agendamento & { podeRemarcar?: boolean; pagamentoMantido?: string|null }
+
+function Reagendar({item, atualizar}:{item:Visita; atualizar:()=>void}) {
+  const [aberto,setAberto]=useState(false)
+  const [novo,setNovo]=useState('')
+  const [salvando,setSalvando]=useState(false)
+  const [tentativa,setTentativa]=useState(0)
+  const anterior=new Date(item.dataHora)
+  const destino=novo ? new Date(novo+':00-03:00') : null
+  const exibir=(d:Date)=>d.toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'})
+  async function confirmar(){
+    if (!destino || salvando || destino.getTime()===anterior.getTime()) return
+    setSalvando(true)
+    try {
+      await portalRequest('/api/cliente/agendamentos/'+encodeURIComponent(item.id),{
+        method:'PATCH',body:JSON.stringify({anterior:anterior.toISOString(),novo:destino.toISOString(),confirmar:true})
+      })
+      toast.success(item.pagamentoMantido?'Visita reagendada. Pagamento mantido.':'Visita reagendada.')
+      setAberto(false)
+      atualizar()
+    } catch(error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível reagendar.')
+      setNovo('')
+      setTentativa(t=>t+1)
+    } finally {setSalvando(false)}
+  }
+  return <div className="border-t px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {item.pagamentoMantido && <span className="text-sm font-semibold text-emerald-700">{item.pagamentoMantido}</span>}
+      <Button type="button" variant="outline" size="sm" disabled={salvando} aria-expanded={aberto}
+        onClick={()=>{setNovo('');setAberto(!aberto)}}>{aberto?'Manter horário atual':'Reagendar'}</Button>
+    </div>
+    {aberto && <div className="mt-3 space-y-3 text-sm">
+      <p>Horário atual · {exibir(anterior)}</p>
+      <p>A mudança vale para todos os serviços da visita.{item.pagamentoMantido && ' O valor já pago será mantido, sem nova cobrança.'}</p>
+      <AgendaDateTimePicker key={tentativa} agendamentoId={item.id} petKey={item.petId}
+        servicoChave="reserva" disabled={salvando} value={novo} onChange={setNovo}/>
+      {destino && <p className="font-semibold">Novo horário · {exibir(destino)}</p>}
+      <Button className="w-full" type="button" disabled={salvando || !destino || destino.getTime()===anterior.getTime()} onClick={()=>void confirmar()}>
+        {salvando?'Salvando…':'Confirmar reagendamento'}
+      </Button>
+    </div>}
+  </div>
+}
 
 const statusVariant = (status: string) => {
   if (status === 'concluido') return 'bg-green-100 text-green-700'
@@ -22,10 +69,11 @@ const statusVariant = (status: string) => {
 }
 
 export function ClientAgendamentos({ openBooking = false }: { openBooking?: boolean } = {}) {
-  const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
+  const [agendamentos, setAgendamentos] = useState<Visita[]>([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const [versaoReservas,setVersaoReservas]=useState(0)
   const formularioRef=useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
@@ -81,7 +129,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Erro ao cancelar.') }
   }
 
-  const card = (item: Agendamento, passado = false) => {
+  const card = (item: Visita, passado = false) => {
     const data = parseISO(item.dataHora)
     return (
       <Card key={item.id} className={passado ? 'opacity-75' : 'card-hover'}>
@@ -94,7 +142,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
             <p className="flex items-center gap-1.5 text-sm font-semibold">
               <Clock className="size-3.5" /> {format(data, 'HH:mm')}
             </p>
-            <p className="truncate text-sm font-medium">{item.servico}</p>
+            <p className="break-words text-sm font-medium">{item.servico}</p>
             <p className="truncate text-xs text-muted-foreground">{item.pet?.nome || 'Pet'}</p>
           </div>
           {!passado && item.status === 'agendado' && new Date(item.dataHora).getTime() > Date.now() + 24 * 60 * 60_000 && (
@@ -104,6 +152,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
             {item.statusOriginal || item.status}
           </Badge>
         </CardContent>
+        {!passado && item.podeRemarcar && <Reagendar key={item.dataHora} item={item} atualizar={()=>{setRefresh(v=>v+1);setVersaoReservas(v=>v+1)}}/>}
       </Card>
     )
   }
@@ -125,7 +174,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
       <MinhasComandas />
       <details ref={formularioRef} open={openBooking || undefined} className="rounded-xl border bg-card p-3">
         <summary className="cursor-pointer text-sm font-semibold">Novo agendamento</summary>
-        <div className="mt-3"><BookingRequests onBooked={()=>setRefresh(v=>v+1)}/></div>
+        <div className="mt-3"><BookingRequests versao={versaoReservas} onBooked={()=>setRefresh(v=>v+1)}/></div>
       </details>
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3">
         <span className="text-sm text-muted-foreground">Precisa de ajuda com o agendamento?</span>

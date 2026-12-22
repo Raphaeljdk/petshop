@@ -9,7 +9,7 @@ export async function GET(req:NextRequest){
  const petKey=req.nextUrl.searchParams.get('petKey')
  const dia=diaAgendaSchema.safeParse(req.nextUrl.searchParams.get('dia'))
  const chave=req.nextUrl.searchParams.get('servico')
- if(!petKey||petKey.length>100||!dia.success||!chave||chave.length>100)return NextResponse.json({error:'Selecione o pet, o serviço e uma data válida.'},{status:400,headers})
+ if(!petKey||petKey.length>100||!dia.success||!chave||chave.length>1200)return NextResponse.json({error:'Selecione o pet, o serviço e uma data válida.'},{status:400,headers})
  try{
   const user=await getUsuarioLogado()
   if(!user?.cliente)return NextResponse.json({error:'Não autenticado.'},{status:401,headers})
