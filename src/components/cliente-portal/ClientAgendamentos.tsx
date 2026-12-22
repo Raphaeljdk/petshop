@@ -16,7 +16,7 @@ import { portalRequest } from './ExperienceProvider'
 import { BookingRequests } from './BookingRequests'
 import { MinhasComandas } from '@/components/atendimentos/ComandaAtendimento'
 
-type Visita = Agendamento & { podeRemarcar?: boolean; pagamentoMantido?: string|null }
+type Visita = Agendamento & { podeRemarcar?: boolean; conferirPagamento?: boolean; pagamentoMantido?: string|null }
 
 function Reagendar({item, atualizar}:{item:Visita; atualizar:()=>void}) {
   const [aberto,setAberto]=useState(false)
@@ -152,6 +152,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
             {item.statusOriginal || item.status}
           </Badge>
         </CardContent>
+        {!passado && item.conferirPagamento && <p className="border-t px-4 py-3 text-sm text-amber-800">Pagamento em conferência. Fale com a equipe antes de pagar novamente ou reagendar.</p>}
         {!passado && item.podeRemarcar && <Reagendar key={item.dataHora} item={item} atualizar={()=>{setRefresh(v=>v+1);setVersaoReservas(v=>v+1)}}/>}
       </Card>
     )

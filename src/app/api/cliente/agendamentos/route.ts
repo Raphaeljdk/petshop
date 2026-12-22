@@ -20,7 +20,9 @@ export async function GET() {
       const podeRemarcar = item.pet.ativo && podeRemarcarReserva(item)
       const pagamentoMantido = podeRemarcar && bookingRequest?.pagamentoVenda
         ? (bookingRequest.sinalCentavos != null ? 'Sinal pago' : 'Pago') : null
-      return {...agenda,podeRemarcar,pagamentoMantido}
+      const conferirPagamento = bookingRequest?.status === 'confirmado' && bookingRequest.pagamentoOnlineObrigatorio &&
+        (bookingRequest.pagamentoVenda?.status !== 'concluida' || bookingRequest.pagamentoVenda.mercadoPagoStatus !== 'approved')
+      return {...agenda,podeRemarcar,pagamentoMantido,conferirPagamento}
     })
     return NextResponse.json(lista, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
