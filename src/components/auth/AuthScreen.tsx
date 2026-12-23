@@ -292,6 +292,7 @@ export function AuthScreen({ initialProductId, editorialPreview }: { initialProd
         </div>
       </header>
       <main id="conteudo" tabIndex={-1}>
+        <p role="status" className="bg-amber-50 px-4 py-3 text-center text-sm font-semibold text-amber-950">Agendamento temporariamente indisponível.</p>
         <StoreHero
           paused={still}
           edition={edition}
