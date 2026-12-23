@@ -234,6 +234,15 @@ export function FiscalView() {
     finally { setSaving(false) }
   }
 
+  async function enviarDocumentoBalcao(vendaId:string){
+    if(!window.confirm('Enviar o XML e PDF autorizados ao e-mail cadastrado do cliente?'))return
+    try{
+      const r=await jsonRes(await fetch('/api/admin/fiscal/documentos-balcao',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({vendaId,confirmacao:'ENVIAR DOCUMENTO FISCAL AO CLIENTE'})}))
+      if(r.status==='enviado')toast.success('Envio fiscal confirmado.')
+      else toast.info('Entrega fiscal: '+r.status)
+    }catch(e){toast.error(e instanceof Error?e.message:'Não foi possível confirmar o envio.')}
+  }
+
   async function preparar(vendaId: string) {
     setPreparando(vendaId)
     try {
@@ -457,6 +466,10 @@ export function FiscalView() {
                   <p className="font-semibold text-sm">{moeda(v.total)}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {aba==='historico'&&v.notaFiscal?.status==='autorizada'&&v.notaFiscal.chaveAcesso&&(()=>{
+                      if(['65','NFS-e'].includes(v.notaFiscal.modelo||'')){
+                        const nota=encodeURIComponent(v.notaFiscal.id)
+                        return <><a className="rounded-md border px-3 py-2 text-sm" href={'/api/admin/contabilidade?xml='+nota}>XML</a>{(v.notaFiscal.modelo==='65'?[58,80]:[80]).map(mm=><a key={mm} className="rounded-md border px-3 py-2 text-sm" href={'/api/admin/contabilidade?pdf='+nota+'&largura='+mm} target="_blank" rel="noopener noreferrer">{v.notaFiscal?.modelo==='65'?'DANFE '+mm+' mm':'DANFSe PDF'}</a>)}<Button size="sm" variant="outline" onClick={()=>void enviarDocumentoBalcao(v.id)}>Enviar por e-mail</Button></>
+                      }
                       const base=v.notaFiscal.emissor==='matilha_prado'?'/api/admin/fiscal/real?vendaId='+encodeURIComponent(v.id)+'&arquivo=':v.notaFiscal.emissor==='externo_sebrae'?'/api/admin/fiscal/externa?vendaId='+encodeURIComponent(v.id)+'&arquivo=':['mercadolivre','mercado_livre'].includes(v.canal)?'/api/admin/fiscal/mercado-livre/documento?vendaId='+encodeURIComponent(v.id)+'&tipo=':null
                       if(!base)return <span className="text-xs text-muted-foreground">Documento ainda não vinculado ao ERP</span>
                       return <><a className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" href={base+(base.includes('&tipo=')?'danfe':'pdf')+'&visualizar=1'} target="_blank" rel="noopener noreferrer">Visualizar nota</a><a className="rounded-md border px-3 py-2 text-sm" href={base+'xml'}>Baixar XML</a></>

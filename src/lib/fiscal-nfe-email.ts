@@ -1,5 +1,6 @@
 import {db} from '@/lib/db'
 import {invitationMailConfig} from '@/lib/client-invitations'
+import { documentoBalcaoProprioAutorizado,pdfDocumentoBalcao } from './fiscal-balcao-documentos'
 import {gerarDanfeAutorizado} from './nfe-danfe'
 import {emailSchema} from '@/lib/auth-validation'
 import {numeroPedidoAmazon} from './nfe-real-venda'
@@ -21,6 +22,7 @@ const tag=(xml:string,name:string)=>{
 export function nfeRealAutorizadaParaEmail(n:NfeParaEmail):boolean{
  return n.emissor==='matilha_prado' && authorizedInvoiceXml(n)
 }
+export function notaPropriaAutorizadaParaEmail(n:NfeParaEmail){return nfeRealAutorizadaParaEmail(n)||documentoBalcaoProprioAutorizado(n)}
 export function authorizedInvoiceXml(n:NfeParaEmail):boolean{
  if(n.modelo!=='55'||n.status!=='autorizada'||
    !/^\d{44}$/.test(n.chaveAcesso||'')||!/^\d{15}$/.test(n.protocolo||'')||
@@ -46,8 +48,8 @@ export function emailParaEntrega(venda:{canal:string;cliente:{email:string|null}
 export async function enqueueNfeEmails(notaFiscalId?:string){
  // Não descobrir notas de outro emissor, mesmo se tiverem XML autorizado.
  const notas=await db.notaFiscal.findMany({where:{
-  ...(notaFiscalId?{id:notaFiscalId}:{}),modelo:'55',status:'autorizada',emissor:'matilha_prado',entregaEmail:null,
-  chaveAcesso:{not:null},protocolo:{not:null},xmlAutorizado:{not:null},
+  ...(notaFiscalId?{id:notaFiscalId}:{}),status:'autorizada',entregaEmail:null,OR:[{modelo:{in:['55','65']},emissor:'matilha_prado',protocolo:{not:null}},{modelo:'NFS-e',emissor:'matilha_prado_nfse'}],
+  chaveAcesso:{not:null},xmlAutorizado:{not:null},
  },select:{
   id:true,modelo:true,status:true,emissor:true,chaveAcesso:true,protocolo:true,xmlAutorizado:true,
   venda:{select:{canal:true,cliente:{select:{email:true}},reservaNfe:{select:{dadosOperacao:true}}}},
@@ -55,7 +57,7 @@ export async function enqueueNfeEmails(notaFiscalId?:string){
  let enfileiradas=0
  for(const nota of notas){
   const endereco=emailParaEntrega(nota.venda,nota.venda.reservaNfe?.dadosOperacao)
-  if(!endereco.success||!nfeRealAutorizadaParaEmail(nota))continue
+  if(!endereco.success||!notaPropriaAutorizadaParaEmail(nota))continue
   const created=await db.nfeEmailDelivery.createMany({data:[{
    notaFiscalId:nota.id,destinatarioEmail:endereco.data,
   }],skipDuplicates:true})
@@ -90,7 +92,7 @@ export async function dispatchNfeEmails(enviar:typeof fetch=fetch,cfg=configurac
     numero:true,serie:true,
     venda:{select:{canal:true,marketplaceOrderId:true,cliente:{select:{nome:true,email:true}},reservaNfe:{select:{dadosOperacao:true}}}},
    }})
-   if(!nota||!nfeRealAutorizadaParaEmail(nota))throw Error('NF-e autorizada indisponível.')
+   if(!nota||!notaPropriaAutorizadaParaEmail(nota))throw Error('NF-e autorizada indisponível.')
    const email=emailParaEntrega(nota.venda,nota.venda.reservaNfe?.dadosOperacao)
    if(!email.success||email.data.toLowerCase()!==entrega.destinatarioEmail.toLowerCase())
     throw Error('Nota ou e-mail não corresponde a documento real autorizado.')
@@ -98,23 +100,24 @@ export async function dispatchNfeEmails(enviar:typeof fetch=fetch,cfg=configurac
    const chave=nota.chaveAcesso as string
    const xml=nota.xmlAutorizado as string
    const pedido=nota.venda.canal==='amazon'?numeroPedidoAmazon(nota.venda.marketplaceOrderId):null
-   const emailBody='Olá, '+nome+'!\n\nSua NF-e da Matilha Prado foi autorizada pela SEFAZ.'+
+   const tipo=nota.modelo==='65'?'NFC-e':nota.modelo==='NFS-e'?'NFS-e':'NF-e'
+   const emailBody='Olá, '+nome+'!\n\nSua '+tipo+' da Matilha Prado foi autorizada.'+
     (pedido?'\nPedido Amazon: '+pedido:'')+
     '\nNúmero: '+(nota.numero??'')+' | Série: '+(nota.serie??'')+
     '\nChave de acesso: '+chave+
-    '\n\nO XML autorizado e o DANFE em PDF estão anexados a este e-mail. Guarde o documento para seus registros.'+
+    '\n\nO XML autorizado e o documento auxiliar em PDF estão anexados a este e-mail. Guarde o documento para seus registros.'+
     '\n\nEquipe Matilha Prado'
-   const pdf=gerarDanfeAutorizado(xml).toString('base64')
+   const pdf=(nota.modelo==='55'?gerarDanfeAutorizado(xml):pdfDocumentoBalcao(nota)).toString('base64')
    podeRepetir=true
    const response=await enviar('https://api.resend.com/emails',{
     method:'POST',
     headers:{Authorization:'Bearer '+cfg.key,'Content-Type':'application/json',
      'Idempotency-Key':'nfe-autorizada-'+entrega.notaFiscalId},
     body:JSON.stringify({
-     from:cfg.from,to:[email.data],subject:pedido?'NF-e do pedido Amazon '+pedido:'Sua NF-e autorizada | Matilha Prado',
+     from:cfg.from,to:[email.data],subject:pedido?'NF-e do pedido Amazon '+pedido:'Sua '+tipo+' autorizada | Matilha Prado',
      text:emailBody,...(cfg.replyTo?{reply_to:cfg.replyTo}:{}),
-     attachments:[{filename:'DANFE-'+chave+'.pdf',content:pdf},{
-      filename:'NFe-'+chave+'.xml',content:Buffer.from(xml,'utf8').toString('base64'),
+     attachments:[{filename:(nota.modelo==='NFS-e'?'DANFSe':'DANFE')+'-'+chave+'.pdf',content:pdf},{
+      filename:tipo+'-'+chave+'.xml',content:Buffer.from(xml,'utf8').toString('base64'),
      }],
     }),
     signal:AbortSignal.timeout(12000),
@@ -145,7 +148,7 @@ export function emailFiscalManualHabilitado(env=process.env){
 export async function enviarEmailFiscalSelecionado(vendaId:string,enviar:typeof fetch=fetch,cfg=configuracaoEmailFiscal()){
  if(!cfg.configured)throw Error('Configure o envio fiscal no Resend.')
  const nota=await db.notaFiscal.findUnique({where:{vendaId},include:{entregaEmail:true}})
- if(!nota||!nfeRealAutorizadaParaEmail(nota))throw Error('NF-e própria autorizada indisponível.')
+ if(!nota||!notaPropriaAutorizadaParaEmail(nota))throw Error('NF-e própria autorizada indisponível.')
  await enqueueNfeEmails(nota.id)
  const envio=await dispatchNfeEmails(enviar,cfg,nota.id)
  const entrega=await db.nfeEmailDelivery.findUnique({where:{notaFiscalId:nota.id},select:{status:true,sentAt:true}})
