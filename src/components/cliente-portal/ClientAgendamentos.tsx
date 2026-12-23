@@ -113,8 +113,8 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Meus Agendamentos</h1>
-          <p className="text-sm text-muted-foreground">
-            Acompanhe seus atendimentos e agende uma nova data.
+          <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
+            Agendamento temporariamente indisponível.
           </p>
         </div>
         <Button type="button" className="btn-brand" onClick={()=>{if(formularioRef.current){formularioRef.current.open=true;formularioRef.current.scrollIntoView({behavior:'smooth',block:'start'})}}}>
@@ -143,7 +143,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
             <CardContent className="p-8 text-center">
               <CalendarClock className="mx-auto mb-3 size-9 text-muted-foreground/40" />
               <p className="font-medium">Nenhum atendimento futuro</p>
-              <p className="mt-1 text-sm text-muted-foreground">Use o botão acima para agendar um novo atendimento.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Em caso de dúvida, fale com a equipe pelo WhatsApp.</p>
             </CardContent>
           </Card>
         ) : (
