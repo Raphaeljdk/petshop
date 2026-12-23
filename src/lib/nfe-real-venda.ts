@@ -72,6 +72,7 @@ export async function carregarOperacao(tx:TransacaoFiscal,vendaId:string){
  }})
  exigir(venda,'Venda não encontrada.')
  exigir((venda.canal==='site'&&!venda.marketplaceOrderId||venda.canal==='amazon'&&venda.marketplaceOrderId)&&!venda.siggmaGuid,'Venda atendida por outro fluxo fiscal. Confira o emissor do pedido.')
+ exigir(!(venda.comandaProcessoId&&venda.posPagamentoId)&&(venda.notaFiscal?.modelo??'55')==='55','Operação presencial ou documento de outro modelo: não emitir NF-e 55.')
  exigir(venda.status==='concluida'&&venda.total>0&&venda.itens.length,'A venda deve estar concluída e conter mercadorias.')
  exigir(!venda.creditoPresenteCentavos,'Pagamento com vale exige detalhamento próprio.')
  exigir(!venda.mercadoPagoStatus||venda.mercadoPagoStatus==='approved','Pagamento pendente ou estornado no Mercado Pago.')

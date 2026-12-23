@@ -5,6 +5,7 @@ import { emitWebSocket } from '@/lib/realtime'
 import { officialStockFromSources } from '@/lib/product-stock'
 import { ensureFiscalDraftForSale } from '@/lib/fiscal-drafts'
 import { syncStockAfterHubWrite } from '@/lib/stock-sync-after-write'
+import { AuthError, assertSameOrigin } from '@/lib/auth-http'
 import { debitForSale } from '@/lib/sale-stock-policy'
 
 const STATUS_VALIDOS = new Set(['concluida', 'pendente', 'cancelada'])
@@ -25,6 +26,7 @@ export async function GET() {
       include: {
         cliente: true,
         itens: { include: { produto: true } },
+        notaFiscal: { select: { modelo: true, status: true, numero: true } },
       },
     })
 
@@ -45,6 +47,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
     }
 
+    assertSameOrigin(req)
     const body = await req.json()
     const { clienteId, itens, canal, observacoes, status } = body as {
       clienteId?: string | null
@@ -168,8 +171,9 @@ export async function POST(req: NextRequest) {
     })
 
     // Cria o rascunho fiscal por venda concluída; erro fiscal não desfaz a venda.
+    let fiscal: Awaited<ReturnType<typeof ensureFiscalDraftForSale>> = null
     if (statusFinal === 'concluida') {
-      try { await ensureFiscalDraftForSale(venda.id) }
+      try { fiscal = await ensureFiscalDraftForSale(venda.id) }
       catch (error) { console.error('[vendas] rascunho fiscal pendente:', error) }
     }
 
@@ -182,8 +186,9 @@ export async function POST(req: NextRequest) {
     const changedIds=statusFinal!=='cancelada'
       ?[...new Set(venda.itens.filter(item=>!item.produto.estoqueIlimitado).map(item=>item.produtoId))]:[]
     const marketplaceSync=await syncStockAfterHubWrite(changedIds)
-    return NextResponse.json({...venda,marketplaceSync}, { status: 201 })
+    return NextResponse.json({...venda,marketplaceSync,fiscal}, { status: 201 })
   } catch (e) {
+    if(e instanceof AuthError) return NextResponse.json({error:e.message},{status:e.status})
     console.error('vendas POST erro:', e)
     return NextResponse.json(
       {

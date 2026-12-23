@@ -47,6 +47,7 @@ type Sale = {
   marketplaceOrderId: string | null; marketplaceBuyerName: string | null
   mercadoPagoStatus: string | null; createdAt: string; observacoes?: string | null
   cliente: { nome: string; cpfCnpj: string | null } | null
+  comandaProcessoId?:string|null;posPagamentoId?:string|null;bookingPagamento?:{processo?:{id:string}|null;sinalCentavos?:number|null}|null
   notaFiscal: { id: string; status: string; numero: number | null; serie?:number|null; modelo?:string; autorizadaEm?:string|null; protocolo?:string|null; chaveAcesso: string | null; emissor: string | null } | null
 }
 type Nota = {
@@ -430,7 +431,7 @@ export function FiscalView() {
           </div>
           <section className="rounded-xl border bg-card p-3 space-y-3">
             <h3 className="font-semibold text-sm">{aba==='historico'?'Documentos fiscais':'Fila de emissão fiscal'}</h3>
-            <div className="flex flex-wrap gap-2">{(aba==='historico'?[{id:'historico',nome:'Todas as notas'},{id:'emitidas',nome:'Autorizadas'}]:[{id:'pendentes',nome:'Produtos · NF-e'},{id:'servicos',nome:'Serviços · NFS-e'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}]).map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
+            <div className="flex flex-wrap gap-2">{(aba==='historico'?[{id:'historico',nome:'Todas as notas'},{id:'emitidas',nome:'Autorizadas'}]:[{id:'pendentes',nome:'Produtos · NF-e / NFC-e'},{id:'servicos',nome:'Serviços · NFS-e'},{id:'conciliacao',nome:'Conferir notas / marketplace'},{id:'emitidas',nome:'Notas autorizadas'},{id:'pagamento',nome:'Aguardando pagamento'}]).map(f=><Button key={f.id} size="sm" variant={filtroVenda===f.id?'default':'outline'} onClick={()=>{setFiltroVenda(f.id);setPaginaVenda(1);setConciliandoId(null)}}>{f.nome}</Button>)}</div>
             <p className="text-xs text-muted-foreground">{filtroVenda==='historico'?'Documentos registrados, autorizados, cancelados e em processamento.':filtroVenda==='servicos'?'Serviços pagos de banho, tosa e adicionais: emissão separada no Emissor Nacional de NFS-e. Confira a competência e a tributação com a contabilidade.':filtroVenda==='pendentes'?'Pedidos candidatos à emissão, não necessariamente aptos. O sistema verifica cada venda antes de reservar número.':filtroVenda==='conciliacao'?'Pedidos de marketplace sem confirmação fiscal e notas em conciliação. Consulte o emissor antes de qualquer nova emissão.':filtroVenda==='emitidas'?'Histórico de notas autorizadas.':'Vendas ainda pendentes de pagamento; não emitir.'}</p>
             <div className="grid gap-2 sm:grid-cols-[1fr_180px]"><div className="relative"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input className="pl-9" value={buscaVenda} onChange={e=>{setBuscaVenda(e.target.value);setPaginaVenda(1)}} placeholder="Buscar cliente, pedido, número ou chave..." /></div>
             <select aria-label="Canal da venda" className="rounded-md border bg-background px-3 text-sm" value={canalVenda} onChange={e=>{setCanalVenda(e.target.value);setPaginaVenda(1)}}>{[{id:'todos',nome:'Todos os canais'},{id:'site',nome:'Site'},{id:'loja',nome:'Loja física'},{id:'amazon',nome:'Amazon'},{id:'mercadolivre',nome:'Mercado Livre'}].map(c=><option key={c.id} value={c.id}>{c.nome}</option>)}</select></div>
@@ -446,12 +447,13 @@ export function FiscalView() {
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="truncate font-medium text-sm">{v.cliente?.nome || v.marketplaceBuyerName || 'Consumidor não identificado'}</p>
                       <Badge variant="secondary" className="text-[10px]">{v.canal.replaceAll('_', ' ')}</Badge>
-                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">{v.notaFiscal.modelo==='NFS-e'?'NFS-e':'NF-e'}: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
+                      {v.notaFiscal && <Badge variant="outline" className="text-[10px]">{v.notaFiscal.modelo==='NFS-e'?'NFS-e':v.notaFiscal.modelo==='65'?'NFC-e':'NF-e'}: {v.notaFiscal.status}{v.notaFiscal.numero ? ' · nº ' + v.notaFiscal.numero : ''}</Badge>}
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">{dataCurta(v.createdAt)} · Pedido {v.marketplaceOrderId || v.id.slice(-8)} · {v.status}</p>
                   </div>
                   {filtroVenda==='servicos'&&<p className="w-full text-xs text-muted-foreground">{v.observacoes||'Serviço de atendimento'} · Classificação fiscal a confirmar</p>}
                   {aba==='historico'&&v.notaFiscal&&<div className="w-full text-xs text-muted-foreground space-y-1"><p>Série {v.notaFiscal.serie??'—'} · Número {v.notaFiscal.numero??'—'}{v.notaFiscal.autorizadaEm?' · Autorizada em '+dataCurta(v.notaFiscal.autorizadaEm):''}</p>{v.notaFiscal.chaveAcesso&&<p className="break-all">Chave: {v.notaFiscal.chaveAcesso}</p>}</div>}
+                  {filtroVenda==='servicos'&&(v.comandaProcessoId||v.bookingPagamento?.processo?.id)&&<p className="text-xs text-muted-foreground">Comanda {(v.comandaProcessoId||v.bookingPagamento?.processo?.id||'').slice(-8)} · concilie sinal e saldo antes de emitir NFS-e.</p>}
                   <p className="font-semibold text-sm">{moeda(v.total)}</p>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {aba==='historico'&&v.notaFiscal?.status==='autorizada'&&v.notaFiscal.chaveAcesso&&(()=>{
@@ -460,17 +462,18 @@ export function FiscalView() {
                       return <><a className="rounded-md bg-primary px-3 py-2 text-sm text-primary-foreground" href={base+(base.includes('&tipo=')?'danfe':'pdf')+'&visualizar=1'} target="_blank" rel="noopener noreferrer">Visualizar nota</a><a className="rounded-md border px-3 py-2 text-sm" href={base+'xml'}>Baixar XML</a></>
                     })()}
                     {filtroVenda==='servicos'&&<a className="rounded-md border px-3 py-2 text-sm font-medium" href="https://www.nfse.gov.br/EmissorNacional" target="_blank" rel="noopener noreferrer">Abrir Emissor Nacional NFS-e</a>}
+                    {podePreparar && (v.canal==='loja'||!!(v.comandaProcessoId&&v.posPagamentoId)) && !v.notaFiscal && <Button size="sm" variant="outline" disabled={preparando===v.id} onClick={()=>void preparar(v.id)}>Preparar NFC-e</Button>}
                     {podePreparar && !['site','amazon'].includes(v.canal) && <Button size="sm" onClick={()=>void testarEmissao(v.id)} disabled={testando===v.id || emitindo===v.id}
                       title="Verificar os requisitos fiscais antes da emissão">
                       {testando===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<FileText className="mr-1 size-4"/>}
-                      Emitir nota
+                      {v.canal==='loja'?'Conferir NFC-e':'Emitir nota'}
                     </Button>}
                     <details className="relative"><summary className="cursor-pointer rounded-md border px-3 py-1.5 text-sm">Mais opções</summary><div className="mt-2 flex flex-wrap gap-2"><Button size="sm" variant="outline" disabled={copiandoResumo===v.id||filtroVenda==='servicos'}
                       onClick={()=>void copiarResumoFiscal(v.id)}>
                       {copiandoResumo===v.id?<Loader2 className="mr-1 size-4 animate-spin"/>:<ClipboardList className="mr-1 size-4"/>}
                       Copiar dados
                     </Button>
-                    {(podePreparar||filtroVenda==='conciliacao')&&!v.notaFiscal?.chaveAcesso&&v.status==='concluida'&&(
+                    {(podePreparar||filtroVenda==='conciliacao')&&!v.notaFiscal?.chaveAcesso&&v.status==='concluida'&&v.canal!=='loja'&&!(v.comandaProcessoId&&v.posPagamentoId)&&v.notaFiscal?.modelo!=='65'&&(
                       <Button size="sm" variant="outline" onClick={()=>{
                         setConciliandoId(conciliandoId===v.id?null:v.id)
                         setChaveFiscal('');setConfirmadoFiscal(false)
@@ -487,7 +490,7 @@ export function FiscalView() {
                     </>)}
                   </div></details>
                   </div>
-                  {filtroVenda!=='servicos'&&['site','amazon'].includes(v.canal)&&<NfeRealVenda vendaId={v.id} onChange={()=>void carregar()}/>}
+                  {filtroVenda!=='servicos'&&['site','amazon'].includes(v.canal)&&!(v.comandaProcessoId&&v.posPagamentoId)&&v.notaFiscal?.modelo!=='65'&&<NfeRealVenda vendaId={v.id} onChange={()=>void carregar()}/>}
 
                   {conciliandoId===v.id&&(
                     <div className="w-full space-y-3 rounded-xl border p-3">
