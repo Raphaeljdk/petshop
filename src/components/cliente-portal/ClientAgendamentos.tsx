@@ -114,7 +114,7 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Meus Agendamentos</h1>
           <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
-            Agendamento temporariamente indisponível.
+            Agendamentos temporariamente indisponíveis..
           </p>
         </div>
         <Button type="button" className="btn-brand" onClick={()=>{if(formularioRef.current){formularioRef.current.open=true;formularioRef.current.scrollIntoView({behavior:'smooth',block:'start'})}}}>
