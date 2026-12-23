@@ -600,6 +600,7 @@ function VendaCard({ venda, onExcluir, onMudarStatus }: VendaCardProps) {
                 {canalMeta.label}
               </Badge>
             </div>
+            {venda.canal==='loja'&&venda.status==='concluida'&&<p className="text-xs text-muted-foreground">NFC-e: {venda.notaFiscal?.status==='autorizada'?'autorizada':'conferência pendente'}</p>}
             <p className="text-xs text-muted-foreground mt-0.5">
               {dataRelativa} ·{' '}
               {format(parseISO(venda.createdAt), 'dd/MM/yyyy HH:mm')}
@@ -815,6 +816,8 @@ export function EcommerceView({ refreshSignal }: { refreshSignal?: number }) {
   }
   const [editProduto, setEditProduto] = useState<Produto | null>(null)
   const [form, setForm] = useState<Record<string, unknown>>({})
+  const vendaEmEnvio = useRef(false)
+  const [salvandoVenda,setSalvandoVenda] = useState(false)
   const [dialogVenda, setDialogVenda] = useState(false)
   const [formVenda, setFormVenda] = useState<{
     itens: Array<{ produtoId: string; quantidade: number }>
@@ -1305,11 +1308,14 @@ export function EcommerceView({ refreshSignal }: { refreshSignal?: number }) {
   }
 
   const salvarVenda = async () => {
+    if(vendaEmEnvio.current)return
     const validos = formVenda.itens.filter((i) => i.produtoId && i.quantidade > 0)
     if (validos.length === 0) {
       toast.error('Adicione pelo menos um item')
       return
     }
+    vendaEmEnvio.current=true
+    setSalvandoVenda(true)
     try {
       const res = await fetch('/api/vendas', {
         method: 'POST',
@@ -1326,13 +1332,14 @@ export function EcommerceView({ refreshSignal }: { refreshSignal?: number }) {
         const d = await res.json().catch(() => ({}))
         throw new Error(d?.error || 'Erro ao criar venda')
       }
-      toast.success('Venda registrada')
+      const resultado = await res.json() as {fiscal?:{modelo:string;status:string}|null}
+      toast.success(resultado.fiscal?.modelo==='65'?'Venda registrada. NFC-e pendente de homologação fiscal.':'Venda registrada. Confira a situação fiscal no módulo Fiscal.')
       setDialogVenda(false)
       carregar()
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Erro ao salvar venda'
       toast.error(msg)
-    }
+    } finally { vendaEmEnvio.current=false;setSalvandoVenda(false) }
   }
 
   const excluirVenda = async (id: string) => {
@@ -1758,7 +1765,7 @@ export function EcommerceView({ refreshSignal }: { refreshSignal?: number }) {
       </Dialog>
 
       {/* Dialog venda */}
-      <Dialog open={dialogVenda} onOpenChange={setDialogVenda}>
+      <Dialog open={dialogVenda} onOpenChange={open=>{if(!vendaEmEnvio.current)setDialogVenda(open)}}>
         <DialogContent className="max-w-[95vw] sm:max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl">
@@ -1835,8 +1842,8 @@ export function EcommerceView({ refreshSignal }: { refreshSignal?: number }) {
             </div>
           </div>
           <DialogFooter>
-            <Button onClick={salvarVenda} className="h-10 w-full sm:w-auto">
-              Registrar venda
+            <Button onClick={salvarVenda} disabled={salvandoVenda} className="h-10 w-full sm:w-auto">
+              Registrar venda e preparar NFC-e
             </Button>
           </DialogFooter>
         </DialogContent>

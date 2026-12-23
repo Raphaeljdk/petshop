@@ -1,6 +1,7 @@
+import { modeloFiscalMercadoria } from './fiscal-modelo-venda'
 /** Validação prévia universal, pura e sem qualquer operação fiscal externa. */
 export type FiscalSale = {
-  canal: string; status: string; total: number; marketplaceOrderId?: string|null;
+  canal: string; comandaProcessoId?:string|null;posPagamentoId?:string|null; status: string; total: number; marketplaceOrderId?: string|null;
   notaFiscal?: {status:string; chaveAcesso?:string|null; emissorDocumentoId?:string|null}|null;
   cliente?: {cpfCnpj?:string|null; endereco?:string|null; cep?:string|null}|null;
   marketplaceBuyerDocument?:string|null; enderecoEntrega?:string|null; cepEntrega?:string|null;
@@ -20,7 +21,7 @@ export function avaliarEmissaoFiscal(input:{
   emissorUniversalConfigurado:boolean;emissorUniversalHomologado:boolean;emissorUniversalHabilitado?:boolean;
 }) {
   const {venda,empresa}=input;
-  const ml=isMercadoLivre(venda.canal), presencial=venda.canal==='loja';
+  const ml=isMercadoLivre(venda.canal), presencial=modeloFiscalMercadoria(venda)==='65';
   const checks:ChecklistItem[]=[];
   const add=(id:string,ok:boolean,texto:string)=>checks.push({id,ok,texto});
   add('canal',['site','amazon','loja','mercadolivre','mercado_livre'].includes(venda.canal),

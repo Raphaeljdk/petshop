@@ -70,9 +70,9 @@ export async function GET(req: NextRequest) {
       db.venda.findMany({
         where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: (pagina - 1) * porPagina, take: porPagina,
         select: {
-          id: true, total: true, canal: true, status: true,
+          id: true, total: true, canal: true, status: true, comandaProcessoId:true, posPagamentoId:true,
           marketplaceOrderId: true, marketplaceBuyerName: true, mercadoPagoStatus: true,
-          createdAt: true, observacoes:true,
+          createdAt: true, observacoes:true, bookingPagamento:{select:{sinalCentavos:true,processo:{select:{id:true}}}},
           cliente: { select: { nome: true, cpfCnpj: true } },
           notaFiscal: { select: { id: true, status: true, numero: true, serie:true, modelo:true, chaveAcesso: true, emissor: true, autorizadaEm:true, protocolo:true } },
         },

@@ -7,6 +7,8 @@ import { experienceBody, experienceError } from '@/lib/customer-experience'
 import { slugServico,catalogoPorRaca } from '@/lib/catalogo-servicos-matilha'
 
 import { adicionalLiberado, adicionalFinanceiramentePendente, pagamentoRealAprovado, adicionalPago, pendenciasFechamento,podeRegistrarPOS,principalQuitado } from '@/lib/comanda-pagamento-policy'
+import { conferirServicosComanda } from '@/lib/fiscal-servicos-comanda'
+import { ensureFiscalDraftForSale } from '@/lib/fiscal-drafts'
 import { assertSameOrigin } from '@/lib/auth-http'
 
 export const dynamic = 'force-dynamic'
@@ -47,7 +49,7 @@ export async function GET(_req:NextRequest,{params}:Route) {
   if(!ctx)return json({error:'Comanda não encontrada.'},404)
   const [extras,vendas,catalogo,solicitacoes,principal,avulsa]=await Promise.all([
    db.comandaServicoExtra.findMany({where:{processoId:id},include:{venda:{select:vendaSelect},grupoVenda:{select:grupoSelect}},orderBy:{createdAt:'asc'}}),
-   db.venda.findMany({where:{comandaProcessoId:id,comandaExtra:null,comandaExtrasGrupo:{none:{}},comandaPrincipal:null,bookingPagamento:null},select:{...vendaSelect,statusEntrega:true,itens:{select:{quantidade:true,precoUnit:true,produto:{select:{nome:true}}}}},orderBy:{createdAt:'asc'}}),
+   db.venda.findMany({where:{comandaProcessoId:id,comandaExtra:null,comandaExtrasGrupo:{none:{}},comandaPrincipal:null,bookingPagamento:null},select:{...vendaSelect,statusEntrega:true,notaFiscal:{select:{modelo:true,status:true,numero:true}},itens:{select:{quantidade:true,precoUnit:true,produto:{select:{nome:true}}}}},orderBy:{createdAt:'asc'}}),
    permiteSolicitar(ctx.processo)?db.servicoEsteticoConfig.findMany().then(configs=>catalogoPorRaca(configs,ctx.processo.pet.raca)):Promise.resolve({opcoes:[],pendentes:[]}),
    ctx.staff&&!ctx.processo.bookingRequestId&&permiteSolicitar(ctx.processo)?db.bookingRequest.findMany({where:{clienteId:ctx.processo.pet.clienteId,petKey:ctx.processo.petId,status:'confirmado',processo:null},select:{id:true,service:true,confirmedAt:true,gravataPrecoCentavos:true,gravataFoto:true,gravataIdeia:true,pagamentoVenda:{select:{status:true,mercadoPagoStatus:true}}},orderBy:{confirmedAt:'desc'},take:20}):Promise.resolve([]),
    ctx.processo.bookingRequestId?db.bookingRequest.findUnique({where:{id:ctx.processo.bookingRequestId},select:{sinalCentavos:true,servicoPrecoCentavos:true,gravataPrecoCentavos:true,gravataNome:true,gravataFoto:true,gravataIdeia:true,pagamentoVenda:{select:vendaSelect}}}):Promise.resolve(null),
@@ -59,7 +61,12 @@ export async function GET(_req:NextRequest,{params}:Route) {
   const principalPago=principalQuitado(principalCentavos,principal?.sinalCentavos,principal?.pagamentoVenda,avulsa)
   const pendencias=pendenciasFechamento({principalPago,checkoutConcluido:ctx.processo.status==='finalizado'||!!ctx.processo.ficha?.checkoutFinalizadoAt,extras,produtos:vendas})
   const publicSale=(v:typeof principalVenda)=>v?{id:v.id,total:v.total,status:v.status,mercadoPagoStatus:v.mercadoPagoStatus,mercadoPagoPaymentUrl:v.mercadoPagoPaymentUrl,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)}:null
-  return json({sinalCentavos:principal?.sinalCentavos,sinalPago,saldoCentavos:principal?.sinalCentavos!=null?principalCentavos-(sinalPago?principal.sinalCentavos:0):null,gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
+  const fiscalServicos=ctx.staff?conferirServicosComanda({
+   principal:{nome:ctx.processo.servico,centavos:principal?.servicoPrecoCentavos??Math.round(ctx.processo.valorServico*100),quitado:principalPago,vendaIds:[principal?.pagamentoVenda?.id,avulsa?.id].filter((v):v is string=>!!v)},
+   sinalCentavos:principal?.sinalCentavos,sinalPago,gravataCentavos:principal?.gravataPrecoCentavos,fechamento:!!ctx.processo.comandaFechadaEm,
+   extras:extras.map(x=>({id:x.id,chaveServico:x.chaveServico,nome:x.nome,precoCentavos:x.precoCentavos,status:x.status,pago:adicionalPago(x),vendaId:x.grupoVendaId??x.vendaId}))
+  }):undefined
+  return json({fiscalServicos,servicoPrincipalCentavos:principal?.servicoPrecoCentavos??Math.round(ctx.processo.valorServico*100),sinalCentavos:principal?.sinalCentavos,sinalPago,saldoCentavos:principal?.sinalCentavos!=null?principalCentavos-(sinalPago?principal.sinalCentavos:0):null,gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
  }catch(e){return experienceError(e)}
 }
 export async function POST(req:NextRequest,{params}:Route) {
@@ -227,6 +234,12 @@ export async function POST(req:NextRequest,{params}:Route) {
    return {venda}
   },{isolationLevel:'Serializable'})
   if('error'in result)return json({error:result.error},result.status)
+  if(input.action==='registrar-pos'||input.action==='fechar-financeiro'){
+   try{
+    const mercadorias=await db.venda.findMany({where:{comandaProcessoId:id,status:'concluida',itens:{some:{}}},select:{id:true}})
+    await Promise.all(mercadorias.map(v=>ensureFiscalDraftForSale(v.id)))
+   }catch(e){console.error('[comanda] conferência fiscal pendente',e)}
+  }
   return json(result)
  }catch(e){return experienceError(e)}
 }
