@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
+import { pdfDocumentoBalcao, conferirDocumentoBalcao } from '@/lib/fiscal-balcao-documentos'
 import { getUsuarioLogado } from '@/lib/auth-cookies'
 
 export const dynamic = 'force-dynamic'
@@ -7,10 +8,22 @@ const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'n
 export async function GET(req: NextRequest) {
   const user = await getUsuarioLogado(true)
   if (!user || !['ADMIN','CONTADOR'].includes(user.role)) return NextResponse.json({error:'Acesso negado.'},{status:user?403:401})
-  const notaId = req.nextUrl.searchParams.get('xml')
+  const pdfId=req.nextUrl.searchParams.get('pdf')
+  const notaId = pdfId||req.nextUrl.searchParams.get('xml')
   if(notaId){
-    const nota=await db.notaFiscal.findUnique({where:{id:notaId},select:{xmlAutorizado:true,status:true,chaveAcesso:true}})
+    const nota=await db.notaFiscal.findUnique({where:{id:notaId},select:{modelo:true,emissor:true,protocolo:true,xmlAutorizado:true,status:true,chaveAcesso:true}})
     if(!nota?.xmlAutorizado||!['autorizada','cancelada'].includes(nota.status))return NextResponse.json({error:'XML autorizado não armazenado.'},{status:404})
+    if(pdfId){
+      try{
+       const largura=req.nextUrl.searchParams.get('largura')||'80'
+       if(!['58','80'].includes(largura))return NextResponse.json({error:'Largura inválida.'},{status:400,headers})
+       const doc=conferirDocumentoBalcao(nota)
+       return new NextResponse(new Uint8Array(pdfDocumentoBalcao(nota,largura==='58'?58:80)),{headers:{...headers,'Content-Type':'application/pdf','Content-Disposition':'inline; filename="documento-'+doc.chave+'.pdf"'}})
+      }catch{return NextResponse.json({error:'PDF autorizado indisponível.'},{status:409,headers})}
+    }
+    if(['65','NFS-e'].includes(nota.modelo)){
+     try{conferirDocumentoBalcao(nota)}catch{return NextResponse.json({error:'Documento fiscal não confirmado.'},{status:409,headers})}
+    }
     return new NextResponse(nota.xmlAutorizado,{headers:{...headers,'Content-Type':'application/xml; charset=utf-8','Content-Disposition':'attachment; filename="nota-'+(nota.chaveAcesso?.replace(/\D/g,'')||'fiscal')+'.xml"'}})
   }
   const mes=req.nextUrl.searchParams.get('mes')||new Date().toLocaleDateString('sv-SE',{timeZone:'America/Sao_Paulo'}).slice(0,7)

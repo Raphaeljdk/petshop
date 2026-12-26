@@ -3,6 +3,9 @@
  * INTERNO: não expõe endpoint nem habilita emissão. O chamador deverá validar XSD
  * e verificar XMLDSig antes da transmissão. Não registrar segredos nem XML completo.
  */
+import { DOMParser } from '@xmldom/xmldom'
+import { extrairCertificadoA1, verificarNfeAssinada } from './nfe-assinatura-a1'
+import { validarDocumentoXsd } from './nfe-validacao-xsd'
 import {request as httpsRequest} from 'node:https'
 import {rootCertificates} from 'node:tls'
 import {ICP_BRASIL_V10,SEFAZ_SP,SefazComunicacaoError,classificarErroTransporteSefaz} from './sefaz-sp-nfe'
@@ -152,4 +155,30 @@ async function enviarSoap(svc:{url:string;ns:string;acao:string},xml:string,cred
   req.on('error',e=>reject(e instanceof SefazComunicacaoError?e:classificarErroTransporteSefaz(e)))
   req.end(payload)
  })
+}
+
+/** Transporte separado de NFC-e: ambiente 2 fixo, nunca redireciona para produção.
+ * Só chamar com reserva persistida e exclusiva do mesmo XML assinado. Em falha
+ * consultar a própria chave; não criar documento ou reenviar automaticamente.
+ */
+export async function consultarNfceHomologacao(chave:string,cred:Credenciais){
+ if(!/^35\d{42}$/.test(chave)||chave.slice(20,22)!=='65')throw Error('Chave NFC-e SP inválida.')
+ const svc={url:'https://homologacao.nfce.fazenda.sp.gov.br/ws/NFeConsultaProtocolo4.asmx',ns:NS+'/wsdl/NFeConsultaProtocolo4',acao:'nfeConsultaNF'}
+ return interpretarAutorizacaoHomologacao(await enviarSoap(svc,montarConsultaHomologacao(chave),cred,false),chave)
+}
+export async function autorizarNfceHomologacao(reserva:{chave:string; xmlAssinado:string; idLote:string},cnpj:string,cred:Credenciais){
+ if(process.env.NFCE_HOMOLOGACAO_ENVIO_ENABLED!=='true'||process.env.NODE_ENV==='test')throw Error('Envio de NFC-e em homologação não liberado.')
+ const {chave,xmlAssinado,idLote}=reserva
+ if(!/^35\d{42}$/.test(chave)||chave.slice(20,22)!=='65'||chave.slice(6,20)!==cnpj)throw Error('Chave ou modelo NFC-e divergente.')
+ if(/<!DOCTYPE|<!ENTITY/i.test(xmlAssinado)||Buffer.byteLength(xmlAssinado)>500000)throw Error('XML NFC-e inválido.')
+ const doc=new DOMParser({onError:()=>{throw Error('XML NFC-e inválido.')}}).parseFromString(xmlAssinado,'text/xml')
+ const modelo=doc.getElementsByTagNameNS(NS,'mod')
+ if(modelo.length!==1||modelo[0].textContent!=='65')throw Error('XML não é NFC-e.')
+ const chaves=extrairCertificadoA1(cred.pfx,cred.passphrase,cnpj)
+ verificarNfeAssinada(xmlAssinado,chaves.certificadoPem,chave,2)
+ validarDocumentoXsd(xmlAssinado,'nota')
+ const lote=montarLoteHomologacao(xmlAssinado,idLote)
+ validarDocumentoXsd(lote,'lote')
+ const svc={url:'https://homologacao.nfce.fazenda.sp.gov.br/ws/NFeAutorizacao4.asmx',ns:NS+'/wsdl/NFeAutorizacao4',acao:'nfeAutorizacaoLote'}
+ return interpretarAutorizacaoHomologacao(await enviarSoap(svc,lote,cred,true),chave)
 }

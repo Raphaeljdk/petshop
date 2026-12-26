@@ -36,7 +36,7 @@ export async function POST(req:NextRequest){
   const documentoAmazon=pedido?documentoAmazonParaConciliacao(pedido,pre.total,await pedidoAmazonFiscal(pedido,true)):null
   function conferir(v:typeof pre){
    exigir(v.canal===pre.canal&&v.marketplaceOrderId===pre.marketplaceOrderId,'Pedido alterado durante a conciliação.')
-   exigir(['site','amazon'].includes(v.canal)&&v.status==='concluida','Venda fora do fluxo de conciliação.')
+   exigir(!(v.comandaProcessoId&&v.posPagamentoId)&&['site','amazon'].includes(v.canal)&&v.status==='concluida','Venda fora do fluxo de conciliação.')
    exigir(!v.reservaNfe&&!v.siggmaGuid,'Venda já vinculada a outro fluxo fiscal.')
    conferirVinculoExterno(nota,{total:v.total,documentos:[documentoAmazon,v.marketplaceBuyerDocument,v.cliente?.cpfCnpj],itens:v.itens.map(i=>({sku:i.produto.sku,quantidade:i.quantidade}))})
    const n=v.notaFiscal

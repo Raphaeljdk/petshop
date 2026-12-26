@@ -18,7 +18,7 @@ export async function POST(req:NextRequest){
     if(!input.success)return NextResponse.json({error:'Identificação da venda inválida.'},{status:400})
     const [venda,empresa]=await Promise.all([
       db.venda.findUnique({where:{id:input.data.vendaId},select:{
-        canal:true,status:true,total:true,marketplaceOrderId:true,marketplaceBuyerDocument:true,
+        canal:true,status:true,total:true,comandaProcessoId:true,posPagamentoId:true,marketplaceOrderId:true,marketplaceBuyerDocument:true,
         enderecoEntrega:true,cepEntrega:true,
         cliente:{select:{cpfCnpj:true,endereco:true,cep:true}},
         notaFiscal:{select:{status:true,chaveAcesso:true,emissorDocumentoId:true}},

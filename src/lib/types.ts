@@ -146,6 +146,7 @@ export interface CupomResumo {
 }
 
 export interface Venda {
+  notaFiscal?: {modelo:string;status:string;numero:number|null}|null
   id: string
   clienteId: string | null
   total: number
