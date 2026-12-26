@@ -41,7 +41,9 @@ export async function POST(req: NextRequest) {
       .object({
         modalidade: z.enum(['integral', 'sinal']).default('sinal'),
         petKey: z.string().min(1).max(100),
-        service: z.string().trim().min(3).max(120),
+        service: z.string().trim().min(2).max(140),
+        precoVisto: z.number().int().positive().optional(),
+        minutosVistos: z.number().int().positive().optional(),
         profissionalId: z.string().min(1).max(100).optional(),
         desiredAt: z.string().datetime(),
         notes: z.string().trim().max(1000).optional(),
@@ -74,6 +76,9 @@ export async function POST(req: NextRequest) {
       const clienteId=user.cliente!.id
       const existente=await tx.bookingRequest.findUnique({where:{clienteId_petKey_desiredAt:{clienteId,petKey:pet.id,desiredAt:desired}},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       if(existente){
+       if ((input.precoVisto != null && existente.servicoPrecoCentavos !== input.precoVisto) ||
+           existente.gravataPrecoCentavos !== (input.gravataFoto || input.gravataNome ? 500 : 0))
+         return {error:'Já existe uma reserva com outros valores neste horário. Confira seus agendamentos.',status:409}
        if ((existente.sinalCentavos != null) !== (input.modalidade === 'sinal')) {
          return {error:'Este horário já tem uma reserva com outra forma de pagamento. Consulte seus agendamentos.',status:409}
        }
@@ -84,13 +89,17 @@ export async function POST(req: NextRequest) {
       const reserva=await selecionarReservaAutomatica(tx,pet.raca,input.service,desired,undefined,input.profissionalId)
       if(!reserva)return {error:'O horário não está mais disponível. Atualize a agenda e escolha outro.',status:409}
       const {servico,profissionalId}=reserva
+      if (servico.nome !== input.service ||
+          (input.precoVisto != null && input.precoVisto !== servico.precoCentavos) ||
+          (input.minutosVistos != null && input.minutosVistos !== servico.duracaoMinutos))
+        return {error:'O catálogo mudou. Atualize a página e confira os serviços antes de pagar.',status:409}
       const fim=new Date(desired.getTime()+servico.duracaoMinutos*60000)
       const conflitos=await tx.agendamento.findMany({where:{petId:pet.id,status:{in:['agendado','confirmado']},dataHora:{gte:new Date(desired.getTime()-1440*60000),lt:fim}},select:{dataHora:true,duracaoMinutos:true}})
       if(conflitos.some(a=>a.dataHora.getTime()+(a.duracaoMinutos??720)*60000>desired.getTime()))return {error:'Este pet já tem um atendimento que coincide com o horário escolhido.',status:409}
       const agendamento=await tx.agendamento.create({data:{clienteId,petId:pet.id,profissionalId,servico:servico.nome,categoria:inferirCategoriaAgenda(servico.nome),dataHora:desired,duracaoMinutos:servico.duracaoMinutos,status:'agendado',observacoes:input.notes||null}})
-      const { profissionalId: _preferencia, modalidade, ...bookingInput } = input
+      const { profissionalId: _preferencia, modalidade, precoVisto: _preco, minutosVistos: _minutos, ...bookingInput } = input
       const booking=await tx.bookingRequest.create({data:{...bookingInput,clienteId,petName:pet.nome,desiredAt:desired,status:'solicitado',confirmationRef:agendamento.id,reply:'Horário reservado temporariamente. Aguardando pagamento.',agendamentoId:agendamento.id,sinalCentavos:bookingDeposit(servico.precoCentavos+(input.gravataFoto||input.gravataNome?500:0), modalidade),pagamentoOnlineObrigatorio:true,gravataPrecoCentavos:input.gravataFoto||input.gravataNome?500:0,servicoPrecoCentavos:servico.precoCentavos},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
-      await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'reservado_aguardando_pagamento',autorId:user.id,detalhe:'Reserva pelo portal do cliente'}})
+      await tx.agendaEvento.create({data:{agendamentoId:agendamento.id,acao:'reservado_aguardando_pagamento',autorId:user.id,detalhe:'Reserva pelo portal do cliente · '+servico.itens.map(s=>s.nome+' R$ '+(s.precoCentavos/100).toFixed(2).replace('.',',')+' ('+s.duracaoMinutos+' min)').join(' · ')}})
       return {booking,reused:false}
     },{isolationLevel:'Serializable'})
     if('error'in result)return NextResponse.json({error:result.error},{status:result.status})

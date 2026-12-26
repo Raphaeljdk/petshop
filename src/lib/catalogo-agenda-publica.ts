@@ -1,3 +1,4 @@
+import { combinarServicos, separadorReserva } from '@/lib/servicos-reserva'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { catalogoPorRaca, slugServico, listarServicosParaConfiguracao } from '@/lib/catalogo-servicos-matilha'
@@ -45,6 +46,13 @@ function profissionaisDoHorario(ctx:ContextoDia,dia:string,s:{chave:string;durac
   const fim=new Date(inicio.getTime()+s.duracaoMinutos*60000)
   return item&&diaSaoPaulo(inicio)===dia&&diaSaoPaulo(new Date(fim.getTime()-1))===dia?profissionaisDisponiveis(item.profissionais,ctx.ativos,ctx.intervalos,inicio,fim).filter(id=>dentroDoExpediente(dia,inicio,fim,id,ctx.efetiva)):[]
 }
+// Um único profissional deve atender todos os serviços durante o bloco inteiro.
+function profissionaisDaReserva(ctx:ContextoDia, dia:string, grupo:NonNullable<ReturnType<typeof combinarServicos>>, inicio:Date) {
+  const [primeiro,...outros] = grupo.itens
+  return profissionaisDoHorario(ctx,dia,{chave:primeiro.chave,duracaoMinutos:grupo.duracaoMinutos},inicio)
+    .filter(id => outros.every(s => ctx.escalaDia.some(e => e.chave === s.chave && e.profissionais.includes(id))))
+}
+
 function servicoDisponivel(ctx:ContextoDia,dia:string,s:{chave:string;duracaoMinutos:number},inicio:Date){return profissionaisDoHorario(ctx,dia,s,inicio).length>0
 }
 
@@ -69,15 +77,17 @@ export async function consultarHorariosPublicos(raca:string|null,dia:string,chav
   await expireUnpaidBookings()
   const configs=await db.servicoEsteticoConfig.findMany()
   const {todos,opcoes}=catalogoPorRaca(configs,raca)
-  const servico=opcoes.find(s=>nomeReservado?(s.nome===nomeReservado||s.chave===slugServico(nomeReservado)):s.chave===chave)
+  const servico=nomeReservado
+    ? combinarServicos(opcoes,nomeReservado) ?? (!nomeReservado.includes(separadorReserva) ? combinarServicos(opcoes,slugServico(nomeReservado),true) : null)
+    : combinarServicos(opcoes,chave,true)
   if(!servico)return {horarios:[],motivo:'servico-indisponivel'}
   const horarios=horariosDoDia(dia)
   if(!horarios.length)return {horarios:[],motivo:'dia-fora-do-limite'}
   const ctx=await carregarDia(dia,todos,db,ignorarId)
   if(!ctx)return {horarios:[],motivo:'dia-sem-escala'}
-  const equipe=ctx.escalaDia.find(s=>s.chave===servico.chave)?.profissionais.filter(id=>ctx.ativos.has(id))??[]
+  const equipe=ctx.escalaDia.find(s=>s.chave===servico.itens[0].chave)?.profissionais.filter(id=>ctx.ativos.has(id))??[]
   if(!equipe.length)return {horarios:[],motivo:'sem-profissional-servico'}
-  const disponiveis=horarios.filter(h=>profissionaisDoHorario(ctx,dia,servico,new Date(dia+'T'+h+':00-03:00')).some(id=>!profissionalId||id===profissionalId))
+  const disponiveis=horarios.filter(h=>profissionaisDaReserva(ctx,dia,servico,new Date(dia+'T'+h+':00-03:00')).some(id=>!profissionalId||id===profissionalId))
   return {horarios:disponiveis,motivo:disponiveis.length?null:'sem-horarios'}
 }
 
@@ -85,12 +95,13 @@ export async function consultarHorariosPublicos(raca:string|null,dia:string,chav
 export async function selecionarReservaAutomatica(tx:Prisma.TransactionClient,raca:string|null,servicoNome:string,inicio:Date, ignorarId?:string, manterProfissional?:string|null){
  const configs=await tx.servicoEsteticoConfig.findMany()
  const {todos,opcoes}=catalogoPorRaca(configs,raca)
- const servico=opcoes.find(s=>s.nome===servicoNome||s.chave===slugServico(servicoNome))
+ const servico=combinarServicos(opcoes,servicoNome) ??
+   (!servicoNome.includes(separadorReserva) ? combinarServicos(opcoes,slugServico(servicoNome),true) : null)
  if(!servico)return null
  const dia=diaSaoPaulo(inicio)
  const ctx=await carregarDia(dia,todos,tx,ignorarId)
  if(!ctx)return null
- const ids=profissionaisDoHorario(ctx,dia,servico,inicio).filter(id=>!manterProfissional||id===manterProfissional)
+ const ids=profissionaisDaReserva(ctx,dia,servico,inicio).filter(id=>!manterProfissional||id===manterProfissional)
  if(!ids.length)return null
  const carga=(id:string)=>ctx.intervalos.filter(x=>x.profissionalId===id).length
  const profissionalId=ids.sort((a,b)=>carga(a)-carga(b)||a.localeCompare(b))[0]
@@ -104,7 +115,9 @@ export async function conflitoAgenda(tx:Prisma.TransactionClient,params:{inicio:
  const todos=listarServicosParaConfiguracao(configs)
  const minutos=(nome:string,raca:string|null)=>{const c=todos.find(s=>slugServico(s.nome)===slugServico(nome));return (c?grupoParaRaca(c.gruposPorte,raca)?.duracaoMinutos??c.duracaoMinutos:null)??720}
  const pet=petId?await tx.pet.findUnique({where:{id:petId},select:{raca:true}}):null
- const duracao=params.servico?minutos(params.servico,pet?.raca??null):720
+ const grupo = params.servico?.includes(separadorReserva)
+   ? combinarServicos(catalogoPorRaca(configs,pet?.raca??null).opcoes,params.servico) : null
+ const duracao=grupo?.duracaoMinutos ?? (params.servico?minutos(params.servico,pet?.raca??null):720)
  const fim=params.fim??new Date(inicio.getTime()+duracao*60000)
  const or=[...(profissionalId?[{profissionalId}]:[]),...(petId?[{petId}]:[])]
  if(or.length){
