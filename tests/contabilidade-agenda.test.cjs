@@ -11,6 +11,7 @@ function load(file,user,db) {
   if(id==='@/lib/db')return {db}
   if(id==='@/lib/auth-cookies')return {getUsuarioLogado:async()=>user}
   if(id==='@/lib/auth-http')return {assertSameOrigin:()=>{}}
+  if(id==='@/lib/booking-cancelamento')return load('src/lib/booking-cancelamento.ts',user,db)
   if(id.startsWith('@/'))return {}
   return require(id)
  },module,module.exports)
@@ -42,7 +43,7 @@ test('contador: XML autorizado é baixável, sem cache',async()=>{
 })
 function agendaDb(booking,processo=null,status='agendado'){
  const writes=[]
- const tx={$executeRaw:async()=>{},agendamento:{findUnique:async()=>({status}),update:async a=>writes.push(['agenda',a.data.status])},bookingRequest:{findUnique:async()=>booking,update:async a=>writes.push(['booking',a.data.status])},processo:{findUnique:async()=>processo},agendaEvento:{create:async a=>writes.push(['event',a.data.acao])}}
+ const tx={$executeRaw:async()=>{},agendamento:{findUnique:async()=>({status}),update:async a=>writes.push(['agenda',a.data.status])},bookingRequest:{findUnique:async()=>booking,update:async a=>writes.push(['booking',a.data.status])},venda:{findUnique:async()=>({status:'concluida',mercadoPagoStatus:'approved',_count:{itens:0}})},processo:{findUnique:async()=>processo,findMany:async()=>processo?[processo]:[]},agendaEvento:{create:async a=>writes.push(['event',a.data.acao])}}
  return {writes,db:{...tx,$transaction:async f=>f(tx)}}
 }
 async function excluir(h,user={role:'ADMIN',id:'admin'}){

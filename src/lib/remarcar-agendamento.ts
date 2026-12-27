@@ -1,3 +1,4 @@
+import { exigirAgendaOnline } from '@/lib/operacao'
 import { db } from '@/lib/db'
 import { AuthError } from '@/lib/auth-http'
 import { horarioSolicitavel } from '@/lib/agenda-horarios-portal'
@@ -6,6 +7,7 @@ import { conflitoAgenda, selecionarReservaAutomatica } from '@/lib/catalogo-agen
 export function remarcarAgendamento(id:string, clienteId:string, autorId:string, anterior:Date, novo:Date) {
   return db.$transaction(async tx => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+    await exigirAgendaOnline(tx)
     const item = await tx.agendamento.findFirst({
       where:{ id, clienteId, pet:{clienteId,ativo:true} },
       include:{ pet:{select:{raca:true}}, processo:{select:{id:true}}, bookingRequest:true }

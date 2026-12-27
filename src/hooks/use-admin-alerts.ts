@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { AdminAlert, AdminAlertTab } from '@/lib/admin-requests'
+import { isNewAdminAlert } from '@/lib/admin-alert-policy'
 
 export function useAdminAlerts(enabled: boolean, onOpen: (tab:AdminAlertTab, id?:string|null)=>void) {
   const [alerts,setAlerts] = useState<AdminAlert[]>([])
@@ -27,9 +28,8 @@ export function useAdminAlerts(enabled: boolean, onOpen: (tab:AdminAlertTab, id?
         if(!live)return
         for(const current of data.alerts){
           if(!current.count||!current.newestId)continue
-          const before=previous.current?.find(item=>item.tab===current.tab)
           const key=current.tab+':'+current.newestId
-          if(!seen.has(key)&&(!before||current.count>before.count||(current.count===before.count&&current.newestId!==before.newestId))){
+          if(!seen.has(key)&&isNewAdminAlert(previous.current,current)){
             toast.info(current.title,{
               id:'admin-alert-'+current.tab,
               description:`${current.count} ${current.count===1?'item aguardando':'itens aguardando'} atenção da equipe.`,
@@ -38,6 +38,7 @@ export function useAdminAlerts(enabled: boolean, onOpen: (tab:AdminAlertTab, id?
             })
           }
           seen.add(key)
+          if(seen.size>1000)seen.delete(seen.values().next().value!)
         }
         previous.current=data.alerts
         setAlerts(data.alerts);setError(false)

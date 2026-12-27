@@ -12,6 +12,9 @@ import {
   ShoppingBag,
   Truck,
 } from 'lucide-react'
+import { useOperacao } from '@/hooks/use-operacao'
+import { avisoPadrao } from '@/lib/operacao-policy'
+import Image from 'next/image'
 import { bannerIds } from '@/lib/carousel-policy'
 import { clickBanner, viewBanner } from '@/lib/carousel-measurement'
 import { useStoreMotion } from './StoreMotion'
@@ -76,7 +79,10 @@ export function StoreHero({
   const [carouselVisible, setCarouselVisible] = useState(false)
   const [keyboardFocus, setKeyboardFocus] = useState(false)
   const frame = useStoreMotion<HTMLElement>(paused)
-  const [slide, setSlide] = useState(0)
+  const config=useOperacao()
+  const [slide, setSlide] = useState(-1)
+  useEffect(()=>{if(!config.avisoAtivo)setSlide(v=>v===-1?0:v)},[config.avisoAtivo])
+  const notice=slide===-1&&config.avisoAtivo
   const [reaction, setReaction] = useState<string | null>(null)
   const stage = useRef<HTMLDivElement>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -119,7 +125,7 @@ export function StoreHero({
     function draw(now:number) {
       const duration = previous + now - start
       if (fill.current) fill.current.style.transform = 'scaleX(' + Math.min(1, duration / 7000) + ')'
-      if (duration >= 7000) setSlide(current => (current + 1) % slides.length)
+      if (duration >= 7000) setSlide(current => current===slides.length-1?(config.avisoAtivo?-1:0):current+1)
       else id = requestAnimationFrame(draw)
     }
     id = requestAnimationFrame(draw)
@@ -127,7 +133,7 @@ export function StoreHero({
       cancelAnimationFrame(id)
       elapsed.current = previous + performance.now() - start
     }
-  }, [carouselVisible, paused, keyboardFocus, touching, slide])
+  }, [carouselVisible, paused, keyboardFocus, touching, slide, config.avisoAtivo])
   useEffect(() => {
     const el = frame.current
     if (!el || !('IntersectionObserver' in window)) return
@@ -135,7 +141,7 @@ export function StoreHero({
     let timeout: ReturnType<typeof setTimeout>
     function measure() {
       clearTimeout(timeout)
-      if (visible && !document.hidden) timeout = setTimeout(() => viewBanner(bannerIds[slide]), 1000)
+      if (slide>=0 && visible && !document.hidden) timeout = setTimeout(() => viewBanner(bannerIds[slide]), 1000)
     }
     const observer = new IntersectionObserver(([entry]) => {
       visible = entry.intersectionRatio >= 0.5
@@ -163,7 +169,7 @@ export function StoreHero({
     setReaction('carinho')
     timer.current = setTimeout(() => setReaction(null), 850)
   }
-  const base = slides[slide]
+  const base = slides[Math.max(0,slide)]
   const current = slide === 0 && edition ? { ...base, label:edition.badge||base.label, title:edition.headline||base.title, accent:edition.accent||base.accent, description:edition.description||base.description, shelf:edition.shelf } : base
   function follow(e: PointerEvent<HTMLElement>) {
     const node = stage.current
@@ -203,7 +209,7 @@ export function StoreHero({
         const dx = point.clientX - start.x
         if (Math.abs(dx) < 45 || Math.abs(dx) < 1.5 * Math.abs(point.clientY - start.y)) return
         ignoreClick.current = true
-        setSlide(current => (current + slides.length + (dx < 0 ? 1 : -1)) % slides.length)
+        setSlide(current => {const first=config.avisoAtivo?-1:0;const next=current+(dx<0?1:-1);return next<first?slides.length-1:next>=slides.length?first:next})
       }}
       onClickCapture={event => {
         if (ignoreClick.current && event.detail > 0) { event.preventDefault(); event.stopPropagation() }
@@ -217,7 +223,13 @@ export function StoreHero({
       }}
     >
       <div className="mp-wrap mp-hero-grid">
-        <div className="mp-hero-copy" key={current.label}>
+        {notice ? <div className="col-span-full w-full py-6" role="status">
+          {config.titulo==='AVISO IMPORTANTE'&&config.mensagem===avisoPadrao?<>
+           <Image className="hidden sm:block mx-auto h-auto w-full max-w-4xl rounded-2xl" src="/images/vitrine/aviso-importante.png" width={1536} height={1024} priority alt={config.titulo+'. '+config.mensagem+' Matilha Prado.'}/>
+           <div className="sm:hidden rounded-2xl border border-orange-200 bg-orange-50 px-6 py-9 text-stone-900"><p className="text-xs uppercase tracking-widest">Matilha Prado</p><h1 className="!text-3xl !font-bold !my-5">{config.titulo}</h1><p className="whitespace-pre-line text-lg leading-relaxed">{config.mensagem}</p></div>
+          </>:<div className="rounded-2xl border border-orange-200 bg-orange-50 p-7 sm:p-12 text-stone-900"><p className="text-sm uppercase tracking-widest">Matilha Prado</p><h1 className="!text-3xl sm:!text-5xl !my-6">{config.titulo}</h1><p className="max-w-3xl whitespace-pre-line text-lg sm:text-2xl leading-relaxed">{config.mensagem}</p></div>}
+          {config.retorno&&<p className="mt-3 text-center text-sm">Previsão de retorno: {new Date(config.retorno).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}. Sujeita à confirmação da equipe.</p>}
+        </div>:<><div className="mp-hero-copy" key={current.label}>
           <div className="mp-label">
             <PawPrint fill="currentColor" />
             {current.label}
@@ -239,9 +251,9 @@ export function StoreHero({
               {slide === 3 ? <BookOpen /> : <ShoppingBag />}
               {current.action}
             </button>
-            <button className="mp-btn mp-outline" onClick={() => { clickBanner(bannerIds[slide], 'agenda'); onBook() }}>
+            <button disabled={config.suspenso} className="mp-btn mp-outline disabled:opacity-60" onClick={() => { clickBanner(bannerIds[slide], 'agenda'); onBook() }}>
               <CalendarDays />
-              Agendar banho e tosa
+              {config.suspenso?'Agendamentos suspensos':'Agendar banho e tosa'}
             </button>
           </div>
           <div className="mp-hero-trust">
@@ -321,7 +333,8 @@ export function StoreHero({
             )
           })}
         </div>
-        <div className="mp-slide-nav" aria-label="Escolher destaque">
+        </>}<div className="mp-slide-nav" aria-label="Escolher destaque">
+          {config.avisoAtivo&&<button type="button" onClick={()=>setSlide(-1)} aria-label="Aviso importante" aria-current={notice?'true':undefined}><i aria-hidden="true">{notice&&<span ref={fill}/>}</i></button>}
           {slides.map((s, i) => (
             <button
               type="button"

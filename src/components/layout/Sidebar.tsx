@@ -24,6 +24,9 @@ import { Badge } from '@/components/ui/badge'
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from '@/components/ui/sheet'
 
 export type TabId =
+  | 'analytics-site'
+  | 'pedidos'
+  | 'operacao'
   | 'dashboard'
   | 'kanban'
   | 'anamnese'
@@ -80,6 +83,8 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
         { id: 'dashboard', label: 'Visão geral', icon: LayoutDashboard },
         { id: 'kanban', label: 'Kanban de pets', icon: KanbanSquare, badge: counts?.novo },
         { id: 'anamnese', label: 'Ficha de Anamnese', icon: Stethoscope },
+        { id: 'operacao', label: 'Operação e disponibilidade', icon: CalendarClock },
+        { id: 'pedidos', label: 'Pedidos e Solicitações', icon: MessageSquare },
         { id: 'agendamentos', label: 'Agendamentos', icon: CalendarClock },
         { id: 'solicitacoes', label: 'Solicitações de clientes', icon: MessageSquare, badge: counts?.solicitacoes },
         { id: 'gravatas', label: 'Gravatas personalizadas', icon: Gift, badge: counts?.gravatas },
@@ -105,6 +110,7 @@ function SidebarContent({ active, onChange, counts, onNavigate }: SidebarProps &
     {
       label: 'Gerenciamento',
       items: [
+        { id: 'analytics-site', label: 'Analytics do Site', icon: ChartNoAxesCombined },
         { id: 'gestao', label: 'Gestão da loja', icon: LayoutDashboard },
         { id: 'indicadores', label: 'Indicadores de vendas', icon: ChartNoAxesCombined },
         { id: 'blog', label: 'Gerenciamento do Blog', icon: BookOpen, badge: counts?.blog },

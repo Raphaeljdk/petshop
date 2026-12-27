@@ -1,0 +1,561 @@
+waiting for server to start.... done
+server started
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "matilha_auth_test", schema "public" at "127.0.0.1:55439"
+
+🚀  Your database is now in sync with your Prisma schema. Done in 321ms
+
+bun test v1.3.4 (5eb2145b)
+
+tests/management.test.ts:
+(pass) vendas liquidadas e ticket em centavos no fuso da loja [27.47ms]
+(pass) Excel numérico e texto literal, PDF legível por leitor independente [39.19ms]
+(pass) somente edições vigentes entram na vitrine [23.86ms]
+(pass) consentimento por canal, opt-out assinado e fila idempotente sob concorrência [36.43ms]
+
+tests/agenda-escala-semanal.test.ts:
+(pass) escala semanal > recorre todas as segundas sem cadastro por data [1.94ms]
+(pass) escala semanal > fechamento excepcional e dia não cadastrado [0.19ms]
+(pass) escala semanal > duração inteira deve caber no turno e expediente [0.33ms]
+(pass) escala semanal > rejeita turno fora do expediente e serviço sem profissional presente [0.67ms]
+
+tests/sku-reconciliation-audit.test.ts:
+(pass) Auditoria sem escrita dos SKUs > bloqueia conciliação automática em caso de quantidades diferentes [0.60ms]
+(pass) Auditoria sem escrita dos SKUs > preserva zeros à esquerda e separa cores/variações com mesmo código [0.06ms]
+(pass) Auditoria sem escrita dos SKUs > não dá baixa por correspondência de ASIN duplicado com SKUs distintos [0.12ms]
+(pass) Auditoria sem escrita dos SKUs > identifica diferença entre estoque operacional e estoque Hub [0.06ms]
+(pass) Auditoria sem escrita dos SKUs > mesmo cadastros aparentemente idênticos continuam exigindo escolha humana [0.08ms]
+(pass) exibe todos os cadastros quando o kit compartilha SKU com unidade [0.05ms]
+
+tests/desconto-balcao.test.ts:
+(pass) cupom sobre o preço cheio, inclusive em carrinho misto [0.15ms]
+
+tests/nfe-homologacao-lock.test.ts:
+(pass) bloqueio usa SELECT boolean e não tenta desserializar retorno void do PostgreSQL [0.33ms]
+(pass) bloqueio da numeração requer exatamente uma confirmação positiva [0.07ms]
+
+tests/comanda-pagamento-policy.test.ts:
+(pass) liberação de serviços adicionais > aceite sozinho não libera serviço pago [0.17ms]
+(pass) liberação de serviços adicionais > pagamento aprovado exige valor exato, status e identificação real [0.11ms]
+(pass) liberação de serviços adicionais > recusa, ausência de aceite e falta de confirmação da equipe bloqueiam execução [0.03ms]
+(pass) liberação de serviços adicionais > adicional gratuito não gera cobrança, mas exige os dois aceites [0.02ms]
+(pass) agrupamento e fechamento > aprovação do grupo cobre cada adicional somente se total bater [0.04ms]
+(pass) agrupamento e fechamento > encerramento exige checkout, principal, produtos e execução dos adicionais [0.16ms]
+(pass) agrupamento e fechamento > order precisa corresponder à venda e ao valor do pagamento [0.31ms]
+(pass) POS presencial > registro presencial precisa corresponder ao valor integral [0.05ms]
+(pass) POS presencial > não permite POS em vendas pagas ou com cobrança online já iniciada [0.10ms]
+(pass) POS presencial > comanda com POS pode fechar após realização e checkout [0.07ms]
+
+tests/fiscal-importacao-zetta.test.ts:
+(pass) le CSV do Zetta preservando GTIN e ignorando impostos de compra [1.44ms]
+(pass) identifica GTIN com 0 inicial e rejeita dígito verificador inválido [0.04ms]
+(pass) bloqueia conflito de NCM sem sobrescrever [0.28ms]
+(pass) não associa apenas nome semelhante sem GTIN ou pro_cod [0.21ms]
+(pass) recusa anúncio de kit diferente e código inválido [0.21ms]
+(pass) evita repetir linha de mesmo código fiscal [0.23ms]
+
+tests/mobile-whatsapp-position.test.ts:
+(pass) WhatsApp móvel: arraste, limites e encaixe > posição inicial fica acima da barra inferior e na lateral direita [0.13ms]
+(pass) WhatsApp móvel: arraste, limites e encaixe > nunca permite sobrepor a barra inferior nem sair das laterais [0.03ms]
+(pass) WhatsApp móvel: arraste, limites e encaixe > soltar encaixa na borda mais próxima [0.04ms]
+(pass) WhatsApp móvel: arraste, limites e encaixe > posição salva é validada e adaptada a tela menor [0.09ms]
+
+tests/product-brands.test.ts:
+(pass) marca do Zetta prevalece e KONG e reconhecida em diferentes tipos de produto [1.19ms]
+(pass) fotos sao sugeridas apenas para o mesmo SKU e variante identificavel [0.40ms]
+(pass) fotos conflitantes ficam pendentes sem substituicao automatica [0.09ms]
+(pass) reconhece Great Pet inclusive variantes de grafia e linha Tapetim [0.59ms]
+(pass) reconhece Bonito pra Cachorro nas roupas e camas mesmo após agrupar variações [2.03ms]
+(pass) não transforma toda roupa ou cama em marca: preserva identificação confiável [11.46ms]
+(pass) marca Personalizáveis já fica reservada para próximos lançamentos [3.98ms]
+(pass) miniatura Kong usa brinquedo Classic vermelho real, não outro produto da Kong [3.54ms]
+
+tests/marketplace-product-match.test.ts:
+(pass) ML com varias variacoes escolhe somente o SKU exato, nunca o item_id generico [0.26ms]
+(pass) Amazon usa SKU exato mesmo com ASIN fornecido [0.03ms]
+(pass) SKU duplicado nao vira baixa fisica ambigua [0.03ms]
+(pass) SKU repetido entre ML e Amazon usa ASIN específico para baixar produto correto [0.08ms]
+
+tests/code-only-release.test.cjs:
+(pass) automated deploy executes only audited code build, never operational hooks [0.20ms]
+
+tests/portal-care.test.ts:
+(pass) recomendações consideram espécie, porte e idade sem indicar ração [0.46ms]
+(pass) fotos particulares aceitam só imagens de tamanho controlado [2.51ms]
+
+tests/fiscal-auditoria-saida.test.ts:
+(pass) CFOP de entrada 2102 não é válido como referência de saída [0.27ms]
+(pass) CFOP 5109 requer revisão de natureza/destino, não é modificado [0.10ms]
+(pass) CFOP 5102 em revenda interna não é marcado incorretamente como erro [0.03ms]
+(pass) PIS/COFINS 49: códigos válidos, mas ainda incompatíveis com rascunho XML do ERP [0.06ms]
+(pass) Audita apenas registros preenchidos e identifica CFOP divergente do mesmo SKU [0.49ms]
+
+tests/operational-access.test.ts:
+(pass) permissões individuais do André > o André com conta KANBAN pode agendar banho e consultar agenda e endereços [0.13ms]
+(pass) permissões individuais do André > outro Kanban ou conta cliente com mesmo e-mail não ganha acesso [0.02ms]
+(pass) permissões individuais do André > convite do André nunca cria administrador, inclusive com letras maiúsculas [0.04ms]
+(pass) permissões individuais do André > ADMIN continua com acesso administrativo normal [0.01ms]
+(pass) perfil operacional do Aleksander > Aleksander recebe acesso equivalente ao André sem privilégios ADMIN [0.04ms]
+(pass) convites com perfil explícito > equipe nunca cria administrador mesmo para e-mails sem cadastro anterior [0.09ms]
+(pass) convites com perfil explícito > aceitação reconhece todos os formatos e preserva bootstrap administrativo antigo [0.05ms]
+
+tests/contabilidade-agenda.test.cjs:
+(pass) contador: bloqueia anônimos, clientes e operadores antes do banco [186.62ms]
+(pass) contador: mês de dezembro usa intervalo correto, sem alterar dados [18.34ms]
+(pass) contador: rejeita competência inválida e XML não autorizado [15.26ms]
+(pass) contador: XML autorizado é baixável, sem cache [15.88ms]
+(pass) agenda: cancela reserva sem pagamento, libera horário e preserva evento [115.84ms]
+(pass) agenda: preserva pagamentos, atendimentos e registros concluídos [92.02ms]
+(pass) agenda: contador não pode excluir [27.32ms]
+
+tests/catalogo-servicos-matilha.test.ts:
+(pass) Catálogo estético sem valores fictícios > cada serviço confirmado pela loja recebe chave única e estável [0.16ms]
+(pass) Catálogo estético sem valores fictícios > retorna dados pendentes, sem inventar preço ou duração [3.17ms]
+(pass) Catálogo estético sem valores fictícios > retorna só o item alterado, sem sobrescrever os demais [1.87ms]
+(pass) Catálogo estético sem valores fictícios > gera chave estável para serviços personalizados e normaliza acentos [0.08ms]
+(pass) Catálogo estético sem valores fictícios > lista novos serviços persistidos sem perder os serviços padrão e os pacotes por raça [0.59ms]
+(pass) Catálogo estético sem valores fictícios > não mostra registro não cadastrado como serviço personalizado [0.31ms]
+(pass) Catálogo estético sem valores fictícios > não permite confirmar sem duração e sem regra/preço [0.51ms]
+(pass) Catálogo estético sem valores fictícios > permite várias raças e valores, sem sobrescrever preço de referência [0.08ms]
+(pass) Catálogo estético sem valores fictícios > recusa raça duplicada mesmo com diferença de acento, espaço ou caixa [0.17ms]
+(pass) Catálogo estético sem valores fictícios > recusa valores inválidos e não inventa preços para entradas ausentes [0.43ms]
+(pass) Catálogo por raça e porte, independentemente do horário > preço e duração independentes para cada porte, sem usar preço de referência [4.42ms]
+(pass) Catálogo por raça e porte, independentemente do horário > lista todos os serviços configurados para a raça sem depender da escala [1.99ms]
+(pass) Catálogo por raça e porte, independentemente do horário > serviços cadastrados sem confirmação e preços antigos aparecem sob consulta, não como cobrança [1.32ms]
+(pass) preço universal da escovação ignora raça e porte e preserva duração confirmada [0.74ms]
+
+tests/gateway-timeout.test.ts:
+(pass) timeout mantém resultado desconhecido e chave idempotente para conciliação [1.29ms]
+
+tests/portal-payments.test.ts:
+(pass) vale-presente tem código normalizado e centavos inteiros [0.12ms]
+(pass) crédito de vale não é desconto nem altera o total fiscal bruto [0.02ms]
+
+tests/portal-gift-phone.test.ts:
+(pass) Vale-presente com telefone obrigatório > aceita telefone com e sem DDI, com máscara brasileira [0.22ms]
+(pass) Vale-presente com telefone obrigatório > rejeita telefone ausente, incompleto e inválido [0.03ms]
+(pass) Vale-presente com telefone obrigatório > normalização evita divergência entre números equivalentes [0.01ms]
+
+tests/admin-invitation-email.test.ts:
+(pass) convites de equipe aceitam remetente Resend existente e priorizam remetente específico [0.25ms]
+
+tests/sale-stock-policy.test.ts:
+(pass) Movimentações de estoque do Hub > confirmar venda de 1 unidade representa saída, nunca entrada [0.10ms]
+(pass) Movimentações de estoque do Hub > concluir uma venda pendente não dá baixa novamente [0.08ms]
+(pass) Movimentações de estoque do Hub > cancelar uma reserva pendente devolve apenas unidades reservadas [0.06ms]
+(pass) Movimentações de estoque do Hub > cancelar uma venda concluída não cria estoque não devolvido [0.01ms]
+(pass) Movimentações de estoque do Hub > reabrir uma cancelada exige conferência do estoque antes de nova saída [0.01ms]
+(pass) Movimentações de estoque do Hub > não permite apagar pedido de marketplace nem venda já concluída [3.15ms]
+(pass) Movimentações de estoque do Hub > rejeita quantidades fracionárias, zero ou negativas na movimentação [0.13ms]
+(pass) Movimentações de estoque do Hub > vendas locais pendentes/canceladas ainda permitem exclusão controlada [0.03ms]
+
+tests/operacao-policy.test.ts:
+(pass) capacidade operacional > começa suspensa e sem retorno automático [0.07ms]
+(pass) capacidade operacional > rejeita limites negativos e intervalos invertidos [0.97ms]
+(pass) capacidade operacional > limite diário inclui outros profissionais [0.72ms]
+(pass) capacidade operacional > sobreposição esgota última vaga [0.11ms]
+(pass) capacidade operacional > eventos adjacentes não contam como simultâneos [0.03ms]
+(pass) capacidade operacional > intervalo de limpeza ocupa capacidade [0.02ms]
+(pass) capacidade operacional > fim exclusivo permite atendimento depois de bloqueio [0.05ms]
+(pass) capacidade operacional > reserva sem duração conhecida usa limite conservador [0.06ms]
+(pass) comanda operacional e financeira > fechada não significa paga [0.19ms]
+(pass) comanda operacional e financeira > sinal é parcial e complemento quita [0.15ms]
+(pass) comanda operacional e financeira > pagamento agrupado não duplica receita [0.07ms]
+(pass) comanda operacional e financeira > recusa de adicional não cria dívida [0.02ms]
+(pass) comanda operacional e financeira > pagamento simulado não quita comanda [0.03ms]
+(pass) comanda operacional e financeira > estorno exige conciliação sem inventar valor [0.03ms]
+
+tests/fiscal-sku-reuse.test.ts:
+(pass) NCM já registrado em um anúncio pode preencher outro do mesmo GTIN sem tocar em impostos [0.91ms]
+(pass) GTIN confirmado também é sugerido, nunca fabricado apenas por SKU [0.30ms]
+(pass) NCM conflitante bloqueia propagação de qualquer dado do SKU [0.46ms]
+(pass) GTIN diferente bloqueia, incluindo duas identidades na mesma etiqueta [0.13ms]
+(pass) Não mistura kit e produto unitário ou IDs Zetta físicos distintos [0.12ms]
+(pass) SKU inválido não recebe reaproveitamento automático [0.07ms]
+(pass) Não substitui um valor existente ou um campo com texto inesperado [0.09ms]
+(pass) Não cria links entre SKUs distintos ou anúncios isolados [0.05ms]
+
+tests/fiscal-periodo.test.ts:
+(pass) períodos fiscais SP > dia local [0.14ms]
+(pass) períodos fiscais SP > semana segunda a domingo [0.03ms]
+(pass) períodos fiscais SP > mês [0.03ms]
+(pass) períodos fiscais SP > antes da meia-noite local [0.05ms]
+(pass) períodos fiscais SP > recentes [0.03ms]
+(pass) fila fiscal inclui todos os canais sem aceitar venda não paga ou documento já emitido [0.06ms]
+
+tests/customer-experience.test.cjs:
+(pass) customer mutations deny anonymous access before touching data [381.39ms]
+(pass) cross-site writes, forged client ids and invalid reminder dates are rejected [26.61ms]
+(pass) reviews require a completed paid purchase owned by the signed-in client [21.40ms]
+(pass) pet profiles reject a pet belonging to another ERP customer [30.28ms]
+(pass) reorder caps quantities using the Hub, ignoring legacy Zetta balances [30.37ms]
+(pass) loyalty excludes freight, rounds per order and accounts for previously redeemed points [21.47ms]
+(pass) loyalty redemption cannot create coupons when balance is insufficient [58.68ms]
+(pass) personal loyalty coupons cannot be shared or reused while a payment is pending [10.32ms]
+(pass) portal de agendamentos usa base local e solicita confirmação sem Siggma [0.42ms]
+(pass) booking confirmations require a future time and a real agenda reference [30.74ms]
+(pass) migration creates isolated tables, preserves existing rows and enforces ownership references [3229.76ms]
+(pass) motoboy quotes all authorized regions, including eastern and southern outer ranges [11.68ms]
+(pass) checkout recalculates regional motoboy price and persists the correct order total [76.95ms]
+(pass) checkout de produto legado Zetta debita Hub -1 sem consultar estoque externo [54.07ms]
+
+tests/portal-gift-credit-phone.test.ts:
+(pass) Vínculo de vale-presente ao destinatário > novos vales aceitam telefone da mesma conta em formatos equivalentes [0.46ms]
+(pass) Vínculo de vale-presente ao destinatário > bloqueia resgate quando o telefone não pertence à conta [0.16ms]
+(pass) Vínculo de vale-presente ao destinatário > preserva o vínculo por e-mail dos vales antigos [0.12ms]
+
+tests/portal-pet-blog.test.ts:
+(pass) Autorização de diário no blog > privado sem aceite nunca é publicado [0.09ms]
+(pass) Autorização de diário no blog > não publica comprovante de vacina nem foto administrativa [0.02ms]
+(pass) Autorização de diário no blog > relato aprovado expõe apenas campos públicos consentidos, sem peso ou dados pessoais [0.05ms]
+
+tests/portal-care-plan-summary.test.ts:
+(pass) Resumo de planos no portal > mostra sessões contratadas, realizadas e saldo real do plano ativo [0.18ms]
+(pass) Resumo de planos no portal > plano ainda não aprovado não disponibiliza sessões [0.06ms]
+(pass) Resumo de planos no portal > plano vencido não pode ter sessões disponíveis, mesmo que reste saldo [0.03ms]
+(pass) Resumo de planos no portal > plano completo é identificado como concluído [0.03ms]
+(pass) Resumo de planos no portal > plano cancelado conserva contagem histórica sem liberar sessões [0.02ms]
+(pass) Resumo de planos no portal > protege contra contagem inválida/maior que o plano [0.06ms]
+
+tests/booking-sinal.test.mjs:
+(pass) sinal de 50% não quita e saldo exige outro pagamento [0.27ms]
+(pass) legados continuam exigindo integral; centavo ímpar preservado [0.04ms]
+(pass) escolha do tutor mantém o integral ou divide o total com a personalização [0.83ms]
+
+tests/club-premium.test.ts:
+(pass) percentual, centavos, desconto proporcional e teto respeitam a base comercial [1.48ms]
+(pass) regra desligada, acesso do titular, concorrência, validade e estorno conservam o extrato [99.73ms]
+
+tests/fiscal-pendencias-nfse.test.ts:
+(pass) exporta pendências sem presumir códigos e protege fórmulas [0.54ms]
+(pass) consulta somente host oficial restrito e rejeita URL ou município inválido [0.26ms]
+
+tests/portal-premium.test.ts:
+(pass) QR usa identificador e a data preserva o dia do cadastro [13.13ms]
+(pass) PDF de cuidados permite acentos e múltiplas páginas [42.39ms]
+(pass) campos antigos e a ordem dos registros do Kanban são preservados [0.83ms]
+(pass) push só admite serviços de entrega dos navegadores [0.11ms]
+
+tests/client-invitations.test.ts:
+(pass) guarda apenas hash; ativação cria CLIENTE vinculado e confirma uso [27.21ms]
+(pass) expirado, revogado e token inválido não criam conta [21.43ms]
+(pass) ativações concorrentes consomem o convite uma única vez [16.56ms]
+(pass) reenvio invalida link anterior e limita envios consecutivos [23.31ms]
+(pass) não altera conta existente nem consome convite em conflito [11.76ms]
+(pass) não permite convite com identificador local de outro cliente [6.43ms]
+(pass) envio é individual, tem link sem token na query e não expõe senha [1.65ms]
+
+tests/nfe-xml-modelo55.test.ts:
+(pass) gera estrutura nacional NF-e 55 em homologação sem afirmar autorização [1.80ms]
+(pass) rateia frete e desconto com exatidão de centavos [0.79ms]
+(pass) bloqueia tributos incompletos sem assumir alíquotas [0.22ms]
+(pass) bloqueia vendas com notas em canais delegados e operações interestaduais não suportadas [0.15ms]
+(pass) bloqueia divergência financeira, SKU alterado e GTIN não confirmado [0.25ms]
+(pass) não modifica vendas nem configurações e não gera protocolo SEFAZ [0.29ms]
+(pass) CST 49 gera PISOutr/COFINSOutr e totalizadores somente com números explícitos [0.33ms]
+(pass) CST 49 não infere zeros ou outras bases sem aprovação [0.35ms]
+(pass) bloqueia CSOSN diferente do grupo implementado em vez de emitir ICMSSN102 incorreto [0.15ms]
+(pass) Arm & Hammer 473 ml em homologação: CST 49 zerado não faz rateio do DAS nem retenção na NF-e [0.26ms]
+(pass) site próprio informa indIntermed 0 para operação pela internet e evita cStat 434 [0.17ms]
+(pass) não classifica venda de marketplace Amazon como se fosse site próprio [0.07ms]
+(pass) Pix exige integração explícita; sem card provocaria cStat 391 [0.20ms]
+(pass) não inventa dados de transação no Pix integrado [0.26ms]
+(pass) dinheiro não usa o grupo card; campos do Pix não são aceitos [0.22ms]
+(pass) marketplace: cartão não integrado, boleto e pagamento não informado [0.64ms]
+
+tests/fiscal-consulta-automatica.test.ts:
+(pass) consulta apenas cenário completo: NCM, revenda SP, origem e não contribuinte [0.09ms]
+(pass) localiza regra revisada exata sem inventar campos e nem mutar dados [0.21ms]
+(pass) bloqueia regra de NCM similar com origem, CFOP ou destino distintos [0.05ms]
+(pass) regras inativas, futuras e expiradas não são aplicadas [0.04ms]
+(pass) nunca seleciona uma regra quando a consulta é ambígua [0.02ms]
+(pass) não sugere códigos sem NCM completo [0.04ms]
+
+tests/nfe-homologacao-preparo.test.ts:
+(pass) seleciona produto real e retorna diagnóstico sem liberar envio ou criar venda [0.55ms]
+(pass) produto ou regras ausentes mantêm o emissor bloqueado [0.11ms]
+(pass) mesmo com regra cadastrada, não presume número livre ou autorização SEFAZ [0.07ms]
+(pass) autorização registrada em homologação não habilita automaticamente notas reais [0.07ms]
+(pass) Arm & Hammer 473 ml com dados fiscais ausentes não pode preparar NF-e de teste [0.08ms]
+(pass) rejeita outro cadastro com mesmo nome e SKU diferente do Arm & Hammer 473 ml e não habilita produção [0.04ms]
+(pass) mesmo com regra, A1 e série 2 bloqueia teste sem parâmetro PGDAS-D [0.06ms]
+
+tests/netlify-cron.test.mjs:
+(pass) cron desativado por padrão e em previews [0.26ms]
+(pass) cron autentica a rota e não segue redirecionamento [0.21ms]
+
+tests/google-oauth.unit.test.ts:
+(pass) state, PKCE e nonce são aleatórios e o cookie de fluxo é assinado e expira [3.93ms]
+(pass) cadastro pendente só pode recuperar identidade assinada no servidor [0.32ms]
+(pass) ID token Google exige assinatura válida, audience correto e nonce correto [46.11ms]
+
+tests/nfe-real-liberacao.test.ts:
+(pass) NF-e real: guardas isoladas > desativada por padrão [0.09ms]
+(pass) NF-e real: guardas isoladas > exige sequência confirmada e exclusiva [0.11ms]
+(pass) NF-e real: guardas isoladas > não confunde homologação com produção [0.11ms]
+(pass) NF-e real: guardas isoladas > exige protocolo e chave correspondente [0.08ms]
+(pass) NF-e real: guardas isoladas > duplicidade e inexistência exigem conciliação [0.04ms]
+
+tests/meta-whatsapp-webhook.test.ts:
+(pass) webhook da Meta > responde ao desafio apenas com token e modo corretos [0.24ms]
+(pass) webhook da Meta > rejeita assinatura ausente e corpo adulterado [0.17ms]
+(pass) webhook da Meta > aceita somente status do telefone configurado e não retrocede a leitura [0.19ms]
+
+tests/fiscal-nfe-email.test.ts:
+(pass) apenas NF-e real própria autorizada com protocolo e XML completo pode gerar e-mail [0.43ms]
+(pass) nota de homologação e XML com protocolo divergente não podem ser enviados por e-mail [0.13ms]
+
+tests/nfe-externa-conciliacao.test.ts:
+(pass) aceita vínculo com documento, total e SKU normalizado [0.55ms]
+(pass) bloqueia comprador ausente, divergente ou itens incompatíveis [0.22ms]
+(pass) rejeita XML sem protocolo e XML com entidades externas [2.96ms]
+(pass) conciliação Amazon exige comprador fiscal confirmado independentemente do XML [0.32ms]
+
+tests/fiscal-central.test.ts:
+(pass) teste seguro de emissão central por canal > Mercado Livre somente habilita com permissão e sem documento anterior [0.50ms]
+(pass) teste seguro de emissão central por canal > Site e Amazon não transmitem NF-e enquanto não existe payload MOC aprovado [0.16ms]
+(pass) teste seguro de emissão central por canal > venda presencial exige fluxo distinto de NFC-e [0.04ms]
+(pass) teste seguro de emissão central por canal > impede duplicação e informa faltas tributárias [0.29ms]
+
+tests/nfe-destino.test.ts:
+(pass) UF e prefixo IBGE para todos os estados e DF [0.16ms]
+(pass) CFOP de revenda por destino sem conversão de operações especiais [0.40ms]
+
+tests/sefaz-sp-nfe-homologacao.test.ts:
+(pass) autorização em homologação exige protocolo correspondente e válido [1.09ms]
+(pass) chave divergente, resposta fora de homologação e SOAP fault são bloqueados [0.40ms]
+(pass) status de protocolo rejeitado não equivale a autorização [0.08ms]
+(pass) consulta de recibo e protocolo impõem formatos, tpAmb 2 e SOAP 1.2 [0.15ms]
+(pass) lote só aceita XML assinado marcado para tpAmb 2; não confirma assinatura por si só [0.16ms]
+(pass) cStat 217 após timeout é consulta sem localização, não rejeição definitiva da emissão [0.24ms]
+(pass) reenvio de homologação exige mesma nota incerta, cStat 217, prazo e ausência de protocolo [0.11ms]
+
+tests/agenda-visibilidade.test.ts:
+(pass) regressão: histórico de agendamentos visível > lista administrativa inicia aberta e sem filtro de 7 dias [0.09ms]
+(pass) regressão: histórico de agendamentos visível > erro de bloqueios não remove os agendamentos retornados [0.06ms]
+(pass) regressão: histórico de agendamentos visível > operador consulta histórico paginado com erro explícito [0.04ms]
+
+tests/gravata-whatsapp-policy.test.ts:
+(pass) personalização somente após pagamento integral > libera a foto e ideia quando a venda pertence ao tutor e está paga [0.09ms]
+(pass) personalização somente após pagamento integral > aceita nome sem foto ou nome junto da foto com o mesmo valor [0.06ms]
+(pass) personalização somente após pagamento integral > bloqueia pendência, autorização sem captura, simulação e pagamento parcial [0.07ms]
+(pass) personalização somente após pagamento integral > bloqueia agendamento não confirmado, sem foto ou sem valor oficial [0.03ms]
+(pass) personalização somente após pagamento integral > reconsulta a order oficial e confirma referência, total e captura [0.07ms]
+
+tests/agenda-horarios-portal.test.ts:
+(pass) horários do portal > sugere somente horários futuros de dez em dez minutos [24.59ms]
+(pass) horários do portal > recusa minutos avulsos, segundos e data inválida [0.12ms]
+(pass) horários do portal > respeita data local e limite de 180 dias [22.87ms]
+(pass) virada do dia em São Paulo, sem exigir 24 horas [0.68ms]
+
+tests/kanban-dates.test.ts:
+(pass) Kanban por dia > o dia é montado no horário local da operação [0.13ms]
+(pass) Kanban por dia > um atendimento aparece somente no dia local de abertura [0.06ms]
+(pass) Kanban por dia > cancelamentos ficam fora do quadro mas não são apagados [0.07ms]
+(pass) Kanban por dia > datas inválidas não entram em nenhum dia [0.02ms]
+
+tests/storefront-catalog.test.ts:
+(pass) classifica somente os grupos sustentados pelo catálogo [0.73ms]
+(pass) disponibilidade, promoções e novidades vêm do cadastro [0.20ms]
+(pass) busca por nome, marca e categoria tolera um erro e preserva ordenação numérica [0.44ms]
+(pass) coleções usam estoque, histórico e favoritos reais [0.41ms]
+(pass) agrupa códigos e categorias genéricas sem perder produtos [0.52ms]
+
+tests/fiscal-emitente.test.ts:
+(pass) Cadastro fiscal não envia metadados internos > limpa id e timestamps que causavam HTTP 400 ao salvar [1.41ms]
+(pass) Cadastro fiscal não envia metadados internos > preserva ambiente escolhido e valores de preenchimento ao salvar [0.12ms]
+(pass) Cadastro fiscal não envia metadados internos > mensagem de erro aponta o campo inválido [0.17ms]
+(pass) Cadastro fiscal não envia metadados internos > validação estrita do servidor continua protegendo contra mass assignment [0.10ms]
+(pass) Cadastro fiscal não envia metadados internos > impede apuração por imposto direto ou tentativa incompatível com o CRT [0.37ms]
+
+tests/nfe-assinatura-a1.test.ts:
+(pass) extrai chave A1 sintética e assina infNFe; verifica localmente sem transmissão [202.20ms]
+(pass) rejeita outro CNPJ e A1 com senha errada [81.64ms]
+(pass) bloqueia assinatura fora de homologação [91.14ms]
+
+tests/marketplace-publish-policy.test.ts:
+(pass) saldo positivo publica no ERP; zero despublica [0.10ms]
+(pass) ML pausado pelo vendedor nao pode ser reativado por sync automatica [0.26ms]
+(pass) escritas nos marketplaces dependem de opt-in explicito [0.19ms]
+(pass) ML sem estoque nao recebe ativacao e atualiza quantidade de anuncio ativo [0.42ms]
+(pass) moderacoes e estados fechados nao sao reativados [2.28ms]
+(pass) listagem ativa e estoque igual nao gera PUT desnecessario [0.16ms]
+(pass) Hub envia estoque confirmado para anúncios vinculados e ignora edição de preço [0.49ms]
+(pass) produto descontinuado no Hub anuncia zero, mesmo se estoque interno for positivo [0.08ms]
+(pass) a reativação no Mercado Livre exige ação explícita do gestor e estoque positivo [0.06ms]
+
+tests/registration-address.unit.test.ts:
+(pass) os cadastros tradicional e Google exigem CEP, logradouro, número, bairro, cidade e UF [66.19ms]
+(pass) formata CEP e UF no backend e mantém complemento opcional [0.49ms]
+(pass) rejeita CEP inválido, UF inexistente e campos descritivos incompletos [0.24ms]
+
+tests/fiscal-diagnostico-sefaz.test.ts:
+(pass) serviço em operação mostra cStat 107 e não cria falso código NAO_INFORMADO [0.34ms]
+(pass) falha TLS mantém categoria e código técnico real e não confunde com cStat [0.06ms]
+(pass) ausência de código técnico não é erro por si só [0.03ms]
+
+tests/fiscal-prontidao-producao.test.ts:
+(pass) confere dígitos verificadores do CNPJ e rejeita sequência [0.30ms]
+(pass) selecionar produção nunca habilita emissão nem transmite [0.43ms]
+(pass) não considera cadastro incompleto ou estoque não classificado como apto [0.08ms]
+(pass) diagnóstico é puro e não altera dados cadastrais [0.15ms]
+(pass) preparo da primeira NF-e de homologação não cria venda, não reserva número e não transmite [0.33ms]
+(pass) indica pendência quando apuração do Simples não é PGDAS-D [0.10ms]
+
+tests/product-sku-groups.test.ts:
+(pass) Agrupa oito anuncios ML Amazon e Zetta do mesmo SKU sem alterar nenhum registro [0.88ms]
+(pass) Exibe conflito de CFOP sem escolher automaticamente o codigo [0.20ms]
+(pass) Nao agrupa variantes com SKUs diferentes e nao inventa SKU quando faltante [0.06ms]
+(pass) Mantem GTIN e NCM divergentes pendentes, sem apagar originais [0.12ms]
+(pass) Nao identifica anuncios marketplace gerados como SKU canonico [0.03ms]
+
+tests/delivery-bulk-policy.test.ts:
+(pass) aceita entregas locais pendentes ou enviadas e reexecução não entrega outra vez [0.11ms]
+(pass) nunca marca cancelados, retiradas ou pedidos de marketplace em lote [0.04ms]
+(pass) fretes locais tipo Sedex e Melhor Envio podem ser selecionados [0.04ms]
+
+tests/admin-requests.test.ts:
+(pass) personalizações no painel > fila inclui pedidos com foto ou nome e não inclui cancelados ou concluídos [0.05ms]
+(pass) personalizações no painel > distingue integral, sinal e pagamento pendente [0.10ms]
+(pass) personalizações no painel > não confunde simulação, outra conta, valor menor ou reserva cancelada com pagamento confirmado [0.07ms]
+
+tests/fiscal-simples-produto.test.ts:
+(pass) Simples Nacional: reconhece os CSOSN oficiais, inclusive substituição tributária [0.29ms]
+(pass) não presume CSTs, alíquotas nem preenche campos vazios [0.11ms]
+(pass) permite classificação revisada no futuro sem ativar IBS/CBS automaticamente [0.05ms]
+(pass) exige CST IBS/CBS e cClassTrib em conjunto, sem inventá-los [0.08ms]
+(pass) trata ICMS-ST como pendência de cálculo, não zero presumido [0.08ms]
+(pass) rejeita códigos malformados e não altera catálogo existente [0.04ms]
+(pass) auditoria de CFOP identifica entradas e códigos especiais sem alterar valores [0.46ms]
+
+tests/atendimento-ficha.test.ts:
+(pass) modelo contempla as secoes de check-in e check-out e versao do aceite [0.12ms]
+(pass) não permite campos ou opções arbitrárias e preserva "não avaliado" [0.61ms]
+(pass) novo banho precisa de aceite e checkout, histórico legado preservado [0.21ms]
+(pass) nenhum aceite autoriza procedimento marcado para suspensão ou avaliação veterinária [0.05ms]
+
+tests/storefront-reviews.test.ts:
+(pass) a prévia sem credencial oferece o Maps sem consultar produção [0.76ms]
+
+tests/fiscal-chave.test.ts:
+(pass) Conciliação manual de NF-e externa > exige 44 dígitos e DV calculado pelo módulo 11 [0.24ms]
+(pass) Conciliação manual de NF-e externa > não permite registrar nota de outro CNPJ [0.06ms]
+(pass) Conciliação manual de NF-e externa > bloqueia qualquer modelo estranho ou série inválida [0.05ms]
+
+tests/agenda-servicos-matilha.test.ts:
+(pass) Matilha Prado: catálogo estético confirmado > serviços confirmados estão disponíveis na agenda [0.08ms]
+(pass) Matilha Prado: catálogo estético confirmado > não apresenta hospedagem entre os serviços estéticos [0.06ms]
+(pass) Matilha Prado: catálogo estético confirmado > reconhece os cuidados estéticos sem classificar como gerais [0.27ms]
+(pass) Matilha Prado: catálogo estético confirmado > preserva categoria histórica de hospedagem no tipo de agenda para não invalidar registros [0.03ms]
+
+tests/erp-local.test.ts:
+(pass) ERP próprio: cadastros e agenda > cria tutor com vários pets em uma única transação [30.40ms]
+(pass) ERP próprio: cadastros e agenda > agenda, remarca e cancela sem perder os dados dos pets [14.48ms]
+(pass) ERP próprio: cadastros e agenda > inativa cliente e pet sem apagar agendamentos históricos [5.74ms]
+
+tests/agenda-bloqueios.test.ts:
+(pass) bloqueio de agenda individual > bloqueia início e período interno, mas libera instante final [0.09ms]
+(pass) bloqueio de agenda individual > períodos contíguos não colidem, mas sobreposição parcial colide [0.03ms]
+
+tests/mercado-livre-fiscal.test.ts:
+(pass) Conciliação de NF-e Mercado Livre > reconhece NF-e autorizada somente com número, chave de 44 dígitos e protocolo [0.33ms]
+(pass) Conciliação de NF-e Mercado Livre > não autoriza nota incompleta nem inventa XML válido [0.04ms]
+(pass) Conciliação de NF-e Mercado Livre > nota cancelada não pode ser tratada como autorizada [0.03ms]
+(pass) Conciliação de NF-e Mercado Livre > reconhece resposta vazia e rejeita mais de uma nota de venda [0.23ms]
+(pass) Conciliação de NF-e Mercado Livre > rejeita documentos fiscais de outra natureza sem tentar nova emissão [0.04ms]
+(pass) Conciliação de NF-e Mercado Livre > IDs de pedidos devem ser numéricos e precisos [0.11ms]
+(pass) Conciliação de NF-e Mercado Livre > downloads ficam restritos ao vendedor correto e host oficial [0.10ms]
+
+tests/booking-cancelamento.test.mjs:
+(pass) reserva sem pagamento ou cobrança apenas criada pode cancelar [0.14ms]
+(pass) pagamento confirmado exige conciliação [0.05ms]
+(pass) cobrança externa em curso não pode receber depois de liberar agenda [0.03ms]
+
+tests/husky-assistant.test.ts:
+(pass) busca mantém marca e filtro monetário em reais [0.33ms]
+(pass) distingue consultas privadas, saúde e agendamento [0.29ms]
+(pass) integrações desligadas não efetuam chamadas externas [0.97ms]
+
+tests/catalog-variants.test.mjs:
+(pass) título fica somente com o nome base e a cor, nunca com tamanho [1.34ms]
+(pass) títulos com duas cores viram um mesmo produto com cor selecionável [1.15ms]
+(pass) a cor após o hífen diferencia anúncios da mesma família [0.57ms]
+(pass) uma única variação ainda recebe título limpo [0.23ms]
+(pass) um anúncio repetido em dois marketplaces não multiplica estoque [0.48ms]
+(pass) sem tamanho, anúncio repetido é um único produto e mantém maior preço [0.24ms]
+(pass) todas as roupas têm uma grade visual P/M/G/GG, mesmo com poucos SKUs reais [0.47ms]
+(pass) roupa com somente um tamanho preserva SKU e tamanho no item principal [0.31ms]
+(pass) roupa sem tamanho conhecido não recebe tamanho de SKU inventado [0.31ms]
+(pass) brinquedo mordedor agrupa hipopótamo lilás e tubarão azul, sem perder modelo [0.55ms]
+(pass) brinquedo de pelúcia agrupa verde jacaré e verde-limão coelho [0.55ms]
+(pass) três brinquedos catnip ficam em um anúncio principal com três cores [0.68ms]
+(pass) casinha Coração Cotelê agrupa cores sem agrupar outras casinhas [0.35ms]
+(pass) Donutz com anúncios descritos de maneiras diferentes vira uma família [0.45ms]
+(pass) moletom e jaqueta puffer preservam cor e tamanho sem juntar outros modelos [0.98ms]
+(pass) SKU igual não torna cores diferentes a mesma variação física [0.36ms]
+(pass) agrupa camas por porte e cor, sem somar anúncios espelhados da mesma variação [0.48ms]
+(pass) o mesmo produto com códigos de tamanho TG1/TG2 vira uma família [0.30ms]
+(pass) listagens agrupadas mantêm todas as identidades dos canais, sem publicar ou fundir SKUs [0.31ms]
+(pass) pedido com item_id ML compartilhado baixa apenas o SKU da variação correta [0.06ms]
+(pass) estoque físico do ERP é pré-requisito, não autorização automática para publicar [0.04ms]
+(pass) ML: anuncio pausado nao pode ser reativado por cron ou sincronizacao generica [0.06ms]
+(pass) ML: anuncio moderado, encerrado ou em analise nunca e reativado automaticamente [0.10ms]
+(pass) espuma de banho a seco vendida como shampoo e produto fisico, nao servico [0.18ms]
+
+tests/fiscal-preview.test.ts:
+(pass) prévia não cria identificadores fiscais nem presume dados ausentes [1.29ms]
+(pass) total divergente é informado, sem corrigir o valor da venda [0.27ms]
+(pass) bloqueia cancelamento, canal presencial e valores inválidos [0.29ms]
+(pass) escapa injeção XML e remove caracteres inválidos preservando Unicode [0.24ms]
+(pass) não modifica os dados originais nem calcula tributação ausente [0.15ms]
+
+tests/nfe-validacao-xsd.test.ts:
+(pass) XSD real valida XML em teste mínimo [10.30ms]
+(pass) pacote 010h rejeita NF-e sem campos obrigatórios [83.88ms]
+(pass) assinatura A1 sintética e XML 55 passam pelo XSD do pacote 010h [84.05ms]
+
+tests/sefaz-sp-nfe.test.ts:
+(pass) SEFAZ-SP direto: homologação estritamente sem emissão > usa os endereços oficiais de NF-e 55 sem host controlado pelo usuário [0.04ms]
+(pass) SEFAZ-SP direto: homologação estritamente sem emissão > SOAP de teste usa StatusServico, tpAmb 2 e cUF 35; nunca contém NF-e [0.06ms]
+(pass) SEFAZ-SP direto: homologação estritamente sem emissão > cStat 107 somente marca disponível sem inferir autorização fiscal [0.25ms]
+(pass) SEFAZ-SP direto: homologação estritamente sem emissão > sem certificado válido, credenciais não podem ser usadas [0.47ms]
+(pass) diagnóstico seguro da conexão com SEFAZ-SP > distingue DNS, rede, timeout, reset e TLS sem revelar erro original [0.36ms]
+(pass) erros TLS detalhados sem revelar materiais do A1 > distingue certificado rejeitado, CA, versao e codigo EPROTO [0.08ms]
+(pass) erros TLS detalhados sem revelar materiais do A1 > mensagem original e senha nunca retornam ao operador [0.02ms]
+(pass) raiz oficial usada pela conexão SEFAZ > material público é a CA ICP-Brasil v10 esperada, autoassinada e vigente [0.28ms]
+
+tests/admin-alert-policy.test.ts:
+(pass) Alertas administrativos sem repetição do histórico > não abre pop-ups para o histórico ao entrar [0.07ms]
+(pass) Alertas administrativos sem repetição do histórico > não repete a mesma consulta [0.04ms]
+(pass) Alertas administrativos sem repetição do histórico > mostra novo pedido mesmo com baixa simultânea [0.03ms]
+(pass) Alertas administrativos sem repetição do histórico > mostra aumento de pendências [0.02ms]
+(pass) Alertas administrativos sem repetição do histórico > não trata resolução de pendências como novidade
+(pass) Alertas administrativos sem repetição do histórico > não mostra categoria vazia [0.01ms]
+
+tests/fiscal-xml-entrada.test.ts:
+(pass) lê NF-e 55 com protocolo e CNPJ destinatário, sem copiar valores fiscais de saída [1.82ms]
+(pass) preserva produto sem GTIN como pendência de vínculo manual [0.47ms]
+(pass) rejeita NFS-e/NFC-e, DTD e XML malformado [0.77ms]
+(pass) não considera autorizada NF-e sem protocolo de autorização válido [0.28ms]
+(pass) não substitui classificação divergente e não une kit à unidade [0.37ms]
+(pass) pede revisão para GTIN inválido e NCM sem 8 dígitos [0.53ms]
+(pass) um mesmo GTIN repetido na NF-e não atualiza duas vezes [0.37ms]
+(pass) aceita GTIN tributável quando cEAN está como SEM GTIN e bloqueia marcador zerado [0.47ms]
+
+tests/dashboard-comercial.test.cjs:
+(pass) API bloqueia anônimos, clientes e operadores antes de consultar os dados comerciais [16.56ms]
+(pass) API rejeita período fora das opções antes de consultar o banco [12.83ms]
+(pass) período de 7 dias inclui exatamente 7 datas e começa à meia-noite de São Paulo [7.02ms]
+(pass) período de 30 dias inclui exatamente 30 datas e começa à meia-noite de São Paulo [4.24ms]
+(pass) período de 90 dias inclui exatamente 90 datas e começa à meia-noite de São Paulo [3.81ms]
+(pass) aniversários incluem hoje, virada do ano e o 30º dia; excluem futuro e não cortam após 12 pets [4.47ms]
+(pass) aniversário em 29/02 usa 28/02 no ano comum e 29/02 no bissexto [3.79ms]
+(pass) vendas e NF-e têm totais independentes por canal, status e data, sem dupla contagem [14.67ms]
+(pass) rankings retornam os 8 líderes por quantidade e gasto; pets inativos ficam de fora [15.00ms]
+(pass) sem registros retorna zeros, séries completas e listas vazias, sem dados inventados [12.80ms]
+(pass) visão geral usa o mesmo critério de pagamento e exclui notas canceladas [12.86ms]
+
+ 396 pass
+ 0 fail
+ 823 expect() calls
+Ran 396 tests across 76 files. [7.24s]

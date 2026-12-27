@@ -1,5 +1,8 @@
 'use client'
 
+import {SiteAnalyticsView} from './SiteAnalyticsView'
+import {PedidosView} from './PedidosView'
+import {OperacaoView} from './OperacaoView'
 import {HuskyAssistant} from '@/components/husky/HuskyAssistant'
 import { useCallback, useEffect, useState } from 'react'
 import { LogOut, Radio, ChevronRight, Menu, Search, Command as CommandIcon } from 'lucide-react'
@@ -77,6 +80,9 @@ function AdminPanelImpl() {
   }, [])
 
   const pageNames: Record<TabId, string> = {
+    'analytics-site': 'Analytics do Site',
+    pedidos: 'Pedidos e Solicitações',
+    operacao: 'Operação e disponibilidade',
     dashboard: 'Visão geral',
     kanban: 'Kanban de pets',
     anamnese: 'Ficha de Anamnese',
@@ -300,6 +306,9 @@ function AdminPanelImpl() {
             {tab === 'entregas' && <EntregasView refreshSignal={entregasRefreshSignal} />}
             {tab === 'pagamentos' && <PagamentosView refreshSignal={pagamentosRefreshSignal} />}
             {tab === 'fiscal' && <FiscalView />}
+            {tab === 'analytics-site' && <SiteAnalyticsView />}
+            {tab === 'pedidos' && <PedidosView />}
+            {tab === 'operacao' && <OperacaoView />}
             {tab === 'comandas' && <ComandasView />}
             {tab === 'contabilidade' && <ContabilidadeView />}
             {tab === 'cupons' && <CuponsView />}

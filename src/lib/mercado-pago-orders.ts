@@ -191,6 +191,11 @@ async function chamarMercadoPago(
     ...init,
     headers,
     cache: 'no-store',
+    // Bound gateway latency below the agenda transaction timeout. A timeout is
+    // an unknown financial outcome, never proof that a charge did not occur.
+    signal: init.signal
+      ? AbortSignal.any([init.signal, AbortSignal.timeout(12000)])
+      : AbortSignal.timeout(12000),
   })
 
   const payload = await response.json().catch(() => null)
