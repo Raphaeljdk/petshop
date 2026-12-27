@@ -156,3 +156,21 @@ Após autorização expressa para publicar a versão preparada, a identificaçã
 Backup pontual criado no mesmo projeto Neon: `backup-pre-release-206-20261227`, ID `br-misty-paper-bdxdoztb`, origem `br-purple-haze-bdt1du9p`, projeto `misty-union-09796780`, LSN `0/6526230`, criado em `2026-12-27T11:59:14Z`. A cópia foi aberta para leitura independentemente: 86 tabelas e contagens idênticas de clientes, pets, produtos, vendas, reservas, comandas, agendamentos e notas. Isso valida a legibilidade da cópia; não houve restauração sobre produção nem teste completo de desastre. Sem alteração de plano. O intervalo de suspensão padrão do provedor foi mantido.
 
 A origem não contém configuração operacional salva; o novo código inicia com suspensão e aviso ativos por padrão. Nenhuma migration é necessária. O merge de publicação usará `[release]`. SHA definitivo, deployment e validação pós-publicação serão registrados após a confirmação da Vercel. Os itens restantes da matriz continuam pendentes e não serão classificados como entregues por esse deploy.
+
+## Publicação confirmada — 27/12/2026
+
+PR #206 integrada à main. Commit de produção: `978673e717db4c86fde789f12817d20b47989d94`, mensagem `[release] Publicar operacao segura e aviso da Matilha Prado`. Deployment `dpl_Eac9vKbrMbtBaAbpYr8zRp2vZUQt` confirmado READY e associado ao domínio oficial.
+
+- Site: https://www.matilhaprado.com.br
+- Deployment: https://petshop-m7a4bfw52-raphaeljdks-projects.vercel.app
+- Inspeção: https://vercel.com/raphaeljdks-projects/petshop/Eac9vKbrMbtBaAbpYr8zRp2vZUQt
+- GET /api/operacao em produção: HTTP 200, avisoAtivo=true e suspenso=true, previsão de retorno não definida.
+- GET /api/admin/pedidos e /api/admin/site-analytics sem autenticação: HTTP 403.
+- Conferência visual no domínio oficial: aviso legível no carrossel e botão de agendamento suspenso.
+- Consulta imediata de logs error/fatal do novo deployment: nenhum registro na janela consultada (11:52:34Z–12:02:34Z). Não representa monitoramento contínuo.
+- Validação anterior à publicação: 396 testes de regressão, 10 testes de integração PostgreSQL e 6 verificações de interface aprovados, além do build de produção. Evidências em qa/evidence.
+- Nenhuma migration, cobrança ou devolução real realizada. Backup descrito acima preservado.
+
+Esta publicação entrega apenas o escopo parcial documentado nesta PR. Estornos completos, integração fiscal de cancelamentos, perdas/DRE, capacidade por recurso, lista de espera e demais itens pendentes da matriz não se tornam concluídos com a publicação. A reativação dos agendamentos continua dependente de autorização expressa da Matilha Prado.
+
+Rollback de aplicação: promover o deployment anterior ou reverter o merge por novo commit de release, após avaliar a manutenção obrigatória da suspensão de agendamentos. A cópia Neon deve ser preservada; não restaurar sobre dados novos sem conciliação.
