@@ -4,7 +4,7 @@ Registro de implementação iniciado em 26/12/2026; atualizado em 27/12/2026 (Br
 
 ## Situação da entrega
 
-Esta branch é uma entrega **parcial em desenvolvimento**, não a conclusão dos 17 itens solicitados. Não houve publicação, merge em main, backup remoto ou migração remota nesta execução. Base auditada: `df69241875c75f0b0001ee2c73090a5da7396782`.
+Esta entrega cobre **parte do escopo**, não a conclusão dos 17 itens solicitados. O usuário autorizou publicar a versão validada em 27/12/2026. A situação histórica abaixo descreve a auditoria inicial; a atualização de preparação da publicação está no final. Base auditada: `df69241875c75f0b0001ee2c73090a5da7396782`.
 
 ## Funcionalidades implementadas nesta branch
 
@@ -148,3 +148,11 @@ Registrar SHA, deployment, horários, validação de APIs e logs após publicaç
 - `tests/operacao.integration.test.ts`
 
 Logs preservados no commit: `qa/evidence/build.log`, `integration.log`, `regression.log` e `browser.log`.
+
+## Preparação da publicação — 27/12/2026
+
+Após autorização expressa para publicar a versão preparada, a identificação do banco foi aprofundada sem abrir DATABASE_URL: três IDs públicos do catálogo no domínio oficial, respectivos preços e estoques correspondem à branch `matilha-prado-import/import`. Os outros candidatos consultados (`matilha-prado-prod`, `petshop-matilha-prado`, branch production do projeto import e `freitas-corp-pet-erp/main`) não possuem a tabela Produto dessa aplicação. A associação é baseada nessa comparação de dados e estrutura, não na leitura da credencial da Vercel.
+
+Backup pontual criado no mesmo projeto Neon: `backup-pre-release-206-20261227`, ID `br-misty-paper-bdxdoztb`, origem `br-purple-haze-bdt1du9p`, projeto `misty-union-09796780`, LSN `0/6526230`, criado em `2026-12-27T11:59:14Z`. A cópia foi aberta para leitura independentemente: 86 tabelas e contagens idênticas de clientes, pets, produtos, vendas, reservas, comandas, agendamentos e notas. Isso valida a legibilidade da cópia; não houve restauração sobre produção nem teste completo de desastre. Sem alteração de plano. O intervalo de suspensão padrão do provedor foi mantido.
+
+A origem não contém configuração operacional salva; o novo código inicia com suspensão e aviso ativos por padrão. Nenhuma migration é necessária. O merge de publicação usará `[release]`. SHA definitivo, deployment e validação pós-publicação serão registrados após a confirmação da Vercel. Os itens restantes da matriz continuam pendentes e não serão classificados como entregues por esse deploy.
