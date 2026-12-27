@@ -38,7 +38,7 @@ const emptyArticle = {
 }
 const money=(cents:number)=>(cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 
-export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'blog' | 'services' } = {}) {
+export function PortalEditorialAdmin({ section = 'all', initialId }: { section?: 'all' | 'blog' | 'services';initialId?:string } = {}) {
   const [data,setData]=useState<PortalAdmin|null>(null)
   const [error,setError]=useState('')
   const [refresh,setRefresh]=useState(0)
@@ -214,7 +214,7 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
             <Input value={sessionProcessId} onChange={(e)=>setSessionProcessId(e.target.value)} placeholder="ID do atendimento finalizado"/>
           </label>
           <div className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2"><h3 className="font-semibold sm:col-span-2">Cronograma automático de banhos</h3><label className="text-xs">Primeiro banho (horário de Brasília)<Input type="datetime-local" step={600} value={scheduleFirst} onChange={e=>setScheduleFirst(e.target.value)}/></label><label className="text-xs">Intervalo em dias<Input type="number" min="1" max="90" value={scheduleInterval} onChange={e=>setScheduleInterval(e.target.value)}/></label><p className="text-xs text-muted-foreground sm:col-span-2">Escolha a data e o intervalo e gere o cronograma no plano ativo. Todos os horários precisam estar disponíveis.</p></div>
-          {data?.requests.map((r)=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
+          {data?.requests.filter(r=>!initialId||r.id===initialId).map((r)=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
             <div><strong>{r.plan.title}</strong><p>Cliente: {r.clienteId} · Pet: {r.petKey} · {r.status==='ativo'?r.sessionsUsed+'/'+r.plan.sessions+' sessões':'Solicitado'}</p></div>
             <div className="flex gap-2">
               {r.status==='solicitado'?<>
@@ -263,7 +263,7 @@ export function PortalEditorialAdmin({ section = 'all' }: { section?: 'all' | 'b
         <p className="mt-2 text-sm">Uma solicitação não comprova pagamento. Confira o recebimento antes de liberar o crédito.</p>
         <div className="mt-3 space-y-3">
           <label className="block space-y-1 text-xs">Referência do pagamento conferido<Input value={reference} onChange={(e)=>setReference(e.target.value)}/></label>
-          {data?.gifts.map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
+          {data?.gifts.filter(g=>!initialId||g.id===initialId).map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
             <div><strong>{g.recipientName}</strong><p>Solicitado em {new Date(g.createdAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}</p><p>{g.paidAt?'Pagamento registrado em '+new Date(g.paidAt).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem pagamento registrado'}</p><p>{money(g.amountCents)} · {g.status} · Cliente {g.clienteId}</p><p>{g.recipientPhone ? 'Telefone: +' + g.recipientPhone : 'Vale anterior à exigência de telefone'}</p></div>
             {g.voucherCode&&<div><p>Código: <strong>{g.voucherCode}</strong></p><p>Saldo: {money(g.balanceCents)}</p>{g.redemptions.map(r=><p key={r.id}>{money(r.amountCents)} · {r.status}</p>)}</div>}
             {['solicitado','aguardando_pagamento'].includes(g.status)&&<div className="flex flex-wrap gap-2">

@@ -1,0 +1,13 @@
+waiting for server to start.... done
+server started
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "public" at "127.0.0.1:55439"
+
+🚀  Your database is now in sync with your Prisma schema. Done in 305ms
+
+PASS Aviso como primeiro destaque no desktop
+PASS Aviso legível no celular, sem rolagem horizontal
+PASS Administrador salva configuração com suspensão preservada
+PASS Central de pedidos consulta fonte real no banco de homologação
+PASS Analytics mostra limite dos dados históricos em vez de inventar acessos
+PASS Sem exceções de JavaScript nos fluxos verificados

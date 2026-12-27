@@ -1,3 +1,4 @@
+import { exigirAgendaOnline } from '@/lib/operacao'
 import {NextRequest,NextResponse} from 'next/server'
 import {z} from 'zod'
 import {requiresFichaAtendimento} from '@/lib/atendimento-flow'
@@ -12,12 +13,15 @@ export async function POST(req:NextRequest){
  try{
   const user=await getUsuarioLogado()
   if(!user?.cliente)return NextResponse.json({error:'Não autenticado.'},{status:401})
+  await exigirAgendaOnline()
   const {id}=z.object({id:z.string().min(1).max(100)}).strict().parse(await experienceBody(req))
   const config=await getOuCriarConfigPagamento()
   const token=process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim()||config.mercadoPagoAccessToken?.trim()
   if(!checkoutTransparenteConfigurado(config)||config.mercadoPagoSandbox||!token||token.startsWith('TEST-'))return NextResponse.json({error:'Pagamento real indisponível.'},{status:503})
   const clienteId=user.cliente.id
   const result=await db.$transaction(async tx=>{
+   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+   await exigirAgendaOnline(tx)
    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'booking-payment:'+id}))`
    const b=await tx.bookingRequest.findFirst({where:{id,clienteId,status:{in:['solicitado','confirmado']}},include:{pagamentoVenda:true,processo:{select:{id:true}}}})
    if(!b||(!b.pagamentoOnlineObrigatorio&&((!b.gravataFoto&&!b.gravataNome)||b.gravataPrecoCentavos!==500))||b.servicoPrecoCentavos==null||b.servicoPrecoCentavos<=0)return {error:'Agendamento sem preço confirmado ou sem pagamento online habilitado.',status:409}

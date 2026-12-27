@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader'
 import { matilhaWhatsAppUrl } from '@/lib/matilha-contact'
 import type { Agendamento } from '@/lib/types'
+import {useOperacao} from '@/hooks/use-operacao'
 import { BookingRequests } from './BookingRequests'
 import { MinhasComandas } from '@/components/atendimentos/ComandaAtendimento'
 
@@ -22,6 +23,7 @@ const statusVariant = (status: string) => {
 }
 
 export function ClientAgendamentos({ openBooking = false }: { openBooking?: boolean } = {}) {
+  const operacao=useOperacao()
   const [agendamentos, setAgendamentos] = useState<Agendamento[]>([])
   const [loading, setLoading] = useState(true)
   const [erro, setErro] = useState(false)
@@ -114,19 +116,19 @@ export function ClientAgendamentos({ openBooking = false }: { openBooking?: bool
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Meus Agendamentos</h1>
           <p role="status" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950">
-            Agendamentos temporariamente indisponíveis..
+            {operacao.suspenso?'Agendamentos temporariamente indisponíveis.':'Agendamentos online'}
           </p>
         </div>
-        <Button type="button" className="btn-brand" onClick={()=>{if(formularioRef.current){formularioRef.current.open=true;formularioRef.current.scrollIntoView({behavior:'smooth',block:'start'})}}}>
+        <Button disabled={operacao.suspenso} type="button" className="btn-brand" onClick={()=>{if(formularioRef.current){formularioRef.current.open=true;formularioRef.current.scrollIntoView({behavior:'smooth',block:'start'})}}}>
           <Plus className="size-4"/> Novo agendamento
         </Button>
       </div>
 
       <MinhasComandas />
-      <details ref={formularioRef} open={openBooking || undefined} className="rounded-xl border bg-card p-3">
+      {!operacao.suspenso&&<details ref={formularioRef} open={openBooking || undefined} className="rounded-xl border bg-card p-3">
         <summary className="cursor-pointer text-sm font-semibold">Novo agendamento</summary>
         <div className="mt-3"><BookingRequests onBooked={()=>setRefresh(v=>v+1)}/></div>
-      </details>
+      </details>}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3">
         <span className="text-sm text-muted-foreground">Precisa de ajuda com o agendamento?</span>
         <Button asChild size="sm" variant="outline"><a href={whatsapp} target="_blank" rel="noopener noreferrer"><MessageCircle className="size-4"/> Consultar pelo WhatsApp</a></Button>

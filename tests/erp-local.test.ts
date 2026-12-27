@@ -2,6 +2,8 @@ import { afterAll, describe, expect, test } from 'bun:test'
 import { randomBytes } from 'node:crypto'
 import { db } from '../src/lib/db'
 
+if(!/^postgresql:\/\/[^/]+\/matilha_auth_test(?:\?|$)/.test(process.env.DATABASE_URL||''))throw Error('Use exclusivamente matilha_auth_test.')
+
 const suffix = randomBytes(6).toString('hex')
 const createdClientes: string[] = []
 const createdAgenda: string[] = []

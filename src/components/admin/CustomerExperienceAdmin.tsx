@@ -160,7 +160,7 @@ function BookingDecision({
   )
 }
 
-export function CustomerExperienceAdmin({ section = 'relacionamento' }: { section?: 'relacionamento' | 'solicitacoes' } = {}) {
+export function CustomerExperienceAdmin({ section = 'relacionamento', initialId }: { section?: 'relacionamento' | 'solicitacoes'; initialId?:string } = {}) {
   const [data, setData] = useState<Data | null>(null)
   const [config, setConfig] = useState<Config>(DEFAULT_CONFIG)
   const [error, setError] = useState('')
@@ -328,7 +328,7 @@ export function CustomerExperienceAdmin({ section = 'relacionamento' }: { sectio
           {!data.bookings.length && (
             <p className="text-sm">Nenhuma solicitação pendente.</p>
           )}
-          {data.bookings.map((booking) => (
+          {data.bookings.filter(b=>!initialId||b.id===initialId).map((booking) => (
             <BookingDecision
               key={booking.id}
               booking={booking}

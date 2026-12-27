@@ -1,0 +1,3 @@
+export const pedidoStatuses = ['novos','aguardando_pagamento','aguardando_atendimento','confirmados','em_andamento','concluidos','cancelados','estornados'] as const
+export const pedidoLabels:Record<typeof pedidoStatuses[number],string>={novos:'Novos pedidos',aguardando_pagamento:'Aguardando pagamento',aguardando_atendimento:'Aguardando atendimento',confirmados:'Confirmados',em_andamento:'Em andamento',concluidos:'Concluídos',cancelados:'Cancelados',estornados:'Estornados'}
+export type PedidoResumo={id:string;tipo:'agendamento'|'produto'|'pacote'|'vale';cliente:string;pet:string|null;servico:string;horario:string|null;createdAt:string;valorCentavos:number|null;status:string;financeiro:string;processoId:string|null;personalizacao:boolean;imagem:boolean;total:number}

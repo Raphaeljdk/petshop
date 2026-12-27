@@ -11,15 +11,16 @@ import {
 
 describe('Catálogo estético sem valores fictícios', () => {
   test('cada serviço confirmado pela loja recebe chave única e estável', () => {
-    expect(CATALOGO_ESTETICO_MATILHA.length).toBe(10)
-    expect(new Set(CATALOGO_ESTETICO_MATILHA.map((s) => s.chave)).size).toBe(10)
+    expect(CATALOGO_ESTETICO_MATILHA.length).toBe(11)
+    expect(CATALOGO_ESTETICO_MATILHA.find(s=>s.chave==='pacotes-de-banho')?.nome).toBe('Pacotes de banho por raça')
+    expect(new Set(CATALOGO_ESTETICO_MATILHA.map((s) => s.chave)).size).toBe(11)
     expect(CATALOGO_ESTETICO_MATILHA.find((s) => s.chave === 'limpeza-de-ouvidos')?.chave).toBeUndefined()
     expect(CATALOGO_ESTETICO_MATILHA.some((s) => /hospedagem/i.test(s.nome))).toBe(false)
   })
 
   test('retorna dados pendentes, sem inventar preço ou duração', () => {
     const items = listarServicosParaConfiguracao([])
-    expect(items).toHaveLength(10)
+    expect(items).toHaveLength(11)
     for (const item of items) {
       expect(item.precoCentavos).toBe(item.chave==="desembolo"?200:item.chave==="escovacao-de-dentes"?1500:null)
       expect(item.precosPorRaca).toEqual([])
@@ -53,7 +54,7 @@ describe('Catálogo estético sem valores fictícios', () => {
     expect(chaveServicoPersonalizado('banho   TERAPÊUTICO')).toBe('personalizado-banho-terapeutico')
   })
 
-  test('lista novos serviços persistidos sem perder os nove serviços padrão', () => {
+  test('lista novos serviços persistidos sem perder os serviços padrão e os pacotes por raça', () => {
     const item = {
       chave: chaveServicoPersonalizado('Banho terapêutico'),
       nome: 'Banho terapêutico',
@@ -63,16 +64,16 @@ describe('Catálogo estético sem valores fictícios', () => {
       confirmado: true, updatedAt: '2026-11-20T00:00:00.000Z',
     }
     const itens = listarServicosParaConfiguracao([item])
-    expect(itens).toHaveLength(11)
+    expect(itens).toHaveLength(12)
     expect(itens[0].nome).toBe('Banho')
-    expect(itens[10]).toMatchObject({
+    expect(itens[11]).toMatchObject({
       chave: 'personalizado-banho-terapeutico',
       nome: 'Banho terapêutico',
       precoCentavos: 12500,
       duracaoMinutos: 90,
       confirmado: true,
     })
-    expect(itens[10].precosPorRaca).toEqual([{ raca: 'Golden Retriever', precoCentavos: 15500 }])
+    expect(itens[11].precosPorRaca).toEqual([{ raca: 'Golden Retriever', precoCentavos: 15500 }])
     expect(itens.find(x => x.chave === 'banho')?.precoCentavos).toBeNull()
   })
 
@@ -83,7 +84,7 @@ describe('Catálogo estético sem valores fictícios', () => {
       duracaoMinutos: null, regrasPreco: null, observacoes: null,
       confirmado: false, updatedAt: null,
     }])
-    expect(items).toHaveLength(10)
+    expect(items).toHaveLength(11)
   })
 
   test('não permite confirmar sem duração e sem regra/preço', () => {

@@ -1,0 +1,39 @@
+waiting for server to start.... done
+server started
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "postgres", schema "public" at "127.0.0.1:55439"
+
+🚀  Your database is now in sync with your Prisma schema. Done in 350ms
+
+bun test v1.3.4 (5eb2145b)
+
+tests/operacao.integration.test.ts:
+(pass) configuração ausente suspende reservas e cobrança antes de tocar no gateway [32.86ms]
+[pagamento/criar] erro:  7 |  const row=await banco.managementAudit.findFirst({where:{record:operacaoRecord,action:'configurar_operacao'},orderBy:[{createdAt:'desc'},{id:'desc'}]})
+ 8 |  return {config:row?operacaoSchema.parse(row.after):operacaoPadrao,version:row?.id??null}
+ 9 | }
+10 | export async function exigirAgendaOnline(banco:Pick<Prisma.TransactionClient,'managementAudit'>=db){
+11 |  const {config}=await lerOperacao(banco)
+12 |  if(config.suspenso)throw new AuthError(mensagemSuspensao,409)
+                               ^
+error: Agendamentos online temporariamente indisponíveis. Nenhuma nova cobrança de agendamento será iniciada pelo site. Entre em contato com a equipe.
+ status: 409,
+
+      at exigirAgendaOnline (/workspace/scratch/a0b30dad1167/petshop/src/lib/operacao.ts:12:27)
+      at async POST (/workspace/scratch/a0b30dad1167/petshop/src/app/api/pagamento/criar/route.ts:80:78)
+      at async <anonymous> (/workspace/scratch/a0b30dad1167/petshop/tests/operacao.integration.test.ts:36:29)
+
+(pass) checkout genérico também recusa cobrança de comanda pelo cliente durante suspensão [17.46ms]
+(pass) cliente, funcionário e contador não alteram operação [0.90ms]
+(pass) administrador exige mesma origem e autorização expressa para reativar [9.22ms]
+(pass) salva com auditoria e rejeita edição de versão antiga [8.35ms]
+(pass) suspensão continua ativa mesmo com previsão no passado [6.58ms]
+(pass) 20 reservas concorrentes disputam uma única vaga sem ultrapassar capacidade [122.92ms]
+(pass) consulta pública oculta limites internos, motivos e versão [0.97ms]
+(pass) analytics exige administrador e não transforma ausência de visitas em zero [11.16ms]
+(pass) central de pedidos pagina e filtra sem duplicar a personalização do agendamento [20.50ms]
+
+ 10 pass
+ 0 fail
+ 37 expect() calls
+Ran 10 tests across 1 file. [567.00ms]

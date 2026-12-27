@@ -1,3 +1,4 @@
+import { exigirAgendaOnline } from '@/lib/operacao'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { db } from '@/lib/db'
@@ -37,6 +38,7 @@ export async function POST(req: NextRequest) {
     const user = await getUsuarioLogado()
     if (!user?.cliente)
       return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    await exigirAgendaOnline()
     const input = z
       .object({
         modalidade: z.enum(['integral', 'sinal']).default('sinal'),
@@ -71,6 +73,7 @@ export async function POST(req: NextRequest) {
     await expireUnpaidBookings()
     const result=await db.$transaction(async tx=>{
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+      await exigirAgendaOnline(tx)
       const clienteId=user.cliente!.id
       const existente=await tx.bookingRequest.findUnique({where:{clienteId_petKey_desiredAt:{clienteId,petKey:pet.id,desiredAt:desired}},include:{pagamentoVenda:{select:{id:true,total:true,status:true,mercadoPagoStatus:true}}}})
       if(existente){

@@ -1,0 +1,232 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> nextjs_tailwind_shadcn_ts@0.2.1 build:code-only
+> prisma generate --schema=prisma/schema.prisma && next build --webpack && cp -r .next/static .next/standalone/.next/ && cp -r public .next/standalone/
+
+Prisma schema loaded from prisma/schema.prisma
+┌─────────────────────────────────────────────────────────┐
+│  Update available 6.19.2 -> 8.0.1                       │
+│                                                         │
+│  This is a major update - please follow the guide at    │
+│  https://pris.ly/d/major-version-upgrade                │
+│                                                         │
+│  Run the following to update                            │
+│    npm i --save-dev prisma@latest                       │
+│    npm i @prisma/client@latest                          │
+└─────────────────────────────────────────────────────────┘
+
+✔ Generated Prisma Client (v6.19.2) to ./node_modules/.prisma/client in 569ms
+
+Start by importing your Prisma Client (See: https://pris.ly/d/importing-client)
+
+Tip: Want to turn off tips and other hints? https://pris.ly/tip-4-nohints
+
+▲ Next.js 16.5.2 (webpack)
+✓ Running next.config.ts took 24ms
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 11.0s
+  Running TypeScript ...
+  Finished TypeScript in 3.6s ...
+  Collecting page data using 8 workers ...
+  Generating static pages using 8 workers (0/77) ...
+  Generating static pages using 8 workers (19/77)
+  Generating static pages using 8 workers (38/77)
+  Generating static pages using 8 workers (57/77)
+✓ Generating static pages using 8 workers (77/77) in 646ms
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api
+├ ƒ /api/admin/agenda/escala
+├ ƒ /api/admin/agenda/escala-semanal
+├ ƒ /api/admin/agenda/servicos
+├ ƒ /api/admin/alertas
+├ ƒ /api/admin/clube
+├ ƒ /api/admin/contabilidade
+├ ƒ /api/admin/convites
+├ ƒ /api/admin/convites-clientes
+├ ƒ /api/admin/cupons
+├ ƒ /api/admin/fiscal
+├ ƒ /api/admin/fiscal/amazon/notas
+├ ƒ /api/admin/fiscal/amazon/status
+├ ƒ /api/admin/fiscal/auditoria-saida
+├ ƒ /api/admin/fiscal/consolidar-sku
+├ ƒ /api/admin/fiscal/diagnostico
+├ ƒ /api/admin/fiscal/externa
+├ ƒ /api/admin/fiscal/homologacao/nfe
+├ ƒ /api/admin/fiscal/homologacao/nfe/xml
+├ ƒ /api/admin/fiscal/homologacao/preparo
+├ ƒ /api/admin/fiscal/importar-xml
+├ ƒ /api/admin/fiscal/importar-zetta
+├ ƒ /api/admin/fiscal/mercado-livre
+├ ƒ /api/admin/fiscal/mercado-livre/documento
+├ ƒ /api/admin/fiscal/mercado-pago
+├ ƒ /api/admin/fiscal/nfse
+├ ƒ /api/admin/fiscal/notas
+├ ƒ /api/admin/fiscal/pendencias-exportar
+├ ƒ /api/admin/fiscal/previa-xml
+├ ƒ /api/admin/fiscal/produtos
+├ ƒ /api/admin/fiscal/provedor
+├ ƒ /api/admin/fiscal/real
+├ ƒ /api/admin/fiscal/regras
+├ ƒ /api/admin/fiscal/sincronizar
+├ ƒ /api/admin/fiscal/tributacao-pedido
+├ ƒ /api/admin/fiscal/validar
+├ ƒ /api/admin/fiscal/xml-oficial
+├ ƒ /api/admin/gestao
+├ ƒ /api/admin/gestao/assistente
+├ ƒ /api/admin/gestao/editorial
+├ ƒ /api/admin/gravatas
+├ ƒ /api/admin/integration-bridge/status
+├ ƒ /api/admin/pedidos
+├ ƒ /api/admin/portal
+├ ƒ /api/admin/relacionamento
+├ ƒ /api/admin/siggma/dados
+├ ƒ /api/admin/siggma/status
+├ ƒ /api/admin/site-analytics
+├ ƒ /api/admin/vendas-resumo
+├ ƒ /api/admin/zetta/clientes-unificados
+├ ƒ /api/admin/zetta/dados
+├ ƒ /api/admin/zetta/produtos/sincronizar
+├ ƒ /api/admin/zetta/vinculos
+├ ƒ /api/agenda/bloqueios
+├ ƒ /api/agenda/profissionais
+├ ƒ /api/agendamentos
+├ ƒ /api/agendamentos/[id]
+├ ƒ /api/agendamentos/[id]/comanda
+├ ƒ /api/agendamentos/[id]/historico
+├ ƒ /api/auth/convite-cliente
+├ ƒ /api/auth/google
+├ ƒ /api/auth/google/callback
+├ ƒ /api/auth/google/pending
+├ ƒ /api/auth/google/register
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
+├ ƒ /api/auth/me
+├ ƒ /api/auth/register
+├ ƒ /api/auth/register/admin
+├ ƒ /api/cliente/agendamentos
+├ ƒ /api/cliente/agendamentos/[id]
+├ ƒ /api/cliente/agendamentos/horarios
+├ ƒ /api/cliente/agendamentos/servicos
+├ ƒ /api/cliente/atendimentos
+├ ƒ /api/cliente/atendimentos/[id]/aceite
+├ ƒ /api/cliente/avaliacoes
+├ ƒ /api/cliente/carrinho
+├ ƒ /api/cliente/carteirinhas/[petKey]
+├ ƒ /api/cliente/clube
+├ ƒ /api/cliente/compras
+├ ƒ /api/cliente/compras/[id]/documento
+├ ƒ /api/cliente/compras/repetir
+├ ƒ /api/cliente/dashboard
+├ ƒ /api/cliente/fidelidade
+├ ƒ /api/cliente/loja/status
+├ ƒ /api/cliente/perfil-pet
+├ ƒ /api/cliente/pets
+├ ƒ /api/cliente/pets/[id]
+├ ƒ /api/cliente/portal
+├ ƒ /api/cliente/portal/assinaturas
+├ ƒ /api/cliente/portal/capacidades
+├ ƒ /api/cliente/portal/carrinho-sinal
+├ ƒ /api/cliente/portal/documentos
+├ ƒ /api/cliente/portal/documentos/[id]
+├ ƒ /api/cliente/portal/vale-validar
+├ ƒ /api/cliente/preferencias
+├ ƒ /api/cliente/processos
+├ ƒ /api/cliente/produtos
+├ ƒ /api/cliente/push
+├ ƒ /api/cliente/solicitacoes-agendamento
+├ ƒ /api/cliente/solicitacoes-agendamento/pagamento
+├ ƒ /api/cliente/vacinas
+├ ƒ /api/clientes
+├ ƒ /api/clientes/[id]
+├ ƒ /api/clientes/[id]/pets
+├ ƒ /api/clientes/[id]/pets/[petId]
+├ ƒ /api/comandas
+├ ƒ /api/comandas/[id]
+├ ƒ /api/cron/cancelar-pendentes
+├ ƒ /api/cron/marketplaces
+├ ƒ /api/cron/nfe-email
+├ ƒ /api/cron/portal-notificacoes
+├ ƒ /api/cupons/validar
+├ ƒ /api/dashboard
+├ ƒ /api/dashboard/comercial
+├ ƒ /api/export
+├ ƒ /api/frete
+├ ƒ /api/frete/config
+├ ƒ /api/health/auth-config
+├ ƒ /api/integracoes
+├ ƒ /api/integracoes/[id]
+├ ƒ /api/integracoes/amazon/itens
+├ ƒ /api/integracoes/amazon/sincronizar
+├ ƒ /api/integracoes/amazon/status
+├ ƒ /api/integracoes/amazon/webhook
+├ ƒ /api/integracoes/marketplaces/estoque/auditoria
+├ ƒ /api/integracoes/marketplaces/vendas/sincronizar
+├ ƒ /api/integracoes/melhor-envio/callback
+├ ƒ /api/integracoes/melhor-envio/conectar
+├ ƒ /api/integracoes/mercado-livre/callback
+├ ƒ /api/integracoes/mercado-livre/conectar
+├ ƒ /api/integracoes/mercado-livre/estoque/conferir
+├ ƒ /api/integracoes/mercado-livre/itens
+├ ƒ /api/integracoes/mercado-livre/sincronizar
+├ ƒ /api/integracoes/mercado-livre/status
+├ ƒ /api/integracoes/mercado-livre/webhook
+├ ƒ /api/integracoes/whatsapp/webhook
+├ ƒ /api/notificacoes
+├ ƒ /api/operacao
+├ ƒ /api/operacional/clientes
+├ ƒ /api/operacional/entregas
+├ ƒ /api/pagamento/assinaturas/webhook
+├ ƒ /api/pagamento/config
+├ ƒ /api/pagamento/criar
+├ ƒ /api/pagamento/status
+├ ƒ /api/pagamento/webhook
+├ ƒ /api/pets
+├ ƒ /api/pets/[id]
+├ ƒ /api/processos
+├ ƒ /api/processos/[id]
+├ ƒ /api/processos/[id]/ficha
+├ ƒ /api/processos/[id]/ficha/etapa
+├ ƒ /api/produtos
+├ ƒ /api/produtos/[id]
+├ ƒ /api/produtos/imagens
+├ ƒ /api/produtos/imagens/[id]
+├ ƒ /api/public/assistente
+├ ƒ /api/public/avaliacoes
+├ ƒ /api/public/blog
+├ ƒ /api/public/google-reviews
+├ ƒ /api/public/medicao
+├ ƒ /api/public/medicao/vitais
+├ ƒ /api/public/produtos
+├ ƒ /api/public/produtos/[id]
+├ ƒ /api/public/vitrine
+├ ƒ /api/vendas
+├ ƒ /api/vendas/[id]
+├ ƒ /api/vendas/[id]/entrega
+├ ƒ /api/vendas/entregas/lote
+├ ○ /atendimento
+├ ○ /ativar-conta
+├ ○ /ativar-equipe
+├ ○ /cadastro
+├ ○ /cadastro/administrador
+├ ○ /cadastro/google
+├ ƒ /carteirinha/[petKey]
+├ ƒ /gestao/preview/[id]
+├ ƒ /indicacao/[code]
+├ ○ /login
+├ ○ /loja
+├ ƒ /loja/produto/[id]
+├ ○ /manifest.webmanifest
+├ ƒ /preferencias/descadastrar
+├ ○ /privacidade
+├ ○ /robots.txt
+└ ƒ /sitemap.xml
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

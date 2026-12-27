@@ -1,3 +1,4 @@
+import {resumoComanda} from '@/lib/comanda-financeiro'
 import { semReservaPendente } from '@/lib/regras-balcao'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
@@ -31,7 +32,7 @@ async function contexto(id:string) {
  const staff=!!user&&['ADMIN','KANBAN'].includes(user.role)
  if(!user||(!staff&&(user.role!=='CLIENTE'||!user.clienteId)))return null
  const processo=await db.processo.findFirst({where:{id,...semReservaPendente,...(!staff?{pet:{clienteId:user.clienteId!}}:{})},
-  select:{id:true,petId:true,comandaFechadaEm:true,comandaPrincipalVendaId:true,bookingRequestId:true,servico:true,status:true,valorServico:true,pet:{select:{nome:true,raca:true,clienteId:true}},
+  select:{id:true,createdAt:true,responsavel:true,agendamentoId:true,petId:true,comandaFechadaEm:true,comandaPrincipalVendaId:true,bookingRequestId:true,servico:true,status:true,valorServico:true,pet:{select:{nome:true,raca:true,clienteId:true,cliente:{select:{nome:true}}}},
    ficha:{select:{checkinStatus:true,checkoutFinalizadoAt:true}}}})
  return processo?{user,staff,processo}:null
 }
@@ -58,8 +59,10 @@ export async function GET(_req:NextRequest,{params}:Route) {
   const principalCentavos=principal?.servicoPrecoCentavos!=null?principal.servicoPrecoCentavos+principal.gravataPrecoCentavos:Math.round(ctx.processo.valorServico*100)
   const principalPago=principalQuitado(principalCentavos,principal?.sinalCentavos,principal?.pagamentoVenda,avulsa)
   const pendencias=pendenciasFechamento({principalPago,checkoutConcluido:ctx.processo.status==='finalizado'||!!ctx.processo.ficha?.checkoutFinalizadoAt,extras,produtos:vendas})
+  const resumo=resumoComanda({status:ctx.processo.status,fechadaEm:ctx.processo.comandaFechadaEm,principalCentavos,extras,produtos:vendas,cobrancas:[principal?.pagamentoVenda,avulsa,...vendas,...extras.flatMap(x=>[x.venda,x.grupoVenda])]})
+  const historico=ctx.processo.agendamentoId?await db.agendaEvento.findMany({where:{agendamentoId:ctx.processo.agendamentoId},orderBy:{createdAt:'desc'},take:50,select:{id:true,acao:true,detalhe:true,createdAt:true}}):[]
   const publicSale=(v:typeof principalVenda)=>v?{id:v.id,total:v.total,status:v.status,mercadoPagoStatus:v.mercadoPagoStatus,mercadoPagoPaymentUrl:v.mercadoPagoPaymentUrl,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)}:null
-  return json({sinalCentavos:principal?.sinalCentavos,sinalPago,saldoCentavos:principal?.sinalCentavos!=null?principalCentavos-(sinalPago?principal.sinalCentavos:0):null,gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
+  return json({resumo,historico,clienteNome:ctx.processo.pet.cliente.nome,abertaEm:ctx.processo.createdAt,responsavel:ctx.processo.responsavel,sinalCentavos:principal?.sinalCentavos,sinalPago,saldoCentavos:principal?.sinalCentavos!=null?principalCentavos-(sinalPago?principal.sinalCentavos:0):null,gravata:principal?.gravataPrecoCentavos?{nome:principal.gravataNome,foto:principal.gravataFoto,ideia:principal.gravataIdeia,pago:principalPago,precoCentavos:principal.gravataPrecoCentavos}:null,fechadaEm:ctx.processo.comandaFechadaEm,pendencias,principalVenda:publicSale(principalVenda),processo:{id,servico:ctx.processo.servico,status:ctx.processo.status,valorServico:ctx.processo.valorServico,petNome:ctx.processo.pet.nome},principalPago,aberto:aberto(ctx.processo),permiteSolicitar:permiteSolicitar(ctx.processo),extras:extras.map(({grupoVenda,venda,...x})=>({...x,venda:publicSale(grupoVenda??venda),liberado:adicionalLiberado({...x,grupoVenda,venda}),pago:adicionalPago({...x,grupoVenda,venda}),pendenteFinanceiro:adicionalFinanceiramentePendente({...x,grupoVenda,venda})})),vendas:vendas.map(v=>({...v,posPago:!!v.posPagamentoId,posElegivel:podeRegistrarPOS(v)})),servicos:catalogo.opcoes,servicosPendentes:catalogo.pendentes,solicitacoes,bookingRequestId:ctx.processo.bookingRequestId})
  }catch(e){return experienceError(e)}
 }
 export async function POST(req:NextRequest,{params}:Route) {

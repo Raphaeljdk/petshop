@@ -1,3 +1,4 @@
+import { exigirAgendaOnline } from '@/lib/operacao'
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { getClienteLogado,getUsuarioLogado } from '@/lib/auth-helpers'
@@ -76,6 +77,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Acesso negado' }, { status: 403 })
     }
 
+    if(!equipe && (venda.bookingPagamento || venda.comandaProcessoId)) await exigirAgendaOnline()
+
     if(venda.bookingPagamento?.pagamentoOnlineObrigatorio && venda.bookingPagamento.status==='solicitado' && Date.now()-venda.bookingPagamento.createdAt.getTime()>=7200000)
       return NextResponse.json({error:'Reserva expirada após duas horas. Escolha outro horário.'},{status:409})
     if (await cancelExpiredPendingSale(venda.id)) {
@@ -150,7 +153,7 @@ export async function POST(req: NextRequest) {
       const claim=await db.venda.updateMany({where:{id:venda.id,status:'pendente',posPagamentoId:null,...(venda.bookingPagamento?{bookingPagamento:{is:{status:{in:['solicitado','confirmado']},OR:[{status:'confirmado'},{createdAt:{gt:new Date(Date.now()-7200000)}}]}}}: {})},data:{pagamentoOnlineIniciadoEm:new Date()}})
       if(claim.count!==1)return NextResponse.json({error:'Venda já conciliada ou indisponível para cobrança.'},{status:409})
     }
-    const resultado = await criarOrderMercadoPago(
+    const enviarAoGateway = () => criarOrderMercadoPago(
       {
         vendaId: venda.id,
         total: valorRestante,
@@ -166,6 +169,16 @@ export async function POST(req: NextRequest) {
       },
       config
     )
+
+    // Serialize suspension with the admission and dispatch of a new customer charge.
+    // Existing provider transactions/webhooks continue to settle independently.
+    const resultado = !equipe && (venda.bookingPagamento || venda.comandaProcessoId)
+      ? await db.$transaction(async tx => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('matilha-agenda-reservas'))`
+          await exigirAgendaOnline(tx)
+          return enviarAoGateway()
+        }, {timeout:30000,maxWait:10000,isolationLevel:'ReadCommitted'})
+      : await enviarAoGateway()
 
     if((venda.comandaProcessoId||venda.bookingPagamento)&&resultado.simulado)return NextResponse.json({error:'Pagamento simulado não é aceito para comandas ou agendamentos.'},{status:409})
     if((venda.comandaProcessoId||venda.bookingPagamento)&&!orderConfereComanda(resultado.raw,venda))return NextResponse.json({error:'Order não conciliada com o valor da comanda. Não tente nova cobrança; consulte a equipe.'},{status:409})
@@ -269,7 +282,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           error:
-            'O pagamento online está temporariamente indisponível. Nenhuma cobrança foi realizada. Tente novamente mais tarde.',
+            'Não foi possível confirmar o resultado do pagamento. Confira a situação da compra antes de tentar novamente.',
           code: e.code,
         },
         { status: e.blocked ? 503 : 502 }
@@ -279,7 +292,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          'Não foi possível iniciar o pagamento agora. Nenhuma cobrança foi realizada. Tente novamente.',
+          'Não foi possível confirmar o resultado do pagamento. Consulte a equipe antes de tentar novamente.',
       },
       { status: 500 }
     )

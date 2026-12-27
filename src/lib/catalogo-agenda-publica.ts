@@ -1,3 +1,5 @@
+import { limiteOperacional } from '@/lib/operacao-policy'
+import { conflitoOperacional,lerOperacao } from '@/lib/operacao'
 import type { Prisma } from '@prisma/client'
 import { db } from '@/lib/db'
 import { catalogoPorRaca, slugServico, listarServicosParaConfiguracao } from '@/lib/catalogo-servicos-matilha'
@@ -26,23 +28,25 @@ async function carregarDia(dia:string,todosServicos:ReturnType<typeof listarServ
   // Os horários em andamento e futuros ocupam toda a duração do serviço, não só o minuto inicial.
   // Registros legados sem duração conhecida são tratados conservadoramente (até 12h).
   const agendados = await banco.agendamento.findMany({
-    where:{...(ignorarId?{id:{not:ignorarId}}:{}),profissionalId:{in:ids},status:{in:['agendado','confirmado']},dataHora:{gte:new Date(inicioDia.getTime()-1440*60_000),lt:fimMaximo}},
+    where:{...(ignorarId?{id:{not:ignorarId}}:{}),status:{in:['agendado','confirmado']},dataHora:{gte:new Date(inicioDia.getTime()-1440*60_000),lt:fimMaximo}},
     select:{profissionalId:true,dataHora:true,duracaoMinutos:true,servico:true,pet:{select:{raca:true}}},
   })
+  const {config:operacao}=await lerOperacao(banco)
   const ocupados=agendados.flatMap(a=>{
     if(!a.profissionalId)return []
     const config=todosServicos.find(s=>slugServico(s.nome)===slugServico(a.servico))
     const grupo=config?grupoParaRaca(config.gruposPorte,a.pet.raca):null
     const minutos=a.duracaoMinutos??grupo?.duracaoMinutos??config?.duracaoMinutos??720
-    return [{profissionalId:a.profissionalId,inicio:a.dataHora,fim:new Date(a.dataHora.getTime()+minutos*60_000)}]
+    return [{profissionalId:a.profissionalId,inicio:a.dataHora,fim:new Date(a.dataHora.getTime()+(minutos+operacao.intervaloMinutos)*60_000)}]
   })
   const ativos = new Set(profissionais.map(p => p.id))
-  return {escalaDia,efetiva,ativos,intervalos:[...bloqueios,...ocupados]}
+  return {escalaDia,efetiva,ativos,operacao,agendados,intervaloMinutos:operacao.intervaloMinutos,intervalos:[...bloqueios,...ocupados]}
 }
 type ContextoDia=NonNullable<Awaited<ReturnType<typeof carregarDia>>>
 function profissionaisDoHorario(ctx:ContextoDia,dia:string,s:{chave:string;duracaoMinutos:number},inicio:Date) {
+  if(limiteOperacional(ctx.operacao,inicio,new Date(inicio.getTime()+s.duracaoMinutos*60000),ctx.agendados))return []
   const item=ctx.escalaDia.find(e=>e.chave===s.chave)
-  const fim=new Date(inicio.getTime()+s.duracaoMinutos*60000)
+  const fim=new Date(inicio.getTime()+(s.duracaoMinutos+ctx.intervaloMinutos)*60000)
   return item&&diaSaoPaulo(inicio)===dia&&diaSaoPaulo(new Date(fim.getTime()-1))===dia?profissionaisDisponiveis(item.profissionais,ctx.ativos,ctx.intervalos,inicio,fim).filter(id=>dentroDoExpediente(dia,inicio,fim,id,ctx.efetiva)):[]
 }
 function servicoDisponivel(ctx:ContextoDia,dia:string,s:{chave:string;duracaoMinutos:number},inicio:Date){return profissionaisDoHorario(ctx,dia,s,inicio).length>0
@@ -66,6 +70,7 @@ export async function consultarCatalogoPublico(raca: string | null, desiredAt?: 
 import {expireUnpaidBookings} from '@/lib/booking-expiry'
 
 export async function consultarHorariosPublicos(raca:string|null,dia:string,chave:string, ignorarId?:string, profissionalId?:string|null, nomeReservado?:string) {
+  if((await lerOperacao()).config.suspenso)return {horarios:[],motivo:'agendamentos-suspensos'}
   await expireUnpaidBookings()
   const configs=await db.servicoEsteticoConfig.findMany()
   const {todos,opcoes}=catalogoPorRaca(configs,raca)
@@ -87,6 +92,7 @@ export async function selecionarReservaAutomatica(tx:Prisma.TransactionClient,ra
  const {todos,opcoes}=catalogoPorRaca(configs,raca)
  const servico=opcoes.find(s=>s.nome===servicoNome||s.chave===slugServico(servicoNome))
  if(!servico)return null
+ if(await conflitoOperacional(tx,inicio,new Date(inicio.getTime()+servico.duracaoMinutos*60000),ignorarId))return null
  const dia=diaSaoPaulo(inicio)
  const ctx=await carregarDia(dia,todos,tx,ignorarId)
  if(!ctx)return null
@@ -105,11 +111,14 @@ export async function conflitoAgenda(tx:Prisma.TransactionClient,params:{inicio:
  const minutos=(nome:string,raca:string|null)=>{const c=todos.find(s=>slugServico(s.nome)===slugServico(nome));return (c?grupoParaRaca(c.gruposPorte,raca)?.duracaoMinutos??c.duracaoMinutos:null)??720}
  const pet=petId?await tx.pet.findUnique({where:{id:petId},select:{raca:true}}):null
  const duracao=params.servico?minutos(params.servico,pet?.raca??null):720
- const fim=params.fim??new Date(inicio.getTime()+duracao*60000)
+ const {config:operacao}=await lerOperacao(tx)
+ const fimBase=params.fim??new Date(inicio.getTime()+duracao*60000)
+ const fim=new Date(fimBase.getTime()+operacao.intervaloMinutos*60000)
+ if(await conflitoOperacional(tx,inicio,fimBase,ignorarId))return {conflito:true,duracao}
  const or=[...(profissionalId?[{profissionalId}]:[]),...(petId?[{petId}]:[])]
  if(or.length){
   const rows=await tx.agendamento.findMany({where:{...(ignorarId?{id:{not:ignorarId}}:{}),OR:or,status:{in:['agendado','confirmado']},dataHora:{gte:new Date(inicio.getTime()-1440*60000),lt:fim}},select:{dataHora:true,duracaoMinutos:true,servico:true,pet:{select:{raca:true}}}})
-  if(rows.some(r=>r.dataHora.getTime()+(r.duracaoMinutos??minutos(r.servico,r.pet.raca))*60000>inicio.getTime()))return {conflito:true,duracao}
+  if(rows.some(r=>r.dataHora.getTime()+((r.duracaoMinutos??minutos(r.servico,r.pet.raca))+operacao.intervaloMinutos)*60000>inicio.getTime()))return {conflito:true,duracao}
  }
  if(profissionalId&&await tx.agendaBloqueio.findFirst({where:{profissionalId,inicio:{lt:fim},fim:{gt:inicio}},select:{id:true}}))return {conflito:true,duracao}
  return {conflito:false,duracao}
