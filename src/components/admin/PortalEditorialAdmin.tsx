@@ -260,7 +260,7 @@ export function PortalEditorialAdmin({ section = 'all', initialId }: { section?:
       </details>
       <details open={data?.gifts.some(g=>['solicitado','aguardando_pagamento'].includes(g.status))} className="rounded-lg border p-3">
         <summary className="cursor-pointer font-semibold">Vales-presente e indicações</summary>
-        <p className="mt-2 text-sm">Uma solicitação não comprova pagamento. Confira o recebimento antes de liberar o crédito.</p>
+        <p className="mt-2 text-sm">Uma solicitação não comprova pagamento. Vales sem pagamento registrado são elegíveis ao cancelamento após 48 horas; confira o recebimento antes de liberar ou cancelar o crédito.</p>
         <div className="mt-3 space-y-3">
           <label className="block space-y-1 text-xs">Referência do pagamento conferido<Input value={reference} onChange={(e)=>setReference(e.target.value)}/></label>
           {data?.gifts.filter(g=>!initialId||g.id===initialId).map((g)=><div key={g.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-xs">
@@ -272,6 +272,8 @@ export function PortalEditorialAdmin({ section = 'all', initialId }: { section?:
                 onClick={()=>void submit({...(giftExpiry[g.id]?{expiresAt:new Date(giftExpiry[g.id]+'T23:59:59-03:00').toISOString()}:{}),action:'gift-review',id:g.id,status:'pago',paymentVerified:true,paymentReference:reference})}>Confirmar pagamento</Button>
               <Button size="sm" variant="outline" disabled={busy}
                 onClick={()=>void submit({action:'gift-review',id:g.id,status:'aguardando_pagamento',paymentVerified:false})}>Aguardar</Button>
+              <Button size="sm" variant="destructive" disabled={busy||Boolean(g.paidAt)||Boolean(g.voucherCode)||g.balanceCents>0}
+                onClick={()=>{if(window.confirm('Cancelar este vale-presente sem pagamento registrado? Confira se não houve pagamento externo.'))void submit({action:'gift-review',id:g.id,status:'cancelado',paymentVerified:false})}}>Cancelar vale</Button>
             </div>}
           </div>)}
           {data?.referrals.map((r)=><div key={r.id} className="flex flex-wrap justify-between gap-2 rounded-lg border p-3 text-xs">
