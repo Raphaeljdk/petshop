@@ -52,13 +52,39 @@ type MlBillingResponse = {
   } | null
 }
 
-function lookback(lastSync?: Date | null) {
+const DAY_MS = 24 * 60 * 60 * 1000
+function lookback(lastSync?: Date | null, backfill = false) {
   const now = Date.now()
-  // Uma primeira sincronização sem histórico lê apenas as últimas 24h.
-  // Com checkpoint conhecido, recupera até sete dias após uma indisponibilidade.
-  if (!lastSync) return new Date(now - 24 * 60 * 60 * 1000)
-  const oldest = now - 7 * 24 * 60 * 60 * 1000
+  const oldest = now - 30 * DAY_MS
+  if (backfill || !lastSync) return new Date(oldest)
   return new Date(Math.max(oldest, lastSync.getTime() - 6 * 60 * 60 * 1000))
+}
+type ExternalOrder = {id:string;total:number}
+async function reconcile(channel:'mercadolivre'|'amazon', orders:ExternalOrder[]) {
+  const unique = new Map(orders.map(order=>[order.id,order]))
+  const entries = [...unique.values()]
+  const totals = {externalOrders:entries.length,registeredOrders:0,missingOrders:0,externalTotal:0,registeredTotal:0,unknownExternalTotal:0,valueDifferences:0,historicalStockReview:0}
+  for(let offset=0;offset<entries.length;offset+=200){
+    const batch=entries.slice(offset,offset+200)
+    const local=await db.venda.findMany({where:{marketplaceOrderId:{in:batch.map(o=>channel+':'+o.id)}},select:{marketplaceOrderId:true,total:true,status:true,marketplaceStockAppliedAt:true}})
+    const byId=new Map(local.map(row=>[row.marketplaceOrderId,row]))
+    for(const order of batch){
+      const externalCents=Math.round(order.total*100)
+      if(externalCents>0)totals.externalTotal+=externalCents
+      else totals.unknownExternalTotal++
+      const row=byId.get(channel+':'+order.id)
+      if(!row||row.status!=='concluida'){totals.missingOrders++;continue}
+      totals.registeredOrders++
+      const localCents=Math.round(row.total*100)
+      totals.registeredTotal+=localCents
+      if(externalCents>0&&externalCents!==localCents)totals.valueDifferences++
+      if(!row.marketplaceStockAppliedAt)totals.historicalStockReview++
+    }
+  }
+  return {...totals,externalTotal:totals.externalTotal/100,registeredTotal:totals.registeredTotal/100}
+}
+function historical(createdAt:Date, started:Date) {
+  return createdAt.getTime()<=started.getTime()-2*DAY_MS
 }
 
 async function mlJson<T>(url: URL | string, token: string): Promise<T> {
@@ -116,18 +142,20 @@ async function mercadoLivreBuyer(
   }
 }
 
-async function syncMercadoLivre() {
+async function syncMercadoLivre(backfill=false) {
+  const started = new Date()
   const integration = await db.integracao.findUnique({
     where: { id: 'mercado-livre-orders' },
     select: { ultimaSync: true },
   })
-  const since = lookback(integration?.ultimaSync)
+  const since = lookback(integration?.ultimaSync,backfill)
   const { token, sellerId } = await mercadoLivreAccessToken()
   const orders: MlOrder[] = []
   let offset = 0
   const limit = 50
 
-  while (orders.length < 100) {
+  const seen = new Set<string>()
+  while (true) {
     const url = new URL('https://api.mercadolibre.com/orders/search')
     url.searchParams.set('seller', sellerId)
     url.searchParams.set('order.status', 'paid')
@@ -138,27 +166,42 @@ async function syncMercadoLivre() {
 
     const page = await mlJson<MlSearchResponse>(url, token)
     const rows = page.results || []
-    orders.push(...rows)
-
-    const total = Number(page.paging?.total || rows.length)
+    const before=seen.size
+    for(const order of rows){
+      if(!order.id)continue
+      const id=String(order.id)
+      if(!seen.has(id)){seen.add(id);orders.push(order)}
+    }
+    const total = page.paging?.total
     offset += rows.length
-    if (!rows.length || offset >= total || orders.length >= 100) break
+    if(!rows.length){
+      if(typeof total==='number'&&offset<total)throw new Error('Paginação ML incompleta; tente novamente.')
+      break
+    }
+    if(typeof total==='number'?offset>=total:rows.length<limit)break
+    if(seen.size===before)throw new Error('Paginação ML repetida; sincronização incompleta.')
+    if(offset>=10000)throw new Error('Limite de segurança da paginação ML; intervalo precisa ser dividido.')
   }
 
   let created = 0
   let imported = 0
   const errors: string[] = []
 
-  for (const order of orders.slice(0, 100)) {
+  for (const order of orders) {
     if (!order.id || order.status !== 'paid') continue
+    if(backfill&&order.date_created&&new Date(order.date_created)<since)continue
     const orderId = String(order.id)
-    const buyer = await mercadoLivreBuyer(orderId, token)
-
     try {
+      if(Date.now()-started.getTime()>110_000){errors.push('Tempo de execução do canal excedido; repita a sincronização para continuar.');break}
+      const existing=await db.venda.findUnique({where:{marketplaceOrderId:'mercadolivre:'+orderId},select:{id:true}})
+      if(existing){imported++;continue}
+      const buyer = await mercadoLivreBuyer(orderId, token)
+      const createdAt=order.date_created?new Date(order.date_created):started
       const result = await registerMarketplaceSale({
         channel: 'mercadolivre',
         orderId,
-        createdAt: order.date_created ? new Date(order.date_created) : new Date(),
+        createdAt,
+        historical:historical(createdAt,started),
         total: Math.max(0, Number(order.total_amount || 0)),
         buyerName: buyer.name,
         buyerDocument: buyer.document,
@@ -188,12 +231,12 @@ async function syncMercadoLivre() {
       ativo: true,
       sellerId,
       domain: 'mercadolivre.com.br',
-      ultimaSync: errors.length ? since : new Date(),
+      ultimaSync: errors.length || backfill ? since : started,
     },
     update: {
       ativo: true,
       sellerId,
-      ...(errors.length ? {} : { ultimaSync: new Date() }),
+      ...(errors.length || backfill ? {} : { ultimaSync: started }),
     },
   })
 
@@ -201,29 +244,38 @@ async function syncMercadoLivre() {
     checked: orders.length,
     created,
     imported,
+    reconciliation:await reconcile('mercadolivre',orders.filter(o=>o.id&&o.status==='paid'&&(!backfill||!o.date_created||new Date(o.date_created)>=since)).map(o=>({id:String(o.id),total:Number(o.total_amount||0)}))),
     errors: errors.slice(0, 20),
   }
 }
 
-async function syncAmazon() {
+async function syncAmazon(backfill=false) {
+  const started = new Date()
   const integration = await db.integracao.findUnique({
     where: { id: 'amazon-orders' },
     select: { ultimaSync: true },
   })
-  const since = lookback(integration?.ultimaSync)
-  const catalog = await amazonOrdersUpdatedSince(since, 100)
+  const since = lookback(integration?.ultimaSync,backfill)
+  const catalog = await amazonOrdersUpdatedSince(since)
 
   let created = 0
   let imported = 0
   const errors: string[] = []
 
+  if(catalog.truncated)errors.push('Paginação Amazon incompleta; tente novamente.')
   for (const order of catalog.orders) {
+    if(backfill&&new Date(order.purchaseDate)<since)continue
     try {
+      if(Date.now()-started.getTime()>110_000){errors.push('Tempo de execução do canal excedido; repita a sincronização para continuar.');break}
+      const existing=await db.venda.findUnique({where:{marketplaceOrderId:'amazon:'+order.orderId},select:{id:true}})
+      if(existing){imported++;continue}
       const items = await amazonOrderItems(order.orderId)
+      const createdAt=new Date(order.purchaseDate)
       const result = await registerMarketplaceSale({
         channel: 'amazon',
         orderId: order.orderId,
-        createdAt: new Date(order.purchaseDate),
+        createdAt,
+        historical:historical(createdAt,started),
         total: order.total,
         buyerName: order.buyerName,
         buyerDocument: null,
@@ -253,12 +305,12 @@ async function syncAmazon() {
       ativo: true,
       sellerId: catalog.sellerId,
       domain: 'amazon.com.br',
-      ultimaSync: errors.length ? since : new Date(),
+      ultimaSync: errors.length || backfill ? since : started,
     },
     update: {
       ativo: true,
       sellerId: catalog.sellerId,
-      ...(errors.length ? {} : { ultimaSync: new Date() }),
+      ...(errors.length || backfill ? {} : { ultimaSync: started }),
     },
   })
 
@@ -266,11 +318,12 @@ async function syncAmazon() {
     checked: catalog.orders.length,
     created,
     imported,
+    reconciliation:await reconcile('amazon',catalog.orders.filter(o=>!backfill||new Date(o.purchaseDate)>=since).map(o=>({id:o.orderId,total:o.total}))),
     errors: errors.slice(0, 20),
   }
 }
 
-export async function syncMarketplaceSalesToLocal() {
+export async function syncMarketplaceSalesToLocal(options:{backfill?:boolean}={}) {
   const result: {
     mercadoLivre?: Awaited<ReturnType<typeof syncMercadoLivre>>
     amazon?: Awaited<ReturnType<typeof syncAmazon>>
@@ -279,14 +332,14 @@ export async function syncMarketplaceSalesToLocal() {
   } = {}
 
   try {
-    result.mercadoLivre = await syncMercadoLivre()
+    result.mercadoLivre = await syncMercadoLivre(options.backfill)
   } catch (error) {
     result.mercadoLivreError =
       error instanceof Error ? error.message : 'Falha ao sincronizar vendas do Mercado Livre.'
   }
 
   try {
-    result.amazon = await syncAmazon()
+    result.amazon = await syncAmazon(options.backfill)
   } catch (error) {
     result.amazonError =
       error instanceof AmazonSpApiError || error instanceof Error
