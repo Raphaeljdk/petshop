@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS tests use Node's require to load fixtures and mocks. */
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const manifest = require('../package.json')
