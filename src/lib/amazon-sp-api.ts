@@ -705,10 +705,12 @@ function amazonConfirmedOrderStatus(status?: string) {
   )
 }
 
-export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
+export async function amazonOrdersUpdatedSince(since: Date, maximum = Number.POSITIVE_INFINITY) {
   const config = amazonSpApiConfig()
   const orders: AmazonMarketplaceOrder[] = []
+  const seenTokens = new Set<string>()
   let nextToken = ''
+  let truncated = false
 
   try {
     do {
@@ -727,6 +729,7 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
       )
 
       for (const order of payload.payload?.Orders || []) {
+        if (orders.length >= maximum) { truncated = true; break }
         if (!order.AmazonOrderId || !amazonConfirmedOrderStatus(order.OrderStatus)) {
           continue
         }
@@ -738,10 +741,11 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
           total: Math.max(0, Number(order.OrderTotal?.Amount || 0)),
           buyerName: order.BuyerInfo?.BuyerName?.trim() || null,
         })
-        if (orders.length >= maximum) break
       }
 
       nextToken = payload.payload?.NextToken || ''
+      if (nextToken && seenTokens.has(nextToken)) throw new Error('Paginação Amazon repetida; sincronização incompleta.')
+      if (nextToken) seenTokens.add(nextToken)
     } while (nextToken && orders.length < maximum)
   } catch (error) {
     if (error instanceof AmazonSpApiError && error.status === 403) {
@@ -756,7 +760,7 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
 
   return {
     orders,
-    truncated: Boolean(nextToken),
+    truncated: truncated || Boolean(nextToken),
     sellerId: config.sellerId,
     marketplaceId: config.marketplaceId,
   }
@@ -851,4 +855,56 @@ export async function pedidoAmazonFiscal(id:string, incluirComprador=false){
   includedData:incluirComprador?'FULFILLMENT,TAX,PROCEEDS,BUYER':'FULFILLMENT,TAX,PROCEEDS',
  },AbortSignal.timeout(12000))
  return {order:result.order,sellerId:config.sellerId,marketplaceId:config.marketplaceId}
+}
+
+
+type AmazonFinancialTransaction = {
+  transactionId?:string
+  transactionStatus?:string
+  transactionType?:string
+  postedDate?:string
+  totalAmount?:{currencyCode?:string;currencyAmount?:number|string}
+  relatedIdentifiers?:Array<{relatedIdentifierName?:string;relatedIdentifierValue?:string}>
+}
+export async function amazonFinancialTransactions(since:Date,until:Date) {
+  const config=amazonSpApiConfig()
+  const collected=new Map<string,AmazonFinancialTransaction>()
+  const tokens=new Set<string>()
+  let nextToken=''
+  const deadline=Date.now()+100_000
+  for(let page=0;page<50;page++){
+    if(Date.now()>deadline)return {transactions:[...collected.values()],complete:false}
+    const result=await amazonGet<{payload?:{transactions?:AmazonFinancialTransaction[];nextToken?:string}}>(
+      '/finances/2024-06-19/transactions',
+      nextToken?{nextToken}:{postedAfter:since.toISOString(),postedBefore:until.toISOString(),marketplaceId:config.marketplaceId},
+      AbortSignal.timeout(15000))
+    if(!Array.isArray(result.payload?.transactions))throw new Error('Amazon: resposta financeira sem transações verificáveis.')
+    for(const row of result.payload.transactions){
+      if(!row.transactionId)throw new Error('Amazon: transação sem identificador; consulta incompleta.')
+      collected.set(row.transactionId,row)
+    }
+    const token=result.payload.nextToken||''
+    if(!token)return {transactions:[...collected.values()],complete:true}
+    if(tokens.has(token))throw new Error('Amazon: paginação financeira repetida.')
+    tokens.add(token)
+    nextToken=token
+    await new Promise(resolve=>setTimeout(resolve,2100))
+  }
+  return {transactions:[...collected.values()],complete:false}
+}
+
+/** Confere SKU, ASIN e estoque atendido pelo vendedor antes de enviar um PATCH. */
+export async function amazonSellerStockSnapshot(sku:string,expectedAsin:string){
+  const config=amazonSpApiConfig()
+  const item=await amazonGet<AmazonRawItem>(
+    '/listings/2021-08-01/items/'+encodeURIComponent(config.sellerId)+'/'+encodeURIComponent(sku),
+    {marketplaceIds:config.marketplaceId,includedData:'summaries,fulfillmentAvailability'},AbortSignal.timeout(12000))
+  const summaries=item.summaries?.filter(s=>s.marketplaceId===config.marketplaceId)||[]
+  if(item.sku!==sku||summaries.length!==1||summaries[0].asin!==expectedAsin)
+    throw new Error('Amazon: vínculo SKU/ASIN não confirmado para a conta vendedora.')
+  const entries=item.fulfillmentAvailability||[]
+  if(entries.length!==1||entries[0].fulfillmentChannelCode!=='DEFAULT'||
+      !Number.isInteger(entries[0].quantity)||Number(entries[0].quantity)<0)
+    throw new Error('Amazon: estoque FBA, multi-local ou canal de atendimento não identificado; envio bloqueado.')
+  return Number(entries[0].quantity)
 }

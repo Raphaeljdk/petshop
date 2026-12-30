@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-require-imports -- CommonJS tests use Node's require to load fixtures and mocks. */
 const test = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -5,7 +6,7 @@ const vm = require('node:vm')
 const ts = require('typescript')
 const {NextRequest} = require('next/server')
 function load(file,user,db) {
- const module={exports:{}}
+ const mockedModule={exports:{}}
  const code=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText
  vm.runInThisContext('(function(require,module,exports){'+code+'\n})')((id)=>{
   if(id==='@/lib/db')return {db}
@@ -14,8 +15,8 @@ function load(file,user,db) {
   if(id==='@/lib/booking-cancelamento')return load('src/lib/booking-cancelamento.ts',user,db)
   if(id.startsWith('@/'))return {}
   return require(id)
- },module,module.exports)
- return module.exports
+ },mockedModule,mockedModule.exports)
+ return mockedModule.exports
 }
 const accounting='src/app/api/admin/contabilidade/route.ts'
 const agenda='src/app/api/agendamentos/[id]/route.ts'

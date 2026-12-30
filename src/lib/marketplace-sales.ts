@@ -20,6 +20,8 @@ export type MarketplaceSaleInput = {
   buyerName?: string | null
   buyerDocument?: string | null
   items: MarketplaceSaleItem[]
+  // Retroativo: não presumir que a venda ainda não foi abatida do saldo físico.
+  historical?: boolean
 }
 
 async function resolveProduct(channel: MarketplaceChannel, item: MarketplaceSaleItem) {
@@ -41,28 +43,23 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
     return { created: false, vendaId: existing.id, imported: true, status: 'registered', error: null }
   }
   if (!input.items.length) throw new Error('Pedido sem itens: ' + input.orderId)
+  if(!Number.isFinite(input.createdAt.getTime()))throw new Error('Data de compra inválida.')
+  const stockReview:string[]=[]
+  let incompleteItems=false
 
   const resolved: Array<{ productId: string; nome: string; quantidade: number; unitPrice: number }> = []
   for (const item of input.items) {
     const product = await resolveProduct(input.channel, item)
-    // Anúncios espelhados com o mesmo SKU não têm um livro de estoque
-    // compartilhado. Baixar apenas uma das linhas deixaria ML e Amazon com
-    // quantidades físicas divergentes, mesmo com ASIN identificado.
+    // Segregar reconhecimento financeiro da baixa física. Um SKU espelhado
+    // pode ter vínculo de anúncio inequívoco mas não um estoque unificado.
     if(item.sku){
       const mirrors=await db.produto.count({where:{sku:item.sku}})
-      if(mirrors>1)throw new Error('SKU '+item.sku+' existe em '+mirrors+
-        ' cadastros espelhados. Concilie o estoque físico e o vínculo dos anúncios antes de registrar a baixa; a venda ficou pendente, sem alterar o saldo.')
+      if(mirrors>1)stockReview.push('SKU '+item.sku+' em '+mirrors+' cadastros; conferir estoque físico.')
     }
     if(!product){
-      // Diferenciar ausência de SKU de duplicidade: jamais baixar estoque por
-      // chute entre linhas espelhadas do Mercado Livre, Amazon e catálogo.
-      if(item.sku){
-        const matches=await db.produto.count({where:{sku:item.sku}})
-        if(matches>1)throw new Error('SKU '+item.sku+
-          ' possui '+matches+' cadastros no ERP. A associação segura exige ASIN/item_id correspondente a apenas um deles; confira o vínculo dos anúncios.')
-      }
-      throw new Error('Produto não localizado com identificação única no ERP: '+
-        (item.sku||item.externalProductId||item.title||'sem identificação'))
+      incompleteItems=true
+      stockReview.push('Item sem vínculo único: '+(item.sku||item.externalProductId||item.title||'sem identificação'))
+      continue
     }
     resolved.push({
       productId: product.id,
@@ -71,8 +68,13 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
       unitPrice: Math.max(0, Number(item.unitPrice || 0)),
     })
   }
-  const subtotal = resolved.reduce((value, item) => value + item.unitPrice * item.quantidade, 0)
+  const subtotal = input.items.reduce((value,item)=>value+Math.max(0,Number(item.unitPrice||0))*Math.max(1,Math.floor(item.quantity)),0)
   const total = Number.isFinite(input.total) && input.total > 0 ? input.total : subtotal
+  if(!Number.isFinite(total)||total<=0)throw new Error('Valor confirmado indisponível.')
+  if(incompleteItems&&!(Number.isFinite(input.total)&&input.total>0))throw new Error('Vínculo incompleto sem total confirmado pelo canal.')
+  const needsReview=input.historical||stockReview.length>0
+  // Não persistir itens parciais: impedir que uma NF-e seja preparada com mercadorias incompletas.
+  const saleItems=incompleteItems?[]:resolved
   const quantidades = new Map<string, number>()
   for (const item of resolved) quantidades.set(item.productId, (quantidades.get(item.productId) || 0) + item.quantidade)
 
@@ -88,17 +90,20 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
         marketplaceOrderId,
         marketplaceBuyerDocument: input.buyerDocument?.replace(/\D/g, '') || null,
         marketplaceBuyerName: input.buyerName?.trim() || null,
-        observacoes: 'Venda de e-commerce ' + (input.channel === 'mercadolivre' ? 'Mercado Livre' : 'Amazon') + ' #' + input.orderId,
+        observacoes: 'Venda de e-commerce ' + (input.channel === 'mercadolivre' ? 'Mercado Livre' : 'Amazon') + ' #' + input.orderId +
+          (needsReview?' | PENDÊNCIA DE CONCILIAÇÃO: nenhuma baixa automática nem rascunho fiscal. '+stockReview.join('; '):'')+
+          (incompleteItems?' | Itens originais: '+JSON.stringify(input.items.map(i=>({id:i.externalProductId,sku:i.sku,title:i.title,qty:i.quantity,unit:i.unitPrice}))):''),
         tipoEntrega: 'marketplace',
         statusEntrega: 'pendente',
         createdAt: input.createdAt,
-        itens: { create: resolved.map((item) => ({
+        itens: { create: saleItems.map((item) => ({
           produtoId: item.productId, quantidade: item.quantidade, precoUnit: item.unitPrice,
         })) },
       },
     })
 
     const alertas: string[] = []
+    if (needsReview) return {id:venda.id,alertas}
     for (const [id, quantidade] of quantidades) {
       const produto = await tx.produto.findUniqueOrThrow({ where: { id }, select: { nome: true, estoque: true } })
       const diferenca = Math.max(0, quantidade - Math.max(0, produto.estoque))
@@ -119,6 +124,7 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
     await tx.venda.update({ where: { id: venda.id }, data: { marketplaceStockAppliedAt: new Date() } })
     return { id: venda.id, alertas }
   })
+  if (needsReview) return {created:true,vendaId:resultado.id,imported:true,status:'stock_review',error:null}
   // Uma venda confirmada de marketplace também recebe um único rascunho fiscal.
   // Antes de transmitir a NF-e, conciliar notas que possam ter sido emitidas no canal.
   try { await ensureFiscalDraftForSale(resultado.id) }

@@ -57,6 +57,7 @@ jobs:
       - run: bun test tests/agenda-bloqueios.test.ts
       - run: bun test tests/agenda-visibilidade.test.ts
       - run: bun test tests/marketplace-product-match.test.ts
+      - run: node --test tests/marketplace-recovery.test.cjs
       - run: bun test tests/marketplace-publish-policy.test.ts
       - run: bun test tests/sale-stock-policy.test.ts
       - run: bun test tests/sku-reconciliation-audit.test.ts
