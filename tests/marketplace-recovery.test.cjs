@@ -43,6 +43,14 @@ test('gift cancellation guards all payment evidence and age',()=>{
 test('no 100-order sync cap and historical stock and fiscal writes bypassed',()=>{
  assert.doesNotMatch(sync,/orders\.slice\(0, 100\)|orders\.length < 100|amazonOrdersUpdatedSince\(since, 100\)/)
  const register=read('src/lib/marketplace-sales.ts')
- assert.ok(register.indexOf('if (input.historical) return {id:venda.id,alertas}')<register.indexOf('for (const [id, quantidade] of quantidades)'))
- assert.ok(register.indexOf("if (input.historical) return {created:true")<register.indexOf('try { await ensureFiscalDraftForSale'))
+ assert.ok(register.indexOf('if (needsReview) return {id:venda.id,alertas}')<register.indexOf('for (const [id, quantidade] of quantidades)'))
+ assert.ok(register.indexOf("if (needsReview) return {created:true")<register.indexOf('try { await ensureFiscalDraftForSale'))
+})
+
+test('ambiguous SKU records confirmed revenue without inventing a product or triggering fiscal emission',()=>{
+ const register=read('src/lib/marketplace-sales.ts')
+ assert.match(register,/mirrors>1\)stockReview\.push/)
+ assert.match(register,/const saleItems=incompleteItems\?\[\]:resolved/)
+ assert.match(register,/itens: \{ create: saleItems\.map/)
+ assert.match(register,/PENDÊNCIA DE CONCILIAÇÃO/)
 })
