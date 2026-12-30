@@ -32,8 +32,10 @@ export async function runMarketplacesSync(options: { force?: boolean; backfill?:
     // Segurança: após divergências no estoque, NÃO escrever quantidades nos canais
     // nem reativar anúncios com base no ERP até haver conferência e opt-in explícito.
     // A importação de pedidos permanece ativa para não perder baixas legítimas.
-    const stock=stockWritesEnabled() && options.force && !options.backfill
-      ?await syncLocalStockToMarketplaces({force:true})
+    const stock=stockWritesEnabled() && options.force!==false && !options.backfill &&
+      !sales.mercadoLivreError && !sales.amazonError &&
+      !sales.mercadoLivre?.errors.length && !sales.amazon?.errors.length
+      ?await syncLocalStockToMarketplaces()
       :{
         products:0,mercadoLivreUpdated:0,mercadoLivreActivated:0,amazonUpdated:0,
         localPublished:0,localHidden:0,skippedUnlinked:0,blockedListings:0,
