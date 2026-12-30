@@ -14,7 +14,7 @@ export async function syncStockAfterHubWrite(ids: string[]) {
     const linked=await db.produto.count({where:{id:{in:productIds},
       OR:[{mlItemId:{not:null}},{amazonAsin:{not:null}}]}})
     if(!linked)return {status:'not-required' as const}
-    const result=await syncLocalStockToMarketplaces({productIds,force:true})
+    const result=await syncLocalStockToMarketplaces({productIds,verifiedMovement:true})
     return {
       status:result.blockedListings||result.errors.length?'attention' as const:'submitted' as const,
       mercadoLivreUpdated:result.mercadoLivreUpdated,
