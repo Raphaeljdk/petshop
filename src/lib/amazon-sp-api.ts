@@ -705,10 +705,12 @@ function amazonConfirmedOrderStatus(status?: string) {
   )
 }
 
-export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
+export async function amazonOrdersUpdatedSince(since: Date, maximum = Number.POSITIVE_INFINITY) {
   const config = amazonSpApiConfig()
   const orders: AmazonMarketplaceOrder[] = []
+  const seenTokens = new Set<string>()
   let nextToken = ''
+  let truncated = false
 
   try {
     do {
@@ -727,6 +729,7 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
       )
 
       for (const order of payload.payload?.Orders || []) {
+        if (orders.length >= maximum) { truncated = true; break }
         if (!order.AmazonOrderId || !amazonConfirmedOrderStatus(order.OrderStatus)) {
           continue
         }
@@ -738,10 +741,11 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
           total: Math.max(0, Number(order.OrderTotal?.Amount || 0)),
           buyerName: order.BuyerInfo?.BuyerName?.trim() || null,
         })
-        if (orders.length >= maximum) break
       }
 
       nextToken = payload.payload?.NextToken || ''
+      if (nextToken && seenTokens.has(nextToken)) throw new Error('Paginação Amazon repetida; sincronização incompleta.')
+      if (nextToken) seenTokens.add(nextToken)
     } while (nextToken && orders.length < maximum)
   } catch (error) {
     if (error instanceof AmazonSpApiError && error.status === 403) {
@@ -756,7 +760,7 @@ export async function amazonOrdersUpdatedSince(since: Date, maximum = 100) {
 
   return {
     orders,
-    truncated: Boolean(nextToken),
+    truncated: truncated || Boolean(nextToken),
     sellerId: config.sellerId,
     marketplaceId: config.marketplaceId,
   }
