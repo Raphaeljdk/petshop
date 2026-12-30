@@ -117,6 +117,12 @@ export async function syncLocalStockToMarketplaces(
     })
   }
 
+  const verifyCurrent=async(product:(typeof selected)[number])=>{
+    const current=await db.produto.findUnique({where:{id:product.id},select:{estoque:true,ativo:true,sku:true,mlItemId:true,amazonAsin:true,estoqueIlimitado:true}})
+    if(!current||current.estoque!==product.estoque||current.ativo!==product.ativo||
+      current.sku!==product.sku||current.mlItemId!==product.mlItemId||current.amazonAsin!==product.amazonAsin||current.estoqueIlimitado)
+      throw new Error('Estoque ou vínculo alterado durante a sincronização. Requer nova leitura.')
+  }
   let mlToken:string|null=null
   let mlSellerId:string|null=null
   let remoteItems=new Map<string,Awaited<ReturnType<typeof mercadoLivreItemsByIds>>[number]>()
@@ -182,11 +188,16 @@ export async function syncLocalStockToMarketplaces(
             errors.push('Mercado Livre: anúncio '+id+' sem status confiável no retorno da API.')
             issuesAlreadyReported.add(id)
           }
-        }else if(remote.sellerId&&mlSellerId&&remote.sellerId!==mlSellerId){
+        }else if(!remote.sellerId||!mlSellerId||remote.sellerId!==mlSellerId){
           blockedListings++
           await putIssue('mercadolivre',id,product.id,product.nome,
             'O anúncio pertence a outra conta vendedora. Conferir vínculo e vendedor na integração.','permission')
             .catch(console.error)
+        }else if(remote.variationCount!==0||remote.quantityVerified!==true||!remote.sku||codigoCompartilhado(remote.sku)!==sku){
+          blockedListings++
+          const msg='Mercado Livre: SKU, quantidade ou ausência de variações não confirmados pela API.'
+          await putIssue('mercadolivre',id,product.id,product.nome,msg,'variant_mapping').catch(console.error)
+          errors.push(product.nome+' / '+msg)
         }else{
           const decision=decideMercadoLivreListing(quantity,remote,{
             explicitAdminActivation:options.explicitlyPublishIds?.includes(product.id)===true,
@@ -212,6 +223,7 @@ export async function syncLocalStockToMarketplaces(
           }else{
             try{
               if(decision.action==='update-stock'||decision.action==='update-stock-and-activate'){
+                await verifyCurrent(product)
                 await mercadoLivreUpdateStock(id,quantity,mlToken)
                 mlOperations++
                 await db.produto.update({where:{id:product.id},data:{estoqueMercadoLivre:quantity}})
@@ -221,6 +233,7 @@ export async function syncLocalStockToMarketplaces(
                   data:{estoqueMercadoLivre:remote.quantity}})
               }
               if(decision.action==='activate'||decision.action==='update-stock-and-activate'){
+                await verifyCurrent(product)
                 const result=await mercadoLivreUpdateListingStatus(id,'active',mlToken)
                 mlOperations++
                 if(result.status!=='active')
@@ -264,6 +277,7 @@ export async function syncLocalStockToMarketplaces(
             if(product.estoqueAmazon!==remoteQuantity)
               await db.produto.update({where:{id:product.id},data:{estoqueAmazon:remoteQuantity}})
             if(quantity!==remoteQuantity){
+              await verifyCurrent(product)
               const submission=await amazonUpdateListingQuantity(product.sku,quantity)
               if(amazonSubmissionHasError(submission))
                 throw new Error('Amazon retornou erro na submissão de estoque.')
