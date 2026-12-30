@@ -16,22 +16,23 @@ export async function marketplaceSyncStatus() {
       lastBlockedListings:true,lastAmazonUpdated:true,lastSalesImported:true,lastErrors:true}})
 }
 
-export async function runMarketplacesSync(options: { force?: boolean } = {}) {
+export async function runMarketplacesSync(options: { force?: boolean; backfill?:boolean; onlyIfStale?:boolean } = {}) {
   const started=new Date()
   const token=randomUUID()
   await db.marketplaceSyncRun.createMany({data:[{id:JOB_ID}],skipDuplicates:true})
   const acquired=await db.marketplaceSyncRun.updateMany({
-    where:{id:JOB_ID,OR:[{leaseUntil:null},{leaseUntil:{lte:started}}]},
+    where:{id:JOB_ID,OR:[{leaseUntil:null},{leaseUntil:{lte:started}}],
+      ...(options.onlyIfStale?{AND:[{OR:[{lastStartedAt:null},{lastStartedAt:{lte:new Date(started.getTime()-30*60*1000)}}]}]}:{})},
     data:{leaseToken:token,leaseUntil:new Date(started.getTime()+LEASE_MS),
       status:'running',lastStartedAt:started},
   })
   if(!acquired.count)return {ok:true,busy:true,status:await marketplaceSyncStatus()}
   try{
-    const sales=await syncMarketplaceSalesToLocal()
+    const sales=await syncMarketplaceSalesToLocal({backfill:options.backfill})
     // Segurança: após divergências no estoque, NÃO escrever quantidades nos canais
     // nem reativar anúncios com base no ERP até haver conferência e opt-in explícito.
     // A importação de pedidos permanece ativa para não perder baixas legítimas.
-    const stock=stockWritesEnabled() && options.force
+    const stock=stockWritesEnabled() && options.force && !options.backfill
       ?await syncLocalStockToMarketplaces({force:true})
       :{
         products:0,mercadoLivreUpdated:0,mercadoLivreActivated:0,amazonUpdated:0,
@@ -60,6 +61,8 @@ export async function runMarketplacesSync(options: { force?: boolean } = {}) {
     }})
     return {ok:errors.length===0,busy:false,stockWritesEnabled:stockWritesEnabled(),
       checked:{mercadoLivre:sales.mercadoLivre?.checked||0,amazon:sales.amazon?.checked||0},
+      reconciliation:{mercadoLivre:sales.mercadoLivre?.reconciliation||null,amazon:sales.amazon?.reconciliation||null},
+      historical:options.backfill===true,
       imported,mercadoLivreUpdated:ml,mercadoLivreActivated:stock.mercadoLivreActivated,
       localPublished:stock.localPublished,localHidden:stock.localHidden,
       blockedListings:stock.blockedListings,amazonUpdated:amazon,
