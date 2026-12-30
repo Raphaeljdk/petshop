@@ -176,7 +176,12 @@ test('pedido importado usa o comprador confirmado na Amazon sem criar cliente e 
   const nota=await db.nfeRealReserva.findUniqueOrThrow({where:{vendaId:v.id}})
   return resposta(nota.chave!,nota.xmlAssinado!)
  }})
- await expect(s.conferirPedidoAmazon(v.id)).rejects.toThrow('comprador')
+ // A verificação confirma o pedido sem exigir o contato ainda; a emissão continua bloqueada sem dados do comprador.
+ expect(await s.conferirPedidoAmazon(v.id)).toEqual({pedido})
+ liberado=true
+ await expect(s.preparar(v.id,'admin',dados)).rejects.toThrow('comprador')
+ expect((await db.nfeRealSequencia.findFirstOrThrow()).proximoNumero).toBe(seq.proximoNumero)
+ liberado=false
  email='comprador-amazon@example.test'
  expect(await s.conferirPedidoAmazon(v.id)).toEqual({pedido})
  await expect(s.preparar(v.id,'admin',dados)).rejects.toThrow('bloqueada')
