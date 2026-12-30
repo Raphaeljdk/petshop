@@ -2,7 +2,7 @@ import { db } from '@/lib/db'
 import { quantityToPublishFromHub } from '@/lib/marketplace-stock-safety'
 import { mercadoLivreAccessToken } from '@/lib/mercado-livre'
 import { mercadoLivreItemsByIds, mercadoLivreUpdateListingStatus, mercadoLivreUpdateStock } from '@/lib/mercado-livre-items'
-import { amazonUpdateListingQuantity, AmazonSpApiError } from '@/lib/amazon-sp-api'
+import { amazonUpdateListingQuantity, amazonSellerStockSnapshot, AmazonSpApiError } from '@/lib/amazon-sp-api'
 import { isServiceProduct, safeStock } from '@/lib/product-stock'
 import { codigoCompartilhado } from '@/lib/product-sku-groups'
 import { notifyRestockSubscribers } from '@/lib/restock-notifications'
@@ -34,7 +34,7 @@ function issueType(error:unknown){
 }
 
 export async function syncLocalStockToMarketplaces(
-  options:{force?:boolean; productIds?:string[]; explicitlyPublishIds?:string[]}={}
+  options:{force?:boolean; productIds?:string[]; explicitlyPublishIds?:string[]; verifiedMovement?:boolean}={}
 ):Promise<InventorySyncResult>{
   // O estoque físico único e o SKU do ERP determinam a publicação na vitrine.
   // As quantidades observadas em ML/Amazon não se somam ao estoque físico.
@@ -47,9 +47,25 @@ export async function syncLocalStockToMarketplaces(
   })
   const physical=all.filter(p=>!isServiceProduct(p))
   const products=physical.filter(p=>Boolean(p.mlItemId||p.amazonAsin))
-  const selected=options.productIds
+  const candidates=options.productIds
     ?products.filter(p=>options.productIds!.includes(p.id))
     :products
+  // Só publicar após conferência física auditável e vínculo atual idêntico ao
+  // conferido. Vínculos Amazon também precisam ser verificados na API antes do PATCH.
+  const confirmations=await db.marketplaceStockConfirmation.findMany({
+    where:{productId:{in:candidates.map(p=>p.id)}},
+    orderBy:{createdAt:'desc'},
+    select:{productId:true,mlItemId:true,confirmedStock:true},
+  })
+  const latest=new Map<string,(typeof confirmations)[number]>()
+  for(const row of confirmations)if(!latest.has(row.productId))latest.set(row.productId,row)
+  const selected=candidates.filter(p=>{
+    const confirmed=latest.get(p.id)
+    // Produto oculto com estoque positivo não pode ser zerado no canal por um cron.
+    return !!confirmed&&!!p.mlItemId&&confirmed.mlItemId===p.mlItemId&&
+      !p.estoqueIlimitado&&!!codigoCompartilhado(p.sku)&&
+      (p.estoque===confirmed.confirmedStock||(options.verifiedMovement===true&&p.estoque>=0&&p.estoque<confirmed.confirmedStock))&&(p.ativo||p.estoque===0)
+  })
   // "ativo" representa permissão de publicação controlada pelo gestor.
   // Estoque zero torna o produto indisponível, mas NÃO muda essa preferência.
   // Assim, reabastecer pelo Hub restaura a quantidade dos produtos autorizados,
@@ -58,7 +74,8 @@ export async function syncLocalStockToMarketplaces(
   const localHidden=0
 
   const errors:string[]=[]
-  let mercadoLivreUpdated=0,mercadoLivreActivated=0,amazonUpdated=0,blockedListings=0
+  let mercadoLivreUpdated=0,mercadoLivreActivated=0,amazonUpdated=0,blockedListings=candidates.length-selected.length
+  if(blockedListings)errors.push(blockedListings+' produtos sem conferência física atual e vínculo validado; não foram enviados.')
   const mlCounts=new Map<string,number>()
   const asinCounts=new Map<string,number>()
   const skuStocks=new Map<string,Set<number>>()
@@ -155,7 +172,7 @@ export async function syncLocalStockToMarketplaces(
         blockedListings++
       }else if(!mlToken){
         // Erro de autenticação já registrado; não tentar PUT sem verificação.
-      }else if(!options.force&&cooldownIds.has(issueId)){
+      }else if(cooldownIds.has(issueId)){
         blockedListings++
       }else{
         const remote=remoteItems.get(id)
@@ -236,20 +253,34 @@ export async function syncLocalStockToMarketplaces(
         blockedListings++
       }else if(!product.sku){
         errors.push(product.nome+' / Amazon: SKU ausente; estoque não enviado.')
-      }else if(quantity!==safeStock(product.estoqueAmazon)){
+      }else{
         const issueId='amazon:'+product.sku
-        if(!options.force&&cooldownIds.has(issueId)){
+        if(cooldownIds.has(issueId)){
           blockedListings++
         }else{
           try{
-            const submission=await amazonUpdateListingQuantity(product.sku,quantity)
-            if(amazonSubmissionHasError(submission))
-              throw new Error('Amazon retornou erro na submissão de estoque.')
-            // Resposta da SP-API confirma recebimento da submissão, não a mudança
-            // definitiva da disponibilidade (esta exige conciliação posterior).
-            await db.produto.update({where:{id:product.id},data:{estoqueAmazon:quantity}})
+            if(Date.now()-stockStartedAt>MAX_STOCK_SYNC_MS)throw new Error('Limite de tempo da conciliação de estoque alcançado.')
+            const remoteQuantity=await amazonSellerStockSnapshot(product.sku,product.amazonAsin)
+            if(product.estoqueAmazon!==remoteQuantity)
+              await db.produto.update({where:{id:product.id},data:{estoqueAmazon:remoteQuantity}})
+            if(quantity!==remoteQuantity){
+              const submission=await amazonUpdateListingQuantity(product.sku,quantity)
+              if(amazonSubmissionHasError(submission))
+                throw new Error('Amazon retornou erro na submissão de estoque.')
+              // A submissão é assíncrona. Nunca salvar a quantidade desejada como
+              // estoque observado sem nova leitura da conta vendedora.
+              const actual=await amazonSellerStockSnapshot(product.sku,product.amazonAsin)
+              await db.produto.update({where:{id:product.id},data:{estoqueAmazon:actual}})
+              if(actual!==quantity){
+                await putIssue('amazon',product.sku,product.id,product.nome,
+                  'Submissão recebida; aguardando confirmação da quantidade na Amazon.','pending_confirmation')
+                errors.push(product.nome+' / Amazon: aguardando confirmação do estoque.')
+                blockedListings++
+                continue
+              }
+              amazonUpdated++
+            }
             await clearIssue('amazon',product.sku)
-            amazonUpdated++
           }catch(error){
             const msg=error instanceof AmazonSpApiError||error instanceof Error
               ?error.message:'Falha ao enviar estoque.'
