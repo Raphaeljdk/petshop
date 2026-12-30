@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { cancelExpiredPendingSales } from '@/lib/pending-sales'
+import { db } from '@/lib/db'
 
 import {expireUnpaidBookings} from '@/lib/booking-expiry'
 
@@ -16,7 +17,12 @@ export async function GET(req: NextRequest) {
 
   const pending = await cancelExpiredPendingSales()
   const bookings=await expireUnpaidBookings()
-  return NextResponse.json({ok:true,bookings,pending:{
+  const giftCutoff = new Date(Date.now()-48*60*60*1000)
+  const gifts = await db.portalGiftRequest.updateMany({
+    where:{status:{in:['solicitado','aguardando_pagamento']},createdAt:{lte:giftCutoff},paidAt:null,paymentReference:null,voucherCode:null,balanceCents:0},
+    data:{status:'cancelado'},
+  })
+  return NextResponse.json({ok:true,bookings,gifts:{cancelled:gifts.count,cutoff:giftCutoff.toISOString()},pending:{
     checked:pending.checked,cancelled:pending.cancelled,
     cutoff:pending.cutoff.toISOString(),
   }})
