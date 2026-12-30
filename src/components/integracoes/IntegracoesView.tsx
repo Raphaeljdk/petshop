@@ -107,6 +107,7 @@ type AmazonItems = {
   total: number
   truncated?: boolean
 }
+type ReconciliationSummary={externalOrders:number;registeredOrders:number;missingOrders:number;externalTotal:number;registeredTotal:number;unknownExternalTotal:number;valueDifferences:number;historicalStockReview:number}
 type AutoSyncState={
   enabled:boolean
   stockWritesEnabled:boolean
@@ -193,6 +194,8 @@ export function IntegracoesView() {
   const [amazonRefresh, setAmazonRefresh] = useState(0)
   const [amazonPublishingId, setAmazonPublishingId] = useState<string | null>(null)
   const [marketplaceSalesSyncing, setMarketplaceSalesSyncing] = useState(false)
+  const [reconciliation,setReconciliation]=useState<{mercadoLivre:ReconciliationSummary|null;amazon:ReconciliationSummary|null}|null>(null)
+  const autoAttempt=useRef(0)
   const [autoSync,setAutoSync]=useState<AutoSyncState|null>(null)
   const loadAutoSync=async()=>{
     try{
@@ -600,16 +603,17 @@ export function IntegracoesView() {
         estado.pagamento?.mercadoPagoPublicKey
     )
 
-  const sincronizarVendasMarketplaces = async () => {
+  const sincronizarVendasMarketplaces = async (mode?:'historical'|'auto') => {
     if (marketplaceSalesSyncing) return
     setMarketplaceSalesSyncing(true)
     try {
-      const response=await fetch('/api/integracoes/marketplaces/vendas/sincronizar',{
+      const response=await fetch('/api/integracoes/marketplaces/vendas/sincronizar'+(mode?'?mode='+mode:''),{
         method:'POST',credentials:'same-origin',
       })
       const data=await response.json().catch(()=>null)
       if(!response.ok || !data)throw new Error(data?.error||'Falha ao sincronizar.')
-      if(data.busy)toast.info('Outra sincronização está em andamento. Os dados serão atualizados em breve.')
+      if(mode==='historical'&&data.reconciliation)setReconciliation(data.reconciliation)
+      if(data.busy){if(mode!=='auto')toast.info('Outra sincronização está em andamento. Os dados serão atualizados em breve.')}
       else if(data.errors?.length){
         toast.warning('Sincronização parcial: '+String(data.errors[0]).slice(0,170))
       }else if(data.imported||data.mercadoLivreUpdated||data.amazonUpdated){
@@ -622,6 +626,15 @@ export function IntegracoesView() {
       toast.error(error instanceof Error?error.message:'Falha ao sincronizar marketplaces.')
     }finally{setMarketplaceSalesSyncing(false)}
   }
+
+  useEffect(()=>{
+    if(!autoSync?.enabled||marketplaceSalesSyncing||document.visibilityState!=='visible')return
+    const now=Date.now()
+    const last=autoSync.status?.lastStartedAt?new Date(autoSync.status.lastStartedAt).getTime():0
+    if(now-last<30*60_000||now-autoAttempt.current<30*60_000)return
+    autoAttempt.current=now
+    void sincronizarVendasMarketplaces('auto')
+  },[autoSync,marketplaceSalesSyncing])
 
   const motoboyAtivo = Boolean(estado.frete?.entregaPropriaAtiva)
 
@@ -644,7 +657,7 @@ export function IntegracoesView() {
               Sobre Mercado Livre e Amazon
             </p>
             <p className="text-blue-800 text-xs leading-relaxed">
-              O Hub importa vendas confirmadas por eventos do Mercado Livre e por consulta diária ou manual de pedidos da Amazon e do Mercado Livre. A consulta não altera saldos se não houver novas vendas. A escrita nos canais depende da liberação de segurança.
+              O Hub importa vendas confirmadas por eventos e pela consulta diária de segurança. Com este painel aberto, consulta também a cada 30 minutos. Pedidos recuperados com mais de 48 horas não baixam estoque automaticamente; exigem conferência física e fiscal.
             </p>
             <Button
               type="button"
@@ -657,6 +670,19 @@ export function IntegracoesView() {
               <RefreshCw className={`size-4 ${marketplaceSalesSyncing ? 'animate-spin' : ''}`} />
               {marketplaceSalesSyncing ? 'Sincronizando...' : 'Consultar novas vendas agora'}
             </Button>
+            <Button type="button" variant="outline" size="sm" className="mt-3 ml-2 bg-white" disabled={marketplaceSalesSyncing}
+              onClick={()=>{if(window.confirm('Recuperar pedidos dos últimos 30 dias? Pedidos antigos exigirão conferência de estoque e fiscal.'))void sincronizarVendasMarketplaces('historical')}}>Conciliar últimos 30 dias</Button>
+            {reconciliation&&<div className="mt-3 grid gap-2 sm:grid-cols-2">
+              {([['Mercado Livre',reconciliation.mercadoLivre],['Amazon',reconciliation.amazon]] as const).map(([name,result])=><div key={name} className="rounded-md border p-3 bg-white text-xs">
+                <strong>{name}</strong>
+                {result?<><p>{result.externalOrders} pedidos consultados · {result.registeredOrders} registrados · {result.missingOrders} pendentes</p>
+                  <p>Valor informado pelo canal: {result.externalTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+                  <p>Valor registrado no ERP: {result.registeredTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+                  <p>{result.valueDifferences} divergência(s) de valor · {result.unknownExternalTotal} sem valor informado</p>
+                  <p>{result.historicalStockReview} registro(s) sem baixa de estoque comprovada.</p>
+                </>:<p>Canal não consultado. Verifique a conexão e repita a consulta.</p>}
+              </div>)}
+            </div>}
             <div className="mt-3 space-y-2">
               {autoSync && !autoSync.stockWritesEnabled && <p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
                 Proteção ativa: o sistema não envia quantidades ao Mercado Livre/Amazon nem reativa anúncios automaticamente.
@@ -664,7 +690,7 @@ export function IntegracoesView() {
                 Os pedidos continuam sendo importados para o Hub quando identificados com segurança.
               </p>}
               <p className="text-xs text-blue-800">
-                <strong>Atualização de estoque: por movimentação · Consulta de segurança diária (6h, Brasília)</strong>
+                <strong>Consulta a cada 30 min com painel aberto · Segurança diária (6h, Brasília)</strong>
                 {autoSync?.status?.lastFinishedAt
                   ? ' · Última execução: '+new Date(autoSync.status.lastFinishedAt).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})
                   : ' · Aguardando primeira execução'}
