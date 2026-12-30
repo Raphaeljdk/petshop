@@ -107,7 +107,14 @@ type AmazonItems = {
   total: number
   truncated?: boolean
 }
-type ReconciliationSummary={externalOrders:number;registeredOrders:number;missingOrders:number;externalTotal:number;registeredTotal:number;unknownExternalTotal:number;valueDifferences:number;historicalStockReview:number}
+type ReconciliationSummary={externalOrders:number;registeredOrders:number;missingOrders:number;externalTotal:number;registeredTotal:number;unknownExternalTotal:number;valueDifferences:number;historicalStockReview:number;localOnlyOrders:number;localOnlyTotal:number;localPeriodTotal:number|null;completeSource:boolean|null}
+type FinancialGroup=Record<string,{count:number;amountCents:number}>
+type FinancialSnapshot={
+  since:string;until:string
+  mercadoLivre:{data:{ordersRequested:number;ordersReported:number;invalid:number;byType:FinancialGroup;complete:boolean}|null;error:string|null}
+  amazon:{data:{ordersRequested:number;ordersReported:number;transactions:number;invalid:number;withoutLocalOrder:number;byStatus:FinancialGroup;byType:FinancialGroup;complete:boolean}|null;error:string|null}
+}
+const moneyCents=(value:number)=>(value/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})
 type AutoSyncState={
   enabled:boolean
   stockWritesEnabled:boolean
@@ -195,6 +202,19 @@ export function IntegracoesView() {
   const [amazonPublishingId, setAmazonPublishingId] = useState<string | null>(null)
   const [marketplaceSalesSyncing, setMarketplaceSalesSyncing] = useState(false)
   const [reconciliation,setReconciliation]=useState<{mercadoLivre:ReconciliationSummary|null;amazon:ReconciliationSummary|null}|null>(null)
+  const [financial,setFinancial]=useState<FinancialSnapshot|null>(null)
+  const [financialLoading,setFinancialLoading]=useState(false)
+  const [financialError,setFinancialError]=useState('')
+  const consultarFinanceiro=async()=>{
+    if(financialLoading)return
+    setFinancialLoading(true);setFinancialError('');setFinancial(null)
+    try{
+      const response=await fetch('/api/integracoes/marketplaces/financeiro',{credentials:'same-origin',cache:'no-store'})
+      if(!response.ok)throw new Error('Consulta financeira indisponível.')
+      setFinancial(await response.json())
+    }catch(error){setFinancialError(error instanceof Error?error.message:'Falha na consulta.')}
+    finally{setFinancialLoading(false)}
+  }
   const autoAttempt=useRef(0)
   const [autoSync,setAutoSync]=useState<AutoSyncState|null>(null)
   const loadAutoSync=async()=>{
@@ -677,11 +697,36 @@ export function IntegracoesView() {
                 <strong>{name}</strong>
                 {result?<><p>{result.externalOrders} pedidos consultados · {result.registeredOrders} registrados · {result.missingOrders} pendentes</p>
                   <p>Valor informado pelo canal: {result.externalTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
-                  <p>Valor registrado no ERP: {result.registeredTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+                  <p>Valor dos pedidos correspondentes no ERP: {result.registeredTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
                   <p>{result.valueDifferences} divergência(s) de valor · {result.unknownExternalTotal} sem valor informado</p>
+                  {result.localPeriodTotal!==null&&<><p>Faturamento bruto total do ERP no período: {result.localPeriodTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+                    <p>{result.localOnlyOrders} pedidos apenas no ERP: {result.localOnlyTotal.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}. Conferir cancelamento, devolução ou ausência na consulta.</p></>}
+                  {result.completeSource===false&&<p role="alert">Fonte incompleta. Não considerar a conciliação fechada.</p>}
                   <p>{result.historicalStockReview} registro(s) sem baixa de estoque comprovada.</p>
                 </>:<p>Canal não consultado. Verifique a conexão e repita a consulta.</p>}
               </div>)}
+            </div>}
+            <Button type="button" variant="outline" size="sm" className="mt-3 ml-2 bg-white" disabled={financialLoading||marketplaceSalesSyncing} onClick={()=>void consultarFinanceiro()}>
+              {financialLoading?'Consultando financeiro…':'Consultar cobranças e transações'}
+            </Button>
+            {financialError&&<p role="alert" className="text-xs text-red-700 mt-2">{financialError}</p>}
+            {financial&&<div className="mt-3 space-y-2">
+              <p className="text-xs font-semibold">Movimentações informadas pelos canais · últimos 30 dias · somente pedidos já registrados no ERP</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="rounded-md border p-3 bg-white text-xs">
+                  <strong>Mercado Livre — cobranças e bonificações</strong>
+                  {financial.mercadoLivre.data?<><p>{financial.mercadoLivre.data.ordersReported}/{financial.mercadoLivre.data.ordersRequested} pedidos com relatório · {financial.mercadoLivre.data.complete?'cobertura dos pedidos consultados':'consulta parcial'}</p>
+                    {Object.entries(financial.mercadoLivre.data.byType).map(([type,entry])=><p key={type}>{type}: {moneyCents(entry.amountCents)} ({entry.count} registros)</p>)}
+                    <p>Registros não interpretados: {financial.mercadoLivre.data.invalid}. Cobranças não representam repasse líquido.</p></>:<p role="alert">{financial.mercadoLivre.error}</p>}
+                </div>
+                <div className="rounded-md border p-3 bg-white text-xs">
+                  <strong>Amazon — movimentos financeiros por situação</strong>
+                  {financial.amazon.data?<><p>{financial.amazon.data.ordersReported}/{financial.amazon.data.ordersRequested} pedidos com transações · {financial.amazon.data.complete?'cobertura dos pedidos consultados':'consulta parcial'}</p>
+                    {Object.entries(financial.amazon.data.byStatus).map(([status,entry])=><p key={status}>{status}: {moneyCents(entry.amountCents)} ({entry.count} transações)</p>)}
+                    <p>Transações sem vínculo com pedidos do período: {financial.amazon.data.withoutLocalOrder}. A Amazon pode demorar 48h para informar movimentos.</p></>:<p role="alert">{financial.amazon.error}</p>}
+                </div>
+              </div>
+              <p className="text-xs text-amber-900">Consulta de auditoria: não altera vendas, notas ou estoque. Para conciliar depósitos bancários, use os demonstrativos de repasse dos canais.</p>
             </div>}
             <div className="mt-3 space-y-2">
               {autoSync && !autoSync.stockWritesEnabled && <p role="alert" className="rounded-lg border border-amber-400 bg-amber-50 p-3 text-xs font-semibold text-amber-950">
