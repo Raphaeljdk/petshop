@@ -4,7 +4,7 @@ const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
 const vm=require('node:vm')
-const {stripTypeScriptTypes}=require('node:module')
+const ts=require('typescript')
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8')
 const sync=read('src/lib/marketplace-sync.ts')
 const helpers=sync.slice(sync.indexOf('const DAY_MS'),sync.indexOf('async function mlJson'))
@@ -12,7 +12,7 @@ const context=vm.createContext({Date,db:{venda:{findMany:async()=>[
  {marketplaceOrderId:'amazon:a',total:20,status:'concluida',marketplaceStockAppliedAt:null},
  {marketplaceOrderId:'amazon:b',total:9,status:'cancelada',marketplaceStockAppliedAt:null},
 ]}}})
-vm.runInContext(stripTypeScriptTypes(helpers,{mode:'transform'})+';globalThis.helpers={lookback,historical,reconcile}',context)
+vm.runInContext(ts.transpileModule(helpers,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.None}}).outputText+';globalThis.helpers={lookback,historical,reconcile}',context)
 test('backfill of 30 days independent of recent checkpoint',()=>{
  const now=Date.now()
  const date=context.helpers.lookback(new Date(now-3600000),true)
