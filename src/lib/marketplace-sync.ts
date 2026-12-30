@@ -60,7 +60,7 @@ function lookback(lastSync?: Date | null, backfill = false) {
   return new Date(Math.max(oldest, lastSync.getTime() - 6 * 60 * 60 * 1000))
 }
 type ExternalOrder = {id:string;total:number}
-async function reconcile(channel:'mercadolivre'|'amazon', orders:ExternalOrder[]) {
+async function reconcile(channel:'mercadolivre'|'amazon', orders:ExternalOrder[],period?:{since:Date;until:Date;complete:boolean}) {
   const unique = new Map(orders.map(order=>[order.id,order]))
   const entries = [...unique.values()]
   const totals = {externalOrders:entries.length,registeredOrders:0,missingOrders:0,externalTotal:0,registeredTotal:0,unknownExternalTotal:0,valueDifferences:0,historicalStockReview:0}
@@ -81,7 +81,21 @@ async function reconcile(channel:'mercadolivre'|'amazon', orders:ExternalOrder[]
       if(!row.marketplaceStockAppliedAt)totals.historicalStockReview++
     }
   }
-  return {...totals,externalTotal:totals.externalTotal/100,registeredTotal:totals.registeredTotal/100}
+  // ERP total is independent of the matching external set: a local-only order
+  // may have been cancelled/refunded or may indicate an incomplete source query.
+  let localOnlyOrders=0,localOnlyCents=0,localPeriodCents=0
+  if(period){
+    const localPeriod=await db.venda.findMany({where:{createdAt:{gte:period.since,lte:period.until},status:'concluida',
+      marketplaceOrderId:{startsWith:channel+':'}},select:{marketplaceOrderId:true,total:true}})
+    for(const row of localPeriod){
+      const amount=Math.round(row.total*100)
+      localPeriodCents+=amount
+      if(!unique.has(String(row.marketplaceOrderId).slice(channel.length+1))){localOnlyOrders++;localOnlyCents+=amount}
+    }
+  }
+  return {...totals,externalTotal:totals.externalTotal/100,registeredTotal:totals.registeredTotal/100,
+    localOnlyOrders,localOnlyTotal:localOnlyCents/100,localPeriodTotal:period?localPeriodCents/100:null,
+    completeSource:period?.complete??null}
 }
 function historical(createdAt:Date, started:Date) {
   return createdAt.getTime()<=started.getTime()-2*DAY_MS
@@ -189,6 +203,7 @@ async function syncMercadoLivre(backfill=false) {
 
   for (const order of orders) {
     if (!order.id || order.status !== 'paid') continue
+    if(backfill&&(!order.date_created||!Number.isFinite(Date.parse(order.date_created)))){errors.push('Pedido ML sem data de criação válida: '+order.id);continue}
     if(backfill&&order.date_created&&new Date(order.date_created)<since)continue
     const orderId = String(order.id)
     try {
@@ -244,7 +259,7 @@ async function syncMercadoLivre(backfill=false) {
     checked: orders.length,
     created,
     imported,
-    reconciliation:await reconcile('mercadolivre',orders.filter(o=>o.id&&o.status==='paid'&&(!backfill||!o.date_created||new Date(o.date_created)>=since)).map(o=>({id:String(o.id),total:Number(o.total_amount||0)}))),
+    reconciliation:await reconcile('mercadolivre',orders.filter(o=>o.id&&o.status==='paid'&&(!backfill||(o.date_created&&new Date(o.date_created)>=since&&new Date(o.date_created)<=started))).map(o=>({id:String(o.id),total:Number(o.total_amount||0)})),backfill?{since,until:started,complete:orders.every(o=>o.date_created&&Number.isFinite(Date.parse(o.date_created)))}:undefined),
     errors: errors.slice(0, 20),
   }
 }
@@ -264,6 +279,7 @@ async function syncAmazon(backfill=false) {
 
   if(catalog.truncated)errors.push('Paginação Amazon incompleta; tente novamente.')
   for (const order of catalog.orders) {
+    if(backfill&&!Number.isFinite(Date.parse(order.purchaseDate))){errors.push('Pedido Amazon sem data de compra válida: '+order.orderId);continue}
     if(backfill&&new Date(order.purchaseDate)<since)continue
     try {
       if(Date.now()-started.getTime()>110_000){errors.push('Tempo de execução do canal excedido; repita a sincronização para continuar.');break}
@@ -318,7 +334,7 @@ async function syncAmazon(backfill=false) {
     checked: catalog.orders.length,
     created,
     imported,
-    reconciliation:await reconcile('amazon',catalog.orders.filter(o=>!backfill||new Date(o.purchaseDate)>=since).map(o=>({id:o.orderId,total:o.total}))),
+    reconciliation:await reconcile('amazon',catalog.orders.filter(o=>!backfill||new Date(o.purchaseDate)>=since).map(o=>({id:o.orderId,total:o.total})),backfill?{since,until:started,complete:!catalog.truncated&&catalog.orders.every(o=>Number.isFinite(Date.parse(o.purchaseDate)))}:undefined),
     errors: errors.slice(0, 20),
   }
 }
