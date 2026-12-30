@@ -243,15 +243,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({error:'A validade exige a condição comercial aprovada e uma data futura.'},{status:409})
       if (data.status === 'pago' && (!data.paymentVerified || !data.paymentReference))
         return NextResponse.json({ error:'A emissão exige pagamento verificado com referência.' }, { status:400 })
-      const voucher = await db.portalGiftRequest.findFirst({ where:{ id:data.id,status:{ in:['solicitado','aguardando_pagamento'] } } })
+      const pendingGift = { status:{ in:['solicitado','aguardando_pagamento'] }, paidAt:null, paymentReference:null, voucherCode:null, balanceCents:0 }
+      const voucher = await db.portalGiftRequest.findFirst({ where:{ id:data.id,...pendingGift } })
       if (!voucher) return NextResponse.json({ error:'Solicitação indisponível.' }, { status:404 })
       const code = data.status==='pago'?'MP-PRES-'+randomBytes(7).toString('hex').toUpperCase():null
-      await db.portalGiftRequest.updateMany({
-        where:{ id:voucher.id, status:{ in:['solicitado','aguardando_pagamento'] } },
+      const changed = await db.portalGiftRequest.updateMany({
+        where:{ id:voucher.id, ...pendingGift },
         data:{ status:data.status, paidAt:data.status==='pago'?new Date():null, voucherCode:code,
           balanceCents:data.status==='pago'?voucher.amountCents:0,expiresAt:data.expiresAt?new Date(data.expiresAt):null,
           paymentReference:data.status==='pago'?data.paymentReference:null,approvedByUserId:staff.id },
       })
+      if (!changed.count) return NextResponse.json({error:'O vale mudou de situação. Atualize a tela antes de continuar.'},{status:409})
       return NextResponse.json({ success:true, note:data.status==='pago'?'Código gerado após verificação manual. O resgate no checkout ainda precisa de integração.':'Status registrado.' })
     }
     if(data.action==='referral-config'){
