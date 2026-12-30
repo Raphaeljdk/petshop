@@ -20,6 +20,8 @@ export type MarketplaceSaleInput = {
   buyerName?: string | null
   buyerDocument?: string | null
   items: MarketplaceSaleItem[]
+  // Retroativo: não presumir que a venda ainda não foi abatida do saldo físico.
+  historical?: boolean
 }
 
 async function resolveProduct(channel: MarketplaceChannel, item: MarketplaceSaleItem) {
@@ -88,7 +90,8 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
         marketplaceOrderId,
         marketplaceBuyerDocument: input.buyerDocument?.replace(/\D/g, '') || null,
         marketplaceBuyerName: input.buyerName?.trim() || null,
-        observacoes: 'Venda de e-commerce ' + (input.channel === 'mercadolivre' ? 'Mercado Livre' : 'Amazon') + ' #' + input.orderId,
+        observacoes: 'Venda de e-commerce ' + (input.channel === 'mercadolivre' ? 'Mercado Livre' : 'Amazon') + ' #' + input.orderId +
+          (input.historical ? ' | Recuperação histórica: conciliar estoque e documento fiscal; nenhuma baixa automática.' : ''),
         tipoEntrega: 'marketplace',
         statusEntrega: 'pendente',
         createdAt: input.createdAt,
@@ -99,6 +102,7 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
     })
 
     const alertas: string[] = []
+    if (input.historical) return {id:venda.id,alertas}
     for (const [id, quantidade] of quantidades) {
       const produto = await tx.produto.findUniqueOrThrow({ where: { id }, select: { nome: true, estoque: true } })
       const diferenca = Math.max(0, quantidade - Math.max(0, produto.estoque))
@@ -119,6 +123,7 @@ export async function registerMarketplaceSale(input: MarketplaceSaleInput) {
     await tx.venda.update({ where: { id: venda.id }, data: { marketplaceStockAppliedAt: new Date() } })
     return { id: venda.id, alertas }
   })
+  if (input.historical) return {created:true,vendaId:resultado.id,imported:true,status:'stock_review',error:null}
   // Uma venda confirmada de marketplace também recebe um único rascunho fiscal.
   // Antes de transmitir a NF-e, conciliar notas que possam ter sido emitidas no canal.
   try { await ensureFiscalDraftForSale(resultado.id) }
