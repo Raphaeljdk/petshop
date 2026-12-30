@@ -28,6 +28,7 @@ type MercadoLivreItemBody = {
   seller_custom_field?: string | null
   pictures?: MercadoLivrePicture[]
   attributes?: MercadoLivreAttribute[]
+  variations?: Array<{id?:number|string}>
 }
 
 type MercadoLivreBulkResult = {
@@ -44,6 +45,8 @@ export type MercadoLivreCatalogItem = {
   price: number
   currency: string
   quantity: number
+  quantityVerified?:boolean
+  variationCount?:number|null
   status: string
   subStatus: string[]
   tags: string[]
@@ -127,6 +130,8 @@ function normalizeBulkItem(result: MercadoLivreBulkResult): MercadoLivreCatalogI
     quantity: Number.isFinite(Number(normalizedBody.available_quantity))
       ? Math.max(0, Math.floor(Number(normalizedBody.available_quantity)))
       : 0,
+    quantityVerified:typeof normalizedBody.available_quantity==='number'&&Number.isInteger(normalizedBody.available_quantity)&&normalizedBody.available_quantity>=0,
+    variationCount:Array.isArray(normalizedBody.variations)?normalizedBody.variations.length:null,
     status: normalizedBody.status || 'unknown',
     subStatus: normalizedBody.sub_status || [],
     tags: normalizedBody.tags || [],
@@ -209,6 +214,7 @@ export async function mercadoLivreItemsByIds(ids: string[], token: string) {
         'body.seller_custom_field',
         'body.pictures',
         'body.attributes',
+        'body.variations',
       ].join(',')
     )
 
