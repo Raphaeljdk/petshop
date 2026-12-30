@@ -1,6 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "bun run build:code-only",
+  "buildCommand": "bash scripts/validate-marketplace-release.sh",
   "crons": [
     {
       "path": "/api/cron/cancelar-pendentes",
